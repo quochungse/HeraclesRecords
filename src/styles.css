@@ -16613,10 +16613,14 @@ button.chat-change-diff-more:focus-visible {
   background: var(--glass-bg);
 }
 
-.sched-step.is-warmup { --step: var(--step-warmup); }
-.sched-step.is-rest { --step: var(--step-rest); }
-.sched-step.is-cooldown { --step: var(--step-cooldown); }
-.sched-step.is-sendOff { --step: var(--step-sendoff); }
+.sched-step.is-warmup,
+.sched-lift.is-warmup { --step: var(--step-warmup); }
+.sched-step.is-rest,
+.sched-lift.is-rest { --step: var(--step-rest); }
+.sched-step.is-cooldown,
+.sched-lift.is-cooldown { --step: var(--step-cooldown); }
+.sched-step.is-sendOff,
+.sched-lift.is-sendOff { --step: var(--step-sendoff); }
 
 .sched-step-token {
   display: inline-flex;
@@ -16742,6 +16746,7 @@ button.chat-change-diff-more:focus-visible {
 }
 
 .sched-lift {
+  --step: var(--detail-sport);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -16759,9 +16764,9 @@ button.chat-change-diff-more:focus-visible {
   height: 28px;
   border-radius: var(--radius-sm);
   flex-shrink: 0;
-  color: var(--detail-sport);
-  background: color-mix(in srgb, var(--detail-sport) 15%, transparent);
-  border: 1px solid color-mix(in srgb, var(--detail-sport) 30%, transparent);
+  color: var(--step);
+  background: color-mix(in srgb, var(--step) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--step) 30%, transparent);
 }
 
 .sched-lift-text {

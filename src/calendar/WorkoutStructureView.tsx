@@ -355,12 +355,14 @@ export function formatTonnage(kg: number, unitSystem: UnitSystem): string {
 
 /**
  * The sets a session holds and the weight they move, in kilograms: a step in a
- * repeat is done once a round. Shared with the view's hero figures.
+ * repeat is done once a round, and only a training step holds sets. Shared
+ * with the view's hero figures.
  */
 export function strengthWork(view: ScheduledStructureView): { sets: number; tonnage: number } {
   let sets = 0;
   let tonnage = 0;
   const count = (step: ScheduledStepView, rounds: number) => {
+    if (step.kind !== "training") return;
     const done = (step.sets ?? 1) * rounds;
     sets += done;
     tonnage +=
@@ -434,7 +436,7 @@ function StrengthStructure({
   showSummary?: boolean;
   exercises?: ReadonlyMap<string, WorkoutExerciseOption>;
 }) {
-  const steps = flatSteps(view);
+  const lifts = flatSteps(view).filter((step) => step.kind === "training");
   const { sets: totalSets, tonnage } = strengthWork(view);
 
   return (
@@ -442,7 +444,7 @@ function StrengthStructure({
       {showSummary ? (
         <div className="sched-strength-summary">
           <span className="sched-strength-chip">
-            {plural("units.exercises", steps.length)}
+            {plural("units.exercises", lifts.length)}
           </span>
           <span className="sched-strength-chip">{plural("workout.sets", totalSets)}</span>
           {tonnage > 0 ? (
@@ -456,7 +458,7 @@ function StrengthStructure({
       <div className="sched-strength-list">
         {view.nodes.map((node) =>
           node.type === "step" ? (
-            <LiftCard
+            <StrengthStepCard
               key={node.step.id}
               step={node.step}
               unitSystem={unitSystem}
@@ -469,7 +471,7 @@ function StrengthStructure({
                 {t("workout.view.circuit", { n: node.repeat })}
               </div>
               {node.steps.map((step) => (
-                <LiftCard
+                <StrengthStepCard
                   key={step.id}
                   step={step}
                   unitSystem={unitSystem}
@@ -481,6 +483,35 @@ function StrengthStructure({
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * Only a training step is a lift. A rest, warm-up or cool-down on a strength
+ * day is COROS's own row, drawn with its kind's icon and colour as a cardio
+ * step is — as a lift it took the dumbbell and the default bodyweight chip,
+ * and a rest between two exercises read as a third.
+ */
+function StrengthStepCard(props: {
+  step: ScheduledStepView;
+  unitSystem: UnitSystem;
+  exercises?: ReadonlyMap<string, WorkoutExerciseOption>;
+}) {
+  if (props.step.kind === "training") return <LiftCard {...props} />;
+  const { step } = props;
+  const KindIcon = KIND_ICON[step.kind];
+  const scheme = liftSchemeLabel(step);
+  return (
+    <article className={`sched-lift is-${step.kind}`}>
+      <span className="sched-lift-icon" aria-hidden="true">
+        <KindIcon size={14} />
+      </span>
+      <div className="sched-lift-text">
+        <span className="sched-lift-name">{step.name}</span>
+        {step.label ? <StepLabel className="sched-lift-label" label={step.label} /> : null}
+        {scheme ? <span className="sched-lift-scheme">{scheme}</span> : null}
+      </div>
+    </article>
   );
 }
 
