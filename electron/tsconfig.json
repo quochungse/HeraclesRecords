@@ -1,0 +1,9 @@
+{
+  /* tsserver (the editor's and Claude Code's TypeScript language server) gives
+     a file the project of the nearest tsconfig.json. Without this file main.ts
+     opened as an inferred project with default options, and a module the
+     renderer also imports as the renderer's (DOM, Bundler): neither flagged
+     what `build:electron` fails on. Builds name tsconfig.electron.json; this
+     only points tsserver at it. */
+  "extends": "../tsconfig.electron.json"
+}
