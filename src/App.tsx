@@ -39,6 +39,7 @@ import {
 } from "./training/chartConfig";
 import { recentTrainingHubDateList } from "./training/formatters";
 import { onStrengthBreakdownsRead } from "./strength/strengthBreakdownSignal";
+import { useLoadSource } from "./training/loadSource";
 import type {
   SportScreenRequest,
   TrainingHubDetailRequest,
@@ -328,21 +329,58 @@ const DEV_UPDATE_PREVIEW = getLatestReleasePreview(changelogMarkdown);
 const TRAINING_HISTORY_PAGE_SIZE = 100;
 const TRAINING_HISTORY_MAX_PAGES = 100;
 
-async function listAllTrainingHubActivities(
+function listFirstTrainingHubPage(
   api: HeraclesRecordsApi
+): Promise<TrainingHubActivity[]> {
+  return api.listTrainingHubActivities(1, TRAINING_HISTORY_PAGE_SIZE);
+}
+
+async function listAllTrainingHubActivities(
+  api: HeraclesRecordsApi,
+  firstPage?: Promise<TrainingHubActivity[]>
 ): Promise<TrainingHubActivity[]> {
   const activities: TrainingHubActivity[] = [];
   for (let page = 1; page <= TRAINING_HISTORY_MAX_PAGES; page += 1) {
-    const batch = await api.listTrainingHubActivities(
-      page,
-      TRAINING_HISTORY_PAGE_SIZE
-    );
+    const batch =
+      page === 1 && firstPage
+        ? await firstPage
+        : await api.listTrainingHubActivities(page, TRAINING_HISTORY_PAGE_SIZE);
     activities.push(...batch);
     if (batch.length < TRAINING_HISTORY_PAGE_SIZE) {
       break;
     }
   }
   return activities;
+}
+
+/**
+ * Reads the sets of the strength sessions on the newest page whose Heracles
+ * load is still COROS's figure (`pending`). True when any of them now has its
+ * sets, so whatever carries a Heracles figure has to be read again. Every
+ * session a newly read one can change is on that page too: sessions are scored
+ * oldest first, and the page is the newest.
+ */
+async function readPendingStrengthSets(
+  api: HeraclesRecordsApi,
+  page: TrainingHubActivity[]
+): Promise<boolean> {
+  const pending = page.filter(
+    (activity) => activity.heraclesLoad?.quality === "pending" && activity.startTime !== undefined
+  );
+  if (pending.length === 0) {
+    return false;
+  }
+  const oldest = Math.min(...pending.map((activity) => activity.startTime ?? 0));
+  const days = Math.min(365, Math.ceil((Date.now() / 1000 - oldest) / 86_400) + 1);
+  try {
+    // COROS's alone (Hevy sessions are not activities), one slice of the
+    // breakdowns, newest first.
+    const history = await api.syncStrengthHistory({ days, source: "coros" });
+    const ids = new Set(pending.map((activity) => activity.activityId));
+    return history.sessions.some((session) => ids.has(session.activityId));
+  } catch {
+    return false;
+  }
 }
 
 export default function App() {
@@ -445,6 +483,10 @@ export default function App() {
   const mcpAutoConnectAttemptedRef = useRef(false);
   const trainingCoreLoadSequenceRef = useRef(0);
   const trainingWellnessLoadSequenceRef = useRef(0);
+  // Read by the core load when it starts, which is not a reason to start it.
+  const { source: loadSource } = useLoadSource();
+  const loadSourceRef = useRef(loadSource);
+  loadSourceRef.current = loadSource;
   const [trainingHubStatus, setTrainingHubStatus] =
     useState<TrainingHubStatus | null>(null);
   const [trainingHubEmail, setTrainingHubEmail] = useState("");
@@ -833,10 +875,36 @@ export default function App() {
         onRejected,
       );
 
+    // A strength session recorded since the app last ran has no sets read, so
+    // its Heracles load is COROS's figure until the Strength sync reads them —
+    // after this load: the week stood at COROS's load and turned to Heracles a
+    // moment later. With Heracles chosen, those sets are read first, and what
+    // carries a Heracles figure is published once, after them.
+    const readsHeracles = loadSourceRef.current === "heracles";
+    const firstPage = listFirstTrainingHubPage(api);
+    const setsRead = readsHeracles
+      ? firstPage.then((page) => readPendingStrengthSets(api, page), () => false)
+      : Promise.resolve(false);
+    const afterSets = <T,>(request: Promise<T>, again: () => Promise<T>): Promise<T> =>
+      readsHeracles
+        ? request.then(async (value) =>
+            (await setsRead) ? again().catch(() => value) : value,
+          )
+        : request;
+    void setsRead.then((read) => {
+      // Nobody else will say these sets landed: the Strength sync finds them read.
+      if (read && trainingCoreLoadSequenceRef.current === loadSequence) {
+        setCalendarRefreshToken((token) => token + 1);
+      }
+    });
+
     const dateList = recentTrainingHubDateList(TRAINING_HEATMAP_DAYS);
     const results = await Promise.allSettled([
       publish(
-        listAllTrainingHubActivities(api),
+        listAllTrainingHubActivities(
+          api,
+          afterSets(firstPage, () => listFirstTrainingHubPage(api)),
+        ),
         (activities) => {
           setTrainingHubActivities(activities);
           setTrainingHubActivitiesStatus("ready");
@@ -847,7 +915,7 @@ export default function App() {
         },
       ),
       publishSnapshotPart(
-        api.getTrainingAnalytics(),
+        afterSets(api.getTrainingAnalytics(), () => api.getTrainingAnalytics()),
         setTrainingHubAnalytics,
         () => setTrainingHubAnalytics(null),
       ),
@@ -857,7 +925,7 @@ export default function App() {
         () => setTrainingHubDashboard(null),
       ),
       publishSnapshotPart(
-        api.getDailyMetrics(dateList),
+        afterSets(api.getDailyMetrics(dateList), () => api.getDailyMetrics(dateList)),
         setTrainingHubDailyMetrics,
         () => setTrainingHubDailyMetrics(null),
       ),
@@ -867,7 +935,7 @@ export default function App() {
         () => setTrainingHubSportTypes([]),
       ),
       publish(
-        fetchUpcomingWorkouts(api, 14),
+        afterSets(fetchUpcomingWorkouts(api, 14), () => fetchUpcomingWorkouts(api, 14)),
         setTrainingHubUpcomingWorkouts,
         () => setTrainingHubUpcomingWorkouts([]),
       ),
@@ -912,10 +980,10 @@ export default function App() {
   }, [api]);
 
   // A strength session's Heracles load is COROS's figure until its sets are
-  // read, and they are read by the Strength sync, after the core load above:
-  // the week chart stood at COROS's load for a session Strength already scored.
-  // So what carries a Heracles figure is read again once breakdowns land —
-  // quietly, keeping what is shown where a read fails.
+  // read. The core load reads the newest page's; the rest are read by the
+  // Strength sync, after it: the week chart stood at COROS's load for a session
+  // Strength already scored. So what carries a Heracles figure is read again
+  // once breakdowns land — quietly, keeping what is shown where a read fails.
   const refreshHeraclesLoads = useCallback(async () => {
     if (!api) {
       return;
