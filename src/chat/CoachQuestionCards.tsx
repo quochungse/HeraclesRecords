@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { MessageCircle, PencilLine, Send } from "lucide-react";
 import type { CoachInputChoice, CoachInputPrompt } from "../../electron/types";
 import { t } from "../i18n/core";
@@ -60,9 +60,10 @@ function AnswerField({
 }
 
 /**
- * One of Coach's answers. `selected` only on a card of several questions, where
- * a press picks and a second press unpicks; on a single question a press is
- * the answer, an action rather than a toggle, so it carries no pressed state.
+ * One of Coach's answers. `selected` on a card of several questions, where a
+ * press picks and a second press unpicks, and on an answer being changed, to
+ * mark the one given; otherwise on a single question a press is the answer,
+ * an action rather than a toggle, so it carries no pressed state.
  */
 function ChoiceButton({
   choice,
@@ -94,30 +95,82 @@ function ChoiceButton({
   );
 }
 
-/** One question: a press on a choice, or words in the field, answers it at once. */
+/** An answer already given, being changed: the way back to it. */
+export interface ChangingAnswer {
+  onCancel: () => void;
+}
+
+/**
+ * Under a card whose answer is being changed: what answering again does to
+ * Coach's reply, and Cancel. On a card of several, Send sits beside it.
+ */
+function ChangeFoot({
+  disabled,
+  onCancel,
+  children
+}: {
+  disabled: boolean;
+  onCancel: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <footer className="chat-coach-prompt-foot">
+      <span>{t("chat.turn.editNote")}</span>
+      <button type="button" className="chat-plan-review" disabled={disabled} onClick={onCancel}>
+        {t("common.cancel")}
+      </button>
+      {children}
+    </footer>
+  );
+}
+
+/** Escape on a card being changed leaves the answer as it was. */
+function cancelOnEscape(changing: ChangingAnswer | undefined) {
+  return changing
+    ? (event: KeyboardEvent) => {
+        if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          changing.onCancel();
+        }
+      }
+    : undefined;
+}
+
+/**
+ * One question: a press on a choice, or words in the field, answers it at
+ * once. `changing` draws it again over an answer already given, with that
+ * answer marked.
+ */
 export function CoachQuestionCard({
   prompt,
   disabled,
+  changing,
   onChoose,
   onAnswer
 }: {
   prompt: CoachInputPrompt;
   disabled: boolean;
+  /** With what was picked, marked on the card. */
+  changing?: ChangingAnswer & { pick?: QuestionPick };
   onChoose: (choice: CoachInputChoice) => void;
   onAnswer: (words: string) => void;
 }) {
   useI18n();
-  const [words, setWords] = useState("");
+  const [words, setWords] = useState(changing?.pick?.text ?? "");
   const answer = () => {
     const text = words.trim();
     if (text && !disabled) onAnswer(text);
   };
   return (
-    <section className="chat-coach-prompt" aria-labelledby={`coach-prompt-${prompt.promptId}`}>
+    <section
+      className="chat-coach-prompt"
+      aria-labelledby={`coach-prompt-${prompt.promptId}`}
+      onKeyDown={cancelOnEscape(changing)}
+    >
       <header className="chat-coach-prompt-header">
         <span className="chat-coach-prompt-status">
           <MessageCircle size={14} aria-hidden="true" />
-          {t("chat.prompt.waiting")}
+          {changing ? t("chat.prompt.changing") : t("chat.prompt.waiting")}
         </span>
         <h4 id={`coach-prompt-${prompt.promptId}`}>{prompt.question}</h4>
       </header>
@@ -127,6 +180,7 @@ export function CoachQuestionCard({
             key={choice.id}
             choice={choice}
             recommended={index === 0}
+            selected={changing ? changing.pick?.choiceId === choice.id : undefined}
             disabled={disabled}
             onClick={() => onChoose(choice)}
           />
@@ -141,6 +195,7 @@ export function CoachQuestionCard({
           onSubmit={answer}
         />
       ) : null}
+      {changing ? <ChangeFoot disabled={disabled} onCancel={changing.onCancel} /> : null}
     </section>
   );
 }
@@ -155,23 +210,32 @@ export function CoachQuestionsCard({
   prompts,
   picks,
   disabled,
+  changing,
   onPick,
   onSend
 }: {
   prompts: CoachInputPrompt[];
   picks: Readonly<Record<string, QuestionPick>>;
   disabled: boolean;
+  /** Drawn again over answers already given, which `picks` starts from. */
+  changing?: ChangingAnswer;
   onPick: (promptId: string, pick: QuestionPick | undefined) => void;
   onSend: () => void;
 }) {
   useI18n();
   const answered = prompts.filter((prompt) => isPicked(picks[prompt.promptId])).length;
+  const status = changing ? t("chat.prompt.changing") : t("chat.prompt.waitingMany");
+  const send = (
+    <button type="button" className="chat-plan-upload" disabled={disabled || answered === 0} onClick={onSend}>
+      {t("chat.prompt.send")}
+    </button>
+  );
   return (
-    <section className="chat-coach-prompt" aria-label={t("chat.prompt.waitingMany")}>
+    <section className="chat-coach-prompt" aria-label={status} onKeyDown={cancelOnEscape(changing)}>
       <header className="chat-coach-prompt-header">
         <span className="chat-coach-prompt-status">
           <MessageCircle size={14} aria-hidden="true" />
-          {t("chat.prompt.waitingMany")}
+          {status}
         </span>
       </header>
       <ol className="chat-coach-prompt-list">
@@ -214,15 +278,19 @@ export function CoachQuestionsCard({
           );
         })}
       </ol>
-      <footer className="chat-coach-prompt-foot">
-        <span>
-          {t("chat.prompt.progress", { answered, total: prompts.length })}
-          {answered < prompts.length ? ` · ${t("chat.prompt.skipNote")}` : ""}
-        </span>
-        <button type="button" className="chat-plan-upload" disabled={disabled || answered === 0} onClick={onSend}>
-          {t("chat.prompt.send")}
-        </button>
-      </footer>
+      {changing ? (
+        <ChangeFoot disabled={disabled} onCancel={changing.onCancel}>
+          {send}
+        </ChangeFoot>
+      ) : (
+        <footer className="chat-coach-prompt-foot">
+          <span>
+            {t("chat.prompt.progress", { answered, total: prompts.length })}
+            {answered < prompts.length ? ` · ${t("chat.prompt.skipNote")}` : ""}
+          </span>
+          {send}
+        </footer>
+      )}
     </section>
   );
 }

@@ -175,9 +175,11 @@ import {
 import { ClaudeCodeLoginCard } from "./ClaudeCodeLoginCard";
 import {
   answerQuestions,
+  changeableQuestionsAround,
   isPicked,
   isSkipped,
   lastWaitingQuestions,
+  pickOf,
   questionsAt,
   waitingQuestionsAround,
   type QuestionPick
@@ -1740,6 +1742,8 @@ export function ChatView({
   const pendingCoachPromptsRef = useRef<CoachInputPrompt[]>([]);
   /** What is picked on a card of several questions, by question, until it is sent (`CoachQuestionsCard`). */
   const [questionPicks, setQuestionPicks] = useState<Record<string, QuestionPick>>({});
+  /** Questions already answered, drawn as their card again to be answered differently, until sent or cancelled. */
+  const [changingAnswer, setChangingAnswer] = useState<{ sessionId: string; promptIds: string[] } | null>(null);
   // Kept only while a paused Coach turn is resuming, so a failed/cancelled
   // request can restore the questions it answered instead of silently losing
   // them — every question of a card answered together.
@@ -4376,6 +4380,67 @@ export function ChatView({
     });
   };
 
+  /**
+   * An answered question's card drawn again, what was picked marked on it
+   * (and picked, on a card of several). Nothing changes until it is answered.
+   */
+  const startChangingAnswer = (indices: readonly number[]) => {
+    const sessionId = activeSessionIdRef.current;
+    const prompts = questionsAt(timeline, indices);
+    if (!sessionId || !prompts.length) return;
+    if (prompts.length > 1) {
+      setQuestionPicks((current) => {
+        const next = { ...current };
+        for (const prompt of prompts) {
+          const pick = pickOf(prompt);
+          if (pick) next[prompt.promptId] = pick;
+          else delete next[prompt.promptId];
+        }
+        return next;
+      });
+    }
+    setChangingAnswer({ sessionId, promptIds: prompts.map((prompt) => prompt.promptId) });
+  };
+
+  /**
+   * The questions answered again: the main process takes out everything after
+   * their answer — Coach's reply, and what it made where that can go, as an
+   * edit does — and puts them back to wait; then the new answers go out as a
+   * turn, as from the card they were first answered on.
+   */
+  const changeAnswers = async (promptIds: readonly string[], picks: Readonly<Record<string, QuestionPick>>) => {
+    const sessionId = activeSessionIdRef.current;
+    const named = promptIds[0];
+    if (!api || !sessionId || !named || retrying || streaming) return;
+    if (!promptIds.some((id) => isPicked(picks[id])) || turnsBusyIn(sessionId) || !providerReady()) return;
+    setRetrying(true);
+    try {
+      await flushPendingSave();
+      const change = await api.reopenChatQuestions(sessionId, named);
+      setChangingAnswer(null);
+      if (activeSessionIdRef.current !== sessionId) return;
+      const entries = applyTurnChange(change, { keepScroll: false });
+      // The group as main reopened it, which is what goes out answered.
+      const reopened = questionsAt(
+        entries,
+        waitingQuestionsAround(
+          entries,
+          entries.findIndex((entry) => entry.kind === "coachPrompt" && entry.prompt.promptId === named)
+        )
+      );
+      if (!reopened.length) return;
+      const ids = new Set(reopened.map((prompt) => prompt.promptId));
+      await startTurn(answerQuestions(entries, ids, picks, Date.now()), {
+        previous: entries,
+        originalPrompts: reopened
+      });
+    } catch (caught) {
+      showToast(remoteErrorMessage(caught, t("chat.prompt.changeFailed")), "error");
+    } finally {
+      setRetrying(false);
+    }
+  };
+
   /* Stop is asked of the main process and answered when the turn ends, which
      can be a moment; the button says it heard in the meantime. */
   const [stopping, setStopping] = useState(false);
@@ -5849,6 +5914,54 @@ export function ChatView({
 
             if (entry.kind === "coachPrompt") {
               if (entry.prompt.answeredAt !== undefined) {
+                // An answer that can still be changed: the last thing the
+                // athlete said, so nothing asked since stands on it. A card
+                // being changed stays up while its change is on its way.
+                const changeable = streaming ? [] : changeableQuestionsAround(timeline, index);
+                const changing =
+                  changingAnswer?.sessionId === activeSessionId &&
+                  changingAnswer.promptIds.includes(entry.prompt.promptId)
+                    ? changeable
+                    : [];
+                if (changing.length) {
+                  // Drawn once, at the first of its questions in the drawn window.
+                  if (changing.find((at) => at >= renderFrom) !== index) return null;
+                  const cancel = () => setChangingAnswer(null);
+                  const prompts = questionsAt(timeline, changing);
+                  const ids = prompts.map((prompt) => prompt.promptId);
+                  return (
+                    <ChatRow
+                      key={`${entry.prompt.promptId}#change`}
+                      settled={settled}
+                      className="chat-row chat-row-assistant"
+                      data-chat-entry-index={index}
+                    >
+                      <div className="chat-avatar chat-avatar-assistant">
+                        <MentorIcon size={16} aria-hidden="true" />
+                      </div>
+                      <div className="chat-bubble chat-bubble-coach-prompt">
+                        {prompts.length > 1 ? (
+                          <CoachQuestionsCard
+                            prompts={prompts}
+                            picks={questionPicks}
+                            disabled={streaming || exportingLatestActivity || retrying}
+                            changing={{ onCancel: cancel }}
+                            onPick={pickQuestion}
+                            onSend={() => void changeAnswers(ids, questionPicks)}
+                          />
+                        ) : (
+                          <CoachQuestionCard
+                            prompt={entry.prompt}
+                            disabled={streaming || exportingLatestActivity || retrying}
+                            changing={{ pick: pickOf(entry.prompt), onCancel: cancel }}
+                            onChoose={(choice) => void changeAnswers(ids, { [ids[0]!]: { choiceId: choice.id } })}
+                            onAnswer={(words) => void changeAnswers(ids, { [ids[0]!]: { text: words } })}
+                          />
+                        )}
+                      </div>
+                    </ChatRow>
+                  );
+                }
                 // Kept as one line rather than dropped: the question and what
                 // was chosen are part of how the plan came to be, and the coach
                 // reads them on every turn anyway.
@@ -5859,14 +5972,26 @@ export function ChatView({
                   <ChatRow
                     key={entry.prompt.promptId}
                     settled={settled}
-                    className="chat-row chat-row-assistant chat-asked-row"
+                    className="chat-row chat-row-assistant chat-asked-line"
                     data-chat-entry-index={index}
                   >
-                    <span className="chat-asked-kicker">{t("chat.asked")}</span>
-                    <span className="chat-asked-question">{entry.prompt.question}</span>
-                    <span className={`chat-asked-answer${isSkipped(entry.prompt) ? " is-skipped" : ""}`}>
-                      {isSkipped(entry.prompt) ? t("chat.prompt.skipped") : chosen?.label ?? entry.prompt.answer ?? ""}
-                    </span>
+                    <div className="chat-asked-row">
+                      <span className="chat-asked-kicker">{t("chat.asked")}</span>
+                      <span className="chat-asked-question">{entry.prompt.question}</span>
+                      <span className={`chat-asked-answer${isSkipped(entry.prompt) ? " is-skipped" : ""}`}>
+                        {isSkipped(entry.prompt) ? t("chat.prompt.skipped") : chosen?.label ?? entry.prompt.answer ?? ""}
+                      </span>
+                    </div>
+                    {/* Outside the line's border, once, beside the last of the questions answered together. */}
+                    {!retrying && changeable.at(-1) === index ? (
+                      <button
+                        type="button"
+                        className="chat-local-action chat-asked-change"
+                        onClick={() => startChangingAnswer(changeable)}
+                      >
+                        {t("chat.prompt.change")}
+                      </button>
+                    ) : null}
                   </ChatRow>
                 );
               }

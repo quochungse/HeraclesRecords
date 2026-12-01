@@ -544,6 +544,8 @@ export interface HeraclesRecordsApi {
   deleteChatTurn: (sessionId: string, ref: TurnRef, options: DeleteTurnOptions) => Promise<TurnChange>;
   /** Asks the last turn again with `text` (the same words for a retry): Coach's answer and what it made go. */
   editChatTurn: (sessionId: string, ref: TurnRef, text: string) => Promise<TurnChange>;
+  /** Coach's questions answered in the last turn, waiting again: Coach's answer after them and what it made go. */
+  reopenChatQuestions: (sessionId: string, promptId: string) => Promise<TurnChange>;
   /** A new conversation holding this one up to and including the turn named. */
   branchChatConversation: (sessionId: string, ref: TurnRef) => Promise<ChatSessionSummary>;
   /** The question mids of a conversation's turns hidden from Coach. */

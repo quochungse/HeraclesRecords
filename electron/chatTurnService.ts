@@ -400,6 +400,53 @@ export function editTurn(sessionId: string, ref: TurnRef, text: string): TurnCha
   return { entries: getChatSession(sessionId), hidden: listChatHiddenTurns(sessionId) };
 }
 
+/**
+ * Coach's questions answered in the last turn, put back to wait so they can
+ * be answered again: everything after the answer taken out — what Coach made
+ * with it deleted where it can be, as an edit does — and the answers cleared.
+ * The window then answers them as a new turn. Named by any question of the
+ * group answered together; the whole group reopens, as it was sent.
+ *
+ * Only in the last turn, for the reason an edit is: a question of the athlete's
+ * after the answer was asked on what it said.
+ */
+export function reopenQuestions(sessionId: string, promptId: string): TurnChange {
+  const entries = getChatSession(sessionId);
+  const at = entries.findIndex((entry) => entry.kind === "coachPrompt" && entry.prompt.promptId === promptId);
+  const named = entries[at];
+  if (named?.kind !== "coachPrompt" || named.prompt.answeredAt === undefined) {
+    throw new ScreenError("main.coach.turnChanged");
+  }
+  const answeredAt = named.prompt.answeredAt;
+  const together = (index: number) => {
+    const entry = entries[index];
+    return entry?.kind === "coachPrompt" && entry.prompt.answeredAt === answeredAt;
+  };
+  let first = at;
+  while (together(first - 1)) first -= 1;
+  let end = at + 1;
+  while (together(end)) end += 1;
+  const turns = turnRanges(entries);
+  if (turns.some((range) => range.question >= end)) throw new ScreenError("main.coach.turnChanged");
+
+  const cut = turnCut(entries, { start: end, question: end - 1, end: entries.length }, {
+    deleteCreations: true,
+    answerOnly: true
+  });
+  forgetLastReads(sessionId);
+  const reopened = cut.entries.map((entry, index): PersistedChatEntry => {
+    if (index < first || index >= end || entry.kind !== "coachPrompt") return entry;
+    const { answer: _answer, answeredAt: _answeredAt, selectedChoiceId: _choice, ...waiting } = entry.prompt;
+    return { ...entry, prompt: waiting };
+  });
+  // Answered again, the turn is one Coach is meant to read.
+  const turn = turns.at(-1);
+  if (turn && turn.question < first) forgetHidden(sessionId, entries[turn.question]);
+  removeEntries(sessionId, reopened, cut.removed);
+  deleteCreations(cut.deleting);
+  return { entries: getChatSession(sessionId), hidden: listChatHiddenTurns(sessionId) };
+}
+
 function forgetHidden(sessionId: string, question: PersistedChatEntry | undefined): void {
   if (question?.mid) setChatHiddenTurn(sessionId, question.mid, false);
 }

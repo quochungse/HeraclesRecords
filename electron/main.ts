@@ -303,6 +303,7 @@ import {
   describeTurn,
   editTurn,
   hiddenTurns,
+  reopenQuestions,
   setTurnHidden
 } from "./chatTurnService";
 import {
@@ -1915,6 +1916,9 @@ function registerIpcHandlers(): void {
   );
   ipcMain.handle("chat:editTurn", (_event, sessionId: string, ref: TurnRef, text: string) =>
     editTurn(sessionId, ref, typeof text === "string" ? text : "")
+  );
+  ipcMain.handle("chat:reopenQuestions", (_event, sessionId: string, promptId: string) =>
+    reopenQuestions(sessionId, typeof promptId === "string" ? promptId : "")
   );
   ipcMain.handle("chat:branchConversation", (_event, sessionId: string, ref: TurnRef) =>
     branchConversation(sessionId, ref)

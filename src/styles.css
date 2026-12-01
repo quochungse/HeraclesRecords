@@ -10829,6 +10829,11 @@ label.chat-settings-toggle-row {
   font-size: 12px;
 }
 
+/* What it says on the left; Cancel and Send together on the right. */
+.chat-coach-prompt-foot > span {
+  margin-right: auto;
+}
+
 .chat-plan-card {
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-md);
@@ -12214,10 +12219,48 @@ label.chat-settings-toggle-row {
 /* View and Undo on a one-line record: small, and after what they act on. At
    the pill's own 34px they made a line of text three lines tall. */
 .chat-plan-event-view,
-.chat-plan-event-undo {
+.chat-plan-event-undo,
+.chat-asked-change {
   min-height: 0;
   padding: 2px 8px;
   font-size: 11px;
+}
+
+/* An answered question: its bordered line, and Change answer beside it,
+   outside the border. The line keeps the place a lone line takes. */
+.chat-asked-line {
+  align-self: flex-start;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: calc(100% - 42px);
+  margin-left: 42px;
+}
+
+.chat-asked-line > .chat-asked-row {
+  align-self: auto;
+  min-width: 0;
+  max-width: none;
+  margin-left: 0;
+}
+
+/* Out of sight until its line is hovered or it takes focus, as a message's
+   actions are; a touch screen has no hover, so it shows. */
+.chat-asked-change {
+  flex: none;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.chat-asked-line:hover .chat-asked-change,
+.chat-asked-line:focus-within .chat-asked-change {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .chat-asked-change {
+    opacity: 1;
+  }
 }
 
 .chat-asked-answer::before {

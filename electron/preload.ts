@@ -632,6 +632,8 @@ const api = {
     ipcRenderer.invoke("chat:deleteTurn", sessionId, ref, options),
   editChatTurn: (sessionId: string, ref: TurnRef, text: string): Promise<TurnChange> =>
     ipcRenderer.invoke("chat:editTurn", sessionId, ref, text),
+  reopenChatQuestions: (sessionId: string, promptId: string): Promise<TurnChange> =>
+    ipcRenderer.invoke("chat:reopenQuestions", sessionId, promptId),
   branchChatConversation: (sessionId: string, ref: TurnRef): Promise<ChatSessionSummary> =>
     ipcRenderer.invoke("chat:branchConversation", sessionId, ref),
   getHiddenChatTurns: (sessionId: string): Promise<string[]> => ipcRenderer.invoke("chat:hiddenTurns", sessionId),

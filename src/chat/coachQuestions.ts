@@ -88,3 +88,35 @@ export function questionsAt(entries: readonly ChatEntry[], indices: readonly num
 export function isSkipped(prompt: CoachInputPrompt): boolean {
   return prompt.answeredAt !== undefined && !prompt.answer && !prompt.selectedChoiceId;
 }
+
+/**
+ * The indices of the questions answered together with the one at `index` —
+ * side by side, closed at one moment — when their answer can still be
+ * changed: nothing the athlete asked stands after it, so Coach's answer
+ * to it is the last thing said (`reopenQuestions` in main holds the same
+ * rule). None otherwise.
+ */
+export function changeableQuestionsAround(entries: readonly ChatEntry[], index: number): number[] {
+  const entry = entries[index];
+  if (entry?.kind !== "coachPrompt" || entry.prompt.answeredAt === undefined) return [];
+  const answeredAt = entry.prompt.answeredAt;
+  const together = (at: number) => {
+    const other = entries[at];
+    return other?.kind === "coachPrompt" && other.prompt.answeredAt === answeredAt;
+  };
+  let start = index;
+  while (together(start - 1)) start -= 1;
+  const indices: number[] = [];
+  for (let at = start; together(at); at += 1) indices.push(at);
+  const after = indices[indices.length - 1]! + 1;
+  if (entries.slice(after).some((later) => later.kind === "message" && later.role === "user")) return [];
+  return indices;
+}
+
+/** What was picked on an answered question, to pick again from: its choice, its words, or nothing if skipped. */
+export function pickOf(prompt: CoachInputPrompt): QuestionPick | undefined {
+  if (prompt.selectedChoiceId && prompt.choices.some((choice) => choice.id === prompt.selectedChoiceId)) {
+    return { choiceId: prompt.selectedChoiceId };
+  }
+  return prompt.answer?.trim() ? { text: prompt.answer } : undefined;
+}

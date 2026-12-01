@@ -315,7 +315,10 @@ Coach never writes to COROS directly; it writes drafts and change sets the athle
   turn; on the wire they are one numbered exchange, and a closed question with no words is
   `(no answer)`, so the transcript never ends on a question already closed (an assistant turn
   last is a prefill, refused by Opus 4.6+). Words typed beside such a card are a message and
-  close it. `test:chat-coach-questions`.
+  close it. **An answer is changed only while no question of the athlete's follows it**
+  (`changeableQuestionsAround`, `reopenQuestions` in main): the card is drawn again, nothing
+  changes until it is answered, then main cuts everything after the answer as an edit does,
+  the group reopens whole and goes out as a new turn. `test:chat-coach-questions`.
 - A blank conversation is reused or deleted when left, unless an analysis is attached.
 - **Coach settings** (`ChatSettingsModal` over `ChatSettingsPanel`) edit a draft written on
   Save; Discard drops it. The dialog repoints `--accent`/`--surface` to the app's palette
