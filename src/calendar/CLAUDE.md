@@ -37,11 +37,23 @@ read-only: `WorkoutViewModal` and `WorkoutReadOnlyBody` (Library reader, plan re
   `completedActivityId`) pairs it before any guess. There is no pairing by hand: the panel's
   plan status, with its pick, "Mark skipped" and "Match automatically", is gone, and rows an
   older build stored as said by hand (`manual`, `skipped`) are matched again, never read.
-- The week column states its load as a figure and a bar (done solid, planned hatched),
-  COROS's target in words, and planned sessions/time apart from totals. Load Impact and Base
-  Fitness are COROS's `ati`/`cti` (`computeWeeklyStats`, `test:calendar-pairing`). The figure
-  and bar, the target (`weekRangeInLoadSource`) and the tooltip's figures are in the chosen load;
-  the hovers name COROS's own.
+- **A week has no column**: beside each row, outside the card, a rail shows Ask Mentor and
+  Statistics while the pointer is on the week — **only on a week with a session**, past or
+  ahead; one empty or not read yet shows none (`weekHasSessions`). The rows reach into the
+  rail, the card is the grid's `::before`, and days are sized from the grid's own width so the
+  scrollbar comes out of the rail. A button's label slides out leftward over the days under
+  the pointer, never a `title` tooltip.
+- **Statistics is a dialog** (`WeekStatsDialog`): a Calendar modal in the middle of the window
+  over a dimmed screen, closed by its (x), Escape, a press on the backdrop or another month.
+  What it says is `weekDetail` (`test:week-detail`), from the day views already built: load,
+  time and distance against last week — a week under way against the *same days* of last week,
+  a week not begun against nothing; the range reads the week before its first row for that
+  alone (`previousDays`). Then the load bar (done solid, planned hatched) and COROS's target in
+  words; load by day stacked by sport; by sport (the plan's, for a week not begun); the plan
+  session by session in the card's own figures (`plannedAmounts`); highlights; and Load Impact,
+  Base Fitness (COROS's `ati`/`cti`), Load Ratio, resting HR and sleep HRV at the week's end — a
+  COROS 0 is "not measured", never averaged in. Every load is the chosen one, on both sides of
+  a comparison (`computeWeeklyStats`, `weekRangeInLoadSource`); the hovers name COROS's own.
 - Sessions pair with plans by sport family, closest by load, then distance, then time
   (`matchScore` in `pairing.ts`); Overview reads today with the same order.
 - **How much of a plan was done is said in the panel, never on the card** (`PlanCompletionBlock`),

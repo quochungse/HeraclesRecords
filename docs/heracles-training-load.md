@@ -218,7 +218,7 @@ Calendar đọc tải qua `activityLoad(activity, source)` và `plannedLoad(entr
 | --- | --- |
 | Thẻ buổi (`DayCell`) | "x TL" là Heracles TL cho buổi sức mạnh, đã tập hoặc dự kiến |
 | Panel ngày (`DayOverview`) | Tổng tải và tải từng dòng theo Heracles |
-| Ô tuần (`WeekStatsCell`, `computeWeeklyStats`) | Số tải và thanh (đã tập, còn lại) theo Heracles. Dòng "Target x–y TL" là dải theo Heracles (`weekRangeInLoadSource`), chữ trên/trong/dưới dải so tải Heracles với dải đó. Hover số tải hiện hai số rồi vị trí so với dải; hover dòng Target nêu dải của COROS |
+| Thống kê tuần (dialog Statistics cạnh hàng tuần, `WeekStats.tsx`, `computeWeeklyStats`, `weekDetail`) | Số tải và thanh (đã tập, còn lại) theo Heracles; so với tuần trước, tải theo ngày, theo môn và buổi tải cao nhất cũng theo Heracles ở cả hai vế. Dòng "Target x–y TL" là dải theo Heracles (`weekRangeInLoadSource`), chữ trên/trong/dưới dải so tải Heracles với dải đó. Hover số tải hiện hai số rồi vị trí so với dải; hover dòng Target nêu dải của COROS |
 | Phần trăm hoàn thành (`completionPct`) | Load trước, cùng thang hai vế; plan không có ước tính thì COROS hai vế, rồi distance, rồi thời lượng |
 | Ghép cặp (`matchScore`) | Gần nhất theo load (cùng thang), rồi distance, rồi thời lượng |
 | Khối trạng thái plan (`PlanStatusBlock`) | Khi người dùng ghép tay, lưu thêm `plannedHeraclesLoad` và `completedHeraclesLoad` |

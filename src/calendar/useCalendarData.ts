@@ -15,6 +15,7 @@ import {
   type CalendarDragPayload
 } from "./calendarDrag";
 import type { CalendarDay, CalendarWeek } from "./calendarTypes";
+import { dateFromKey, keyFromDate } from "./dateUtils";
 import { computeWeeklyStats, pairPlannedWithActual } from "./pairing";
 
 interface CalendarRangeData {
@@ -108,6 +109,15 @@ function storeRange(
   }
 }
 
+/** The seven days before a range's first, read only so its first week has a week to be compared with. */
+function leadWeekKeys(firstKey: string | undefined): string[] {
+  if (!firstKey) return [];
+  const first = dateFromKey(firstKey);
+  return Array.from({ length: 7 }, (_, index) =>
+    keyFromDate(new Date(first.getFullYear(), first.getMonth(), first.getDate() - 7 + index))
+  );
+}
+
 export function useCalendarData({
   api,
   authenticated,
@@ -119,7 +129,10 @@ export function useCalendarData({
   const { source: loadSource } = useLoadSource();
   const todayKey = useTodayKey();
   const dateKeys = useMemo(() => weekKeys.flat(), [weekKeys]);
-  const rangeStart = dateKeys[0];
+  const leadKeys = useMemo(() => leadWeekKeys(dateKeys[0]), [dateKeys]);
+  /* Read from the week before the first row: it is never drawn, only held
+     against the first week in its Statistics. */
+  const rangeStart = leadKeys[0];
   const rangeEnd = dateKeys[dateKeys.length - 1];
   const rangeKey = `${rangeStart}-${rangeEnd}`;
 
@@ -149,7 +162,7 @@ export function useCalendarData({
     setLoading(!cached);
     setError(null);
 
-    const keysForRange = [...dateKeys];
+    const keysForRange = [...leadKeys, ...dateKeys];
     void Promise.all([
       api.listScheduledWorkouts(rangeStart, rangeEnd),
       api.listTrainingHubActivities(1, 200, rangeStart, rangeEnd),
@@ -259,32 +272,36 @@ export function useCalendarData({
       metricByDay.set(metric.happenDay, metric);
     }
 
-    return weekKeys.map((row) => {
-      const days: CalendarDay[] = row.map((dateKey) => {
-        const scheduled = (scheduledByDay.get(dateKey) ?? []).sort(
-          (left, right) => (left.sortNo ?? 0) - (right.sortNo ?? 0)
-        );
-        const activities = (activitiesByDay.get(dateKey) ?? []).sort(
-          (left, right) => (left.startTime ?? 0) - (right.startTime ?? 0)
-        );
-        const { pairs, unplanned } = pairPlannedWithActual(
-          scheduled,
-          activities,
-          unitSystem,
-          loadSource
-        );
-        return {
-          dateKey,
-          inMonth: isInMonth(dateKey),
-          isToday: dateKey === todayKey,
-          isPast: dateKey < todayKey,
-          scheduled,
-          activities,
-          metric: metricByDay.get(dateKey),
-          pairs,
-          unplannedActivities: unplanned
-        };
-      });
+    const dayView = (dateKey: string): CalendarDay => {
+      const scheduled = (scheduledByDay.get(dateKey) ?? []).sort(
+        (left, right) => (left.sortNo ?? 0) - (right.sortNo ?? 0)
+      );
+      const activities = (activitiesByDay.get(dateKey) ?? []).sort(
+        (left, right) => (left.startTime ?? 0) - (right.startTime ?? 0)
+      );
+      const { pairs, unplanned } = pairPlannedWithActual(
+        scheduled,
+        activities,
+        unitSystem,
+        loadSource
+      );
+      return {
+        dateKey,
+        inMonth: isInMonth(dateKey),
+        isToday: dateKey === todayKey,
+        isPast: dateKey < todayKey,
+        scheduled,
+        activities,
+        metric: metricByDay.get(dateKey),
+        pairs,
+        unplannedActivities: unplanned
+      };
+    };
+    // Read only when the range was: data kept from another range says nothing about it.
+    const leadDays = leadKeys.length > 0 && data?.rangeStart === leadKeys[0] ? leadKeys.map(dayView) : undefined;
+
+    const rows = weekKeys.map((row) => {
+      const days: CalendarDay[] = row.map(dayView);
 
       const weekKey = row[0]!;
       const aggregate = (data?.weekAggregates ?? []).find(
@@ -305,7 +322,11 @@ export function useCalendarData({
         }
       };
     });
-  }, [data, weekKeys, isInMonth, todayKey, unitSystem, loadSource]);
+    return rows.map((week, index) => ({
+      ...week,
+      previousDays: index > 0 ? rows[index - 1]!.days : leadDays
+    }));
+  }, [data, weekKeys, leadKeys, isInMonth, todayKey, unitSystem, loadSource]);
 
   /*
    * Whether the range on screen has been read at least once. `loading` cannot

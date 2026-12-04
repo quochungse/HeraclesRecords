@@ -135,7 +135,7 @@ import { CoachOutlineCard } from "./CoachOutlineCard";
 import { CoachStepTrail, stepRunEvent, type StepRun } from "./CoachStepTrail";
 import { EMPTY_NOTES } from "../training-library/runTrail";
 import { briefOpenProblems, briefTitle } from "./planBriefModel";
-import { CoachAskPicker } from "./CoachAskPicker";
+import { CoachAskPicker, askPickerSubject } from "./CoachAskPicker";
 import { remoteErrorMessage } from "./remoteError";
 import type { CreationSaveOptions } from "./creationChoices";
 import {
@@ -1848,8 +1848,14 @@ export function ChatView({
    * A question asked from outside Coach — the Calendar, the Library — waiting
    * on the athlete to say which conversation it goes in. `suggestedId` is the
    * conversation a Coach plan was made in, found before the picker opens.
+   * `picked` is the answer already given on the screen it came from (the
+   * Calendar asks before it leaves), applied once a conversation is open.
    */
-  const [askPending, setAskPending] = useState<{ request: CoachOpenRequest; suggestedId: string | null } | null>(null);
+  const [askPending, setAskPending] = useState<{
+    request: CoachOpenRequest;
+    suggestedId: string | null;
+    picked?: string | null;
+  } | null>(null);
   /** A plan AI Plan just started, whose outline is drawn as soon as its conversation is open. */
   const [autoOutline, setAutoOutline] = useState<{ sessionId: string; artifactId: string } | null>(null);
 
@@ -1862,7 +1868,7 @@ export function ChatView({
     const suggestedId = request.draftId
       ? await api.findChatSessionForDraft(request.draftId).catch(() => null)
       : null;
-    setAskPending({ request, suggestedId });
+    setAskPending({ request, suggestedId, ...(request.picked ? { picked: request.picked.sessionId } : {}) });
   };
 
   /**
@@ -1895,11 +1901,12 @@ export function ChatView({
     requestAnimationFrame(() => composerRef.current?.focus());
   };
 
-  /** What the picker says the question is about. */
-  const askSubject = (request: CoachOpenRequest): string => {
-    const labels = [...(request.scheduleRefs ?? []).map((ref) => ref.label), ...(request.refs ?? []).map((ref) => ref.name)];
-    return labels.length ? t("chat.askAbout", { subject: labels.join(", ") }) : t("chat.askPick");
-  };
+  /* A pick made on the screen the question came from goes in as the
+     picker's would — held, as the picker is, until a conversation is open. */
+  useEffect(() => {
+    if (askPending && askPending.picked !== undefined && activeSessionId) void askIn(askPending.picked);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askPending, activeSessionId]);
 
   /**
    * AI Plan (P2.5): the athlete filled in the brief on its own screen first,
@@ -6765,9 +6772,9 @@ export function ChatView({
       {/* Held until a conversation is open: Coach mounting for the first time
           from the Calendar opens its newest one, and a pick made before that
           landed would be switched away from under the athlete. */}
-      {askPending && activeSessionId ? (
+      {askPending && askPending.picked === undefined && activeSessionId ? (
         <CoachAskPicker
-          subject={askSubject(askPending.request)}
+          subject={askPickerSubject(askPending.request)}
           sessions={sessions}
           suggestedId={askPending.suggestedId}
           activeId={activeSessionId}

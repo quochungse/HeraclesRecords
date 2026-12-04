@@ -97,7 +97,7 @@ function activityAmounts(activity: TrainingHubActivity, unitSystem: UnitSystem, 
  * step count whenever a program has more than one step, so a 13 km long run
  * built as warm-up, main and cool-down reads "3 set(s)".
  */
-function plannedAmounts(pair: PlannedActualPair, unitSystem: UnitSystem, swim: boolean): string[] {
+export function plannedAmounts(pair: PlannedActualPair, unitSystem: UnitSystem, swim: boolean): string[] {
   const { distanceMeters, plannedSeconds: seconds, distanceMark, durationMark } = pair.targets;
   const distance = cardDistance(distanceMeters, unitSystem, swim);
   const parts = [

@@ -15292,50 +15292,64 @@ button.chat-change-diff-more:focus-visible {
 
 /* --- grid --- */
 
+/* Beside every week, outside the card, a rail holds Ask Mentor and the
+   week's statistics (`.calendar-week-actions`). The rows reach into it so the
+   buttons scroll with their week; the card is drawn behind the days alone.
+   The header, the selection bar and the error stop where the card does. */
+.calendar-view {
+  --calendar-week-rail: 44px;
+}
+
+.calendar-view > :is(.calendar-header, .calendar-error, .calendar-selection-bar) {
+  margin-right: var(--calendar-week-rail);
+}
+
 /* As tall as its weeks, shrinking (and scrolling its body) only when they do
-   not fit — `flex: 1` stretched the panel past the last row. */
+   not fit — `flex: 1` stretched the panel past the last row. The padding is
+   the card's border, which its `::before` draws. */
 .calendar-grid {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
   display: flex;
   flex: 0 1 auto;
   flex-direction: column;
   min-height: 0;
+  padding: 1px;
+}
+
+.calendar-grid::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--calendar-week-rail) 0 0;
+  z-index: -1;
   border: 1px solid var(--surface-line, var(--glass-border));
   border-radius: var(--radius-md);
   background: var(--glass-bg);
   -webkit-backdrop-filter: blur(var(--glass-blur));
   backdrop-filter: blur(var(--glass-blur));
   box-shadow: var(--shadow-card);
-  overflow: hidden;
+  pointer-events: none;
 }
 
 /* Paper's grid is a white sheet like every other card on the canvas, so the
    session cards' grey fill reads on it; on the control wash they sank. */
-:root[data-theme="paper"] .calendar-grid {
+:root[data-theme="paper"] .calendar-grid::before {
   background: var(--surface);
 }
 
-/* The week column is a well beside the days; white on white it was not. */
-:root[data-theme="paper"] .calendar-grid-header-stats,
-:root[data-theme="paper"] .calendar-weekstats {
-  background: color-mix(in srgb, var(--glass-bg) 60%, var(--surface));
-}
-
-/* The header sits outside the scroller, so the two boxes only line up while
-   they are the same width -- and the body loses a scrollbar's width the moment
-   a month is tall enough to scroll, which slid all eight columns left under a
-   header that had not moved. Measured at 16px in the running app, and most
-   visible on the stats column, the one whose rule is drawn.
-
-   A stable scrollbar gutter reserves that width whether or not a scrollbar is
-   showing, so the columns stay put between a short month and a tall one. The
-   header needs an overflow of its own for the gutter to apply to it at all --
-   the property is only honoured on a scroll container -- and "hidden" is one
-   that can never paint a bar. */
+/* The header sits outside the scroller, and the body loses a scrollbar's
+   width the moment a month is tall enough to scroll. The days are sized from
+   the grid's own width (`cqw`), not the body's, so the scrollbar comes out of
+   the rail and the days stay under their header between a short month and a
+   tall one. The gutter stays reserved so the rail's buttons do not move
+   either. */
 .calendar-grid-header {
+  display: grid;
   flex-shrink: 0;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-right: var(--calendar-week-rail);
   border-bottom: 1px solid var(--glass-border);
-  overflow: hidden;
-  scrollbar-gutter: stable;
 }
 
 .calendar-grid-body {
@@ -15346,10 +15360,11 @@ button.chat-change-diff-more:focus-visible {
   scrollbar-gutter: stable;
 }
 
-.calendar-grid-header,
 .calendar-grid-row {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(180px, 220px);
+  grid-template-columns:
+    repeat(7, calc((100cqw - var(--calendar-week-rail)) / 7))
+    minmax(0, 1fr);
 }
 
 .calendar-grid-header-cell {
@@ -15361,17 +15376,126 @@ button.chat-change-diff-more:focus-visible {
   color: var(--text-muted);
 }
 
-.calendar-grid-header-stats {
-  border-left: 1px solid var(--glass-border);
-  background: var(--bg-ambient-white);
-}
-
-.calendar-grid-row {
+/* Weeks are ruled under their days only; the rail beside them is canvas. */
+.calendar-grid-row:not(:last-child) > .calendar-day {
   border-bottom: 1px solid var(--glass-border);
 }
 
-.calendar-grid-row:last-child {
-  border-bottom: none;
+.calendar-grid-row > .calendar-day:nth-child(7) {
+  border-right: 0;
+}
+
+/* The card no longer clips its rows, so the corner days round themselves. */
+.calendar-grid-row:last-child > .calendar-day:first-child {
+  border-bottom-left-radius: calc(var(--radius-md) - 1px);
+}
+
+.calendar-grid-row:last-child > .calendar-day:nth-child(7) {
+  border-bottom-right-radius: calc(var(--radius-md) - 1px);
+}
+
+/* Ask Mentor about the week and its statistics, in the rail beside it: there
+   while the pointer is on the week, a key has focus in it, or its statistics
+   are open. Level with the day numbers, and dressed as the header's round
+   buttons — on the bare canvas a ghost icon read as a smudge. */
+.calendar-week-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 5px 0 0 7px;
+}
+
+/* Each button keeps a round 28px slot in the rail and is pinned to its right
+   edge, so its label slides out leftward, over the days — the rail has no
+   room to the right — and the icon never moves. Above the day's cards. */
+.calendar-week-slot {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+.calendar-week-action {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 5px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    background var(--dur-fast) var(--ease),
+    gap var(--dur-base) var(--ease),
+    padding var(--dur-base) var(--ease);
+}
+
+.calendar-week-action svg {
+  flex: none;
+}
+
+/* The button says what it does under the pointer, in place of a tooltip. */
+.calendar-week-action-label {
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    max-width var(--dur-base) var(--ease),
+    opacity var(--dur-fast) var(--ease);
+}
+
+.calendar-week-action:is(:hover, [aria-expanded="true"]) {
+  gap: 6px;
+  padding-left: 11px;
+}
+
+.calendar-week-action:is(:hover, [aria-expanded="true"]) .calendar-week-action-label,
+.calendar-week-action:focus-visible .calendar-week-action-label {
+  max-width: 160px;
+  opacity: 1;
+}
+
+.calendar-grid-row:hover .calendar-week-action,
+.calendar-grid-row:has(:focus-visible) .calendar-week-action,
+.calendar-week-actions.is-open .calendar-week-action {
+  opacity: 1;
+}
+
+/* Over the days the glass wash let the cards show through the words. */
+.calendar-week-action:hover {
+  background: var(--menu-surface);
+  color: var(--accent-strong);
+}
+
+.calendar-week-action[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--glass-border));
+  background: var(--menu-surface);
+  color: var(--accent-strong);
+}
+
+.calendar-week-action:focus-visible {
+  gap: 6px;
+  padding-left: 11px;
+  background: var(--menu-surface);
+  outline: var(--focus-ring);
+  outline-offset: 2px;
 }
 
 /* --- day cells --- */
@@ -15629,11 +15753,6 @@ button.chat-change-diff-more:focus-visible {
   height: 40px;
 }
 
-.calendar-skeleton-stat {
-  height: 10px;
-  margin-block: 3px;
-}
-
 /* The header's controls while the screen's chunk loads (`CalendarSkeleton`). */
 .calendar-skeleton-pill {
   /* A `.calendar-nav-button`'s height — 13px type at the body's 1.45 leading,
@@ -15824,53 +15943,112 @@ button.chat-change-diff-more:focus-visible {
   opacity: 0.38;
 }
 
-/* --- the week column --- */
+/* --- the week's statistics --- */
 
-/* A week at a glance: its load as a figure and a bar — done solid, still
-   planned hatched — COROS's target in words, then the plan apart from the
-   week as it was. The bar used to mark the target band in green and the load
-   past it in red, and read as noise even once explained; the caption under it
-   says the same thing plainly. */
-.calendar-weekstats {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding: 12px 14px;
-  border-left: 1px solid var(--glass-border);
-  background: var(--bg-ambient-white);
+/* Opened from the rail beside the week (`WeekStatsDialog`): a Calendar
+   modal in the middle of the window, over the dimmed screen. Two columns when
+   the week has both what was done and a plan or a session that stood out; its
+   body scrolls when the window is too short. */
+.calendar-weekstats-modal {
+  width: min(680px, 100%);
+  padding: 20px 22px 22px;
 }
 
-.calendar-weekstats-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+.calendar-weekstats-modal.is-narrow {
+  width: min(440px, 100%);
 }
 
-.calendar-weekstats-load {
-  min-width: 0;
+.calendar-weekstats-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.calendar-weekstats-section h3 {
+  margin: 0;
   font-size: 11px;
-  font-weight: 500;
-  white-space: nowrap;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--text-muted);
 }
 
-.calendar-weekstats-load strong {
+/* What the arrows under the figures are measured against. */
+.calendar-weekstats-compare {
+  margin: -10px 0 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.calendar-weekstats {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Load, time and distance, each with how it moved since last week. */
+.calendar-weekstats-figures {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 12px;
+  margin: 0;
+}
+
+.calendar-weekstats-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.calendar-weekstats-figure dt {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.calendar-weekstats-figure dd {
+  margin: 0;
+}
+
+.calendar-weekstats-figure-value {
+  overflow: hidden;
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 500;
   line-height: 1.2;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text-primary);
+}
+
+.calendar-weekstats-figure-note {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* Neutral: more load is not better, nor less worse. */
+.calendar-weekstats-trend {
+  color: var(--text-secondary);
+}
+
+/* The week's load against the band COROS recommends: done solid, still
+   planned hatched. The bar once marked the band in green and the load past it
+   in red, and read as noise even once explained; the caption under it says the
+   same thing plainly. */
+.calendar-weekstats-load {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .calendar-weekstats-bar {
   position: relative;
   height: 6px;
-  margin-top: 2px;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--text-primary) 8%, transparent);
   overflow: hidden;
@@ -15886,15 +16064,18 @@ button.chat-change-diff-more:focus-visible {
 }
 
 .calendar-weekstats-bar-remaining {
-  position: absolute;
-  inset-block: 0;
-  left: var(--week-done);
-  width: var(--week-remaining);
   background: repeating-linear-gradient(
     90deg,
     color-mix(in srgb, var(--text-primary) 40%, transparent) 0 3px,
     transparent 3px 5px
   );
+}
+
+.calendar-weekstats-bar-remaining {
+  position: absolute;
+  inset-block: 0;
+  left: var(--week-done);
+  width: var(--week-remaining);
 }
 
 .calendar-weekstats-target {
@@ -15904,84 +16085,333 @@ button.chat-change-diff-more:focus-visible {
   color: var(--text-muted);
 }
 
-.calendar-weekstats-rows {
+/* Two columns ruled apart by a hairline: how the week spread on the left,
+   what it was meant to be and what stood out on the right. */
+.calendar-weekstats-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--glass-border);
+}
+
+.calendar-weekstats-columns.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 720px) {
+  .calendar-weekstats-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.calendar-weekstats-column {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  margin: 2px 0 0;
+  gap: 18px;
+  min-width: 0;
 }
 
-/* A value too long to sit beside its label drops under it, to the right. */
-.calendar-weekstats-row {
+.calendar-weekstats-section {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.calendar-weekstats-section h3 {
+  display: flex;
   align-items: baseline;
   justify-content: space-between;
-  column-gap: 10px;
+  gap: 8px;
 }
 
-.calendar-weekstats-label {
+.calendar-weekstats-section h3 span {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Load by day: a column per day, stacked by sport in the sports' colours,
+   what is still planned hatched on top; today's letter in the accent. */
+.calendar-weekstats-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.calendar-weekstats-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
-  font-size: 11px;
+}
+
+.calendar-weekstats-day-value {
+  height: 12px;
+  font-size: 10px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.calendar-weekstats-day-value.is-planned {
   color: var(--text-muted);
 }
 
-.calendar-weekstats-value {
-  margin: 0 0 0 auto;
+.calendar-weekstats-day-bar {
+  display: flex;
+  flex-direction: column-reverse;
+  width: 100%;
+  max-width: 18px;
+  height: 64px;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  overflow: hidden;
+}
+
+.calendar-weekstats-day-segment {
+  flex: none;
+  background: var(--week-sport);
+}
+
+/* Upright stripes on an upright bar read as a barcode; a slant reads as
+   "not yet", as the week's bar does lying down. */
+.calendar-weekstats-day-segment.is-planned {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--text-primary) 40%, transparent) 0 2px,
+    transparent 2px 5px
+  );
+}
+
+.calendar-weekstats-day-label {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-muted);
+}
+
+.calendar-weekstats-day.is-today .calendar-weekstats-day-label {
+  color: var(--accent-strong);
+}
+
+/* By sport: its colour, its sessions, time and distance, and its part of the
+   week's load as a share and a hairline bar. */
+.calendar-weekstats-sports,
+.calendar-weekstats-plan {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calendar-weekstats-sports {
+  gap: 10px;
+}
+
+.calendar-weekstats-sport {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 5px 10px;
   font-size: 12px;
+}
+
+.calendar-weekstats-sport-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
   font-weight: 500;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.calendar-weekstats-sport-name::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--week-sport);
+}
+
+.calendar-weekstats-sport-name small {
+  font-size: 11px;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  color: var(--text-muted);
+}
+
+.calendar-weekstats-sport-figures {
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--text-secondary);
 }
 
-.calendar-weekstats.is-empty {
-  justify-content: center;
-}
-
-.calendar-weekstats-empty {
-  margin: 0;
+.calendar-weekstats-sport-share {
+  min-width: 32px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
   color: var(--text-muted);
-  font-size: 11px;
 }
 
-/* Ask Coach about the week, at the top right under the pointer. Pulled into
-   the column's padding so the 28px target does not make the row taller than
-   the figure beside it. */
-.calendar-weekstats-coach {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  margin: -4px -6px -4px 0;
-  padding: 0;
-  border: 0;
+.calendar-weekstats-sport-bar {
+  grid-column: 1 / -1;
+  height: 3px;
   border-radius: var(--radius-pill);
-  background: transparent;
+  background:
+    linear-gradient(var(--week-sport), var(--week-sport)) 0 0 / var(--week-share) 100% no-repeat,
+    color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+
+/* The plan, session by session: a mark for how it stands, its day, its name,
+   and how much of it was done — or what it asks for, or that it was missed. */
+.calendar-weekstats-plan {
+  gap: 7px;
+}
+
+.calendar-weekstats-plan li {
+  display: grid;
+  grid-template-columns: 14px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.calendar-weekstats-plan-mark {
+  display: inline-grid;
+  place-items: center;
   color: var(--text-muted);
-  cursor: pointer;
-  opacity: 0;
-  transition:
-    opacity var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease),
-    background var(--dur-fast) var(--ease);
 }
 
-.calendar-weekstats:hover .calendar-weekstats-coach {
-  opacity: 1;
+.calendar-weekstats-plan li[data-status="done"] .calendar-weekstats-plan-mark {
+  color: var(--success-text);
 }
 
-.calendar-weekstats-coach:focus-visible {
-  opacity: 1;
-  outline: var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.calendar-weekstats-coach:hover {
-  background: var(--glass-bg-hover);
+.calendar-weekstats-plan li[data-status="today"] .calendar-weekstats-plan-mark {
   color: var(--accent-strong);
+}
+
+.calendar-weekstats-plan-day {
+  min-width: 26px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.calendar-weekstats-plan-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.calendar-weekstats-plan li[data-status="missed"] .calendar-weekstats-plan-name {
+  color: var(--text-muted);
+}
+
+.calendar-weekstats-plan-figure {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.calendar-weekstats-plan li[data-status="missed"] .calendar-weekstats-plan-figure {
+  color: var(--text-muted);
+}
+
+/* What stood out: a label, then the session's name and its figure. */
+.calendar-weekstats-highlights {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+}
+
+.calendar-weekstats-highlights > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.calendar-weekstats-highlights dt {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.calendar-weekstats-highlights dd {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.calendar-weekstats-highlight-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.calendar-weekstats-highlight-value {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+/* Where fitness and recovery stood at the week's end, in a recessed well. */
+.calendar-weekstats-health {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+}
+
+.calendar-weekstats-health > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.calendar-weekstats-health dt {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.calendar-weekstats-health dd {
+  margin: 0;
+}
+
+.calendar-weekstats-health-value {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.calendar-weekstats-health-note {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
 }
 
 /* Ask Coach on a session's own screen (Activities, Running, Strength): the
@@ -21591,16 +22021,6 @@ button.chat-change-diff-more:focus-visible {
 }
 
 @media (max-width: 1100px) {
-  .calendar-grid-header,
-  .calendar-grid-row {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-  }
-
-  .calendar-grid-header-stats,
-  .calendar-weekstats {
-    display: none;
-  }
-
   .calendar-selection-summary > span:last-child {
     display: none;
   }

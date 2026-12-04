@@ -100,6 +100,11 @@ export interface CalendarWeek {
   key: string;
   days: CalendarDay[];
   stats: WeeklyStats;
+  /**
+   * The week before, for the Statistics dialog's comparisons: the row above,
+   * or for the first row the week read before the range for that alone.
+   */
+  previousDays?: CalendarDay[];
 }
 
 export type CalendarSelection =

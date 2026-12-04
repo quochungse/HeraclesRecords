@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { MessageCircle, Plus } from "lucide-react";
-import type { ChatSessionSummary } from "../../electron/types";
+import type { ChatSessionSummary, CoachOpenRequest } from "../../electron/types";
 import { getIntlLocale, t } from "../i18n/core";
 import { displaySessionTitle } from "./sessionTitle";
 
@@ -10,6 +10,12 @@ import "../training-library/trainingLibrary.css";
 
 /** Conversations offered besides a new one: enough to find the one meant, few enough to read. */
 const LISTED = 6;
+
+/** What the picker says the question is about. */
+export function askPickerSubject(request: CoachOpenRequest): string {
+  const labels = [...(request.scheduleRefs ?? []).map((ref) => ref.label), ...(request.refs ?? []).map((ref) => ref.name)];
+  return labels.length ? t("chat.askAbout", { subject: labels.join(", ") }) : t("chat.askPick");
+}
 
 /**
  * Where a question asked from outside Coach goes (the Calendar, the Library):
@@ -42,7 +48,9 @@ export function CoachAskPicker({
   useEffect(() => {
     firstRef.current?.focus();
   }, []);
-  // Captured, as ConfirmDialog does: Coach has document-level Escape listeners of its own.
+  // Captured on the window, ahead of every listener on the document: Coach has
+  // document-level Escape listeners of its own, and on the Calendar the day
+  // panel under the picker listens there and registered first.
   const cancelRef = useRef(onCancel);
   cancelRef.current = onCancel;
   useEffect(() => {
@@ -52,8 +60,8 @@ export function CoachAskPicker({
       event.stopPropagation();
       cancelRef.current();
     };
-    document.addEventListener("keydown", close, true);
-    return () => document.removeEventListener("keydown", close, true);
+    window.addEventListener("keydown", close, true);
+    return () => window.removeEventListener("keydown", close, true);
   }, []);
 
   const suggested = suggestedId ? sessions.find((session) => session.id === suggestedId) : undefined;

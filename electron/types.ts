@@ -3791,6 +3791,12 @@ export interface CoachOpenRequest {
    * made only when they finish — with what Coach may read set as they left it.
    */
   newPlan?: { request: PlanBriefRequest; sources: TrainingPlanDataSources };
+  /**
+   * Where the question goes, already picked on the screen it was asked from —
+   * the Calendar asks before it leaves: a conversation's id, or null for a new
+   * one. Absent, Coach asks once it opens.
+   */
+  picked?: { sessionId: string | null };
 }
 
 /**

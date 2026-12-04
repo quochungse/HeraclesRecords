@@ -11,6 +11,7 @@ import {
 import { useCallback, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type {
+  ChatSessionSummary,
   CoachOpenRequest,
   TrainingHubActivity,
   TrainingHubScheduledWorkoutEntry,
@@ -23,6 +24,7 @@ import { formatHappenDayLabel } from "../training/formatters";
 import { scheduledWorkoutSport } from "../training/workoutSport";
 import { activityWorkoutSport } from "../training/askCoachAbout";
 import { ConfirmDialog } from "../training-library/ConfirmDialog";
+import { CoachAskPicker, askPickerSubject } from "../chat/CoachAskPicker";
 /* For ConfirmDialog, which is drawn in the library's `tl-dialog` chrome. The
    Coach's plan editor pulls the stylesheet in the same way; this screen is
    lazy-loaded, so it costs the main bundle nothing. */
@@ -398,6 +400,27 @@ export function CalendarView({
   ]);
 
   /*
+   * Which conversation a question goes in is asked here, over the Calendar,
+   * and Mentor opens only once it is answered: opening Mentor first left the
+   * athlete on another screen to make a choice about this one, and Cancel
+   * stranded them there. Read failing, Mentor asks once it opens instead.
+   */
+  const [asking, setAsking] = useState<{ request: CoachOpenRequest; sessions: ChatSessionSummary[] } | null>(null);
+  const askMentor = useCallback(
+    (request: CoachOpenRequest) => {
+      if (!api) {
+        onOpenCoach(request);
+        return;
+      }
+      void api
+        .listChatSessions()
+        .then((sessions) => setAsking({ request, sessions }))
+        .catch(() => onOpenCoach(request));
+    },
+    [api, onOpenCoach]
+  );
+
+  /*
    * Ask Coach points at what it is about rather than pasting it (P3.5): a chip
    * beside the composer carries the week or the session, with the ids Coach's
    * read tools take, and the question is the athlete's to finish.
@@ -405,12 +428,12 @@ export function CalendarView({
   const handleAskCoachWeek = useCallback(
     (week: CalendarWeek) => {
       const keys = week.days.map((day) => day.dateKey);
-      onOpenCoach({
+      askMentor({
         prompt: t("calendar.ask.week"),
         scheduleRefs: [{ scope: "week", day: keys[0], label: t("calendar.ask.weekOf", { range: weekRangeLabel(keys) }) }]
       });
     },
-    [onOpenCoach]
+    [askMentor]
   );
 
   const handleAskCoachSelection = useCallback(
@@ -422,7 +445,7 @@ export function CalendarView({
         const names = items
           .map((item) => (item.kind === "scheduled" ? item.entry.name : item.activity.name ?? item.activity.sportName))
           .filter(Boolean);
-        onOpenCoach({
+        askMentor({
           prompt: target.day.isPast ? t("calendar.ask.dayPast") : t("calendar.ask.dayAhead"),
           scheduleRefs: [
             {
@@ -438,7 +461,7 @@ export function CalendarView({
       if (target.kind === "scheduled") {
         // The sport is for the composer's icon only; it is not stored.
         const scheduledSport = scheduledWorkoutSport(target.entry.sportType);
-        onOpenCoach({
+        askMentor({
           prompt: t("calendar.ask.session"),
           scheduleRefs: [
             {
@@ -454,7 +477,7 @@ export function CalendarView({
       } else {
         const activity = target.activity;
         const activitySport = activityWorkoutSport(activity.sportType);
-        onOpenCoach({
+        askMentor({
           prompt: t("calendar.ask.activity"),
           scheduleRefs: [
             {
@@ -468,7 +491,7 @@ export function CalendarView({
         });
       }
     },
-    [onOpenCoach]
+    [askMentor]
   );
 
   /* `done` counts what has finished, so the one in flight is the next — except
@@ -630,7 +653,6 @@ export function CalendarView({
       <CalendarGrid
         weeks={weeks}
         loading={loading}
-        rangeLoaded={rangeLoaded}
         placeholder={!rangeLoaded && !error}
         busy={mutating}
         selectionMode={selectionMode}
@@ -677,6 +699,19 @@ export function CalendarView({
             document.body
           )
         : null}
+
+      {asking ? (
+        <CoachAskPicker
+          subject={askPickerSubject(asking.request)}
+          sessions={asking.sessions}
+          onPick={(sessionId) => {
+            const { request } = asking;
+            setAsking(null);
+            onOpenCoach({ ...request, picked: { sessionId } });
+          }}
+          onCancel={() => setAsking(null)}
+        />
+      ) : null}
 
       <DayDetailPanel
         api={api}

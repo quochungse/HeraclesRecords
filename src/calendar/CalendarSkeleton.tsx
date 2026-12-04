@@ -56,37 +56,6 @@ export function DaySkeletonChips({
   );
 }
 
-/* The label and value widths of the stand-in rows, one per statistic the cell
-   usually shows, so the column keeps the shape it is about to take. */
-const STAT_ROWS: Array<[string, string]> = [
-  ["58%", "22%"],
-  ["44%", "30%"],
-  ["52%", "26%"],
-  ["40%", "34%"]
-];
-
-export function WeekStatsSkeleton({ delayMs }: { delayMs: number }) {
-  return (
-    <>
-      {STAT_ROWS.map(([label, value], index) => {
-        const style = delayStyle(delayMs + index * 70);
-        return (
-          <div key={index} className="calendar-weekstats-row">
-            <span
-              className="calendar-skeleton calendar-skeleton-stat"
-              style={{ ...style, width: label }}
-            />
-            <span
-              className="calendar-skeleton calendar-skeleton-stat"
-              style={{ ...style, width: value }}
-            />
-          </div>
-        );
-      })}
-    </>
-  );
-}
-
 /* Today, the arrows · Select, Workout Library, Refresh — each as wide as the
    control it stands for, measured, so the headline does not move when the
    controls arrive. */
@@ -132,9 +101,6 @@ export function CalendarSkeleton() {
               {label}
             </div>
           ))}
-          <div className="calendar-grid-header-cell calendar-grid-header-stats">
-            {t("calendar.weeklyStats")}
-          </div>
         </div>
         <div className="calendar-grid-body">
           {weeks.map((row, weekIndex) => (
@@ -165,9 +131,7 @@ export function CalendarSkeleton() {
                   </div>
                 );
               })}
-              <div className="calendar-weekstats">
-                <WeekStatsSkeleton delayMs={skeletonDelay(weekIndex, 7)} />
-              </div>
+              <div className="calendar-week-actions" />
             </div>
           ))}
         </div>

@@ -2,13 +2,13 @@
 // COROS. Two things are held here, both about what the screen says before and
 // around a request rather than about the request itself.
 //
-// - **An empty week says so only once the range has been read.** The weekly
-//   statistics column used to read "Nothing planned or logged" beside every
-//   week while COROS was still answering — on every launch, and on every page
-//   to a month not yet cached — then swap in the real figures. So until the
-//   range on screen has landed the cell is drawn and says nothing; a refresh of
-//   a range already read keeps the copy, because what is on screen was read
-//   for that range.
+// - **A week with a session offers Ask Mentor and Statistics beside it.** The
+//   two sit in a rail beside the row, outside the card, and only on a week
+//   with a session on it, past or ahead: a week not read yet, or read and
+//   found empty, has nothing to ask about or count. Statistics opens the
+//   week's figures in a dialog over the dimmed screen; Escape closes it alone,
+//   and paging to another month takes it with its week. Ask Mentor asks which
+//   conversation on the Calendar, and Mentor opens only once it is answered.
 // - **Removing a workout asks first, in a dialog.** It was a button that armed
 //   itself on the first press and removed on the second, in place. Both
 //   removals — the day panel's and the selection bar's — now open the app's
@@ -20,7 +20,7 @@
 //   cache used to live inside the screen, so every visit waited on COROS again.
 //   It outlives the screen now: paging back, or leaving and returning, paints
 //   the range before the refresh behind it lands. Until a range has been read
-//   its days and weekly statistics draw stand-ins in the Library's shimmer.
+//   its days draw stand-ins in the Library's shimmer.
 //   App draws the same stand-ins as the Suspense fallback while the screen's
 //   chunk loads, and the grid must sit where the screen's own will, or the
 //   chunk landing moves the whole month.
@@ -30,8 +30,8 @@
 // - **The cell is the day and a card is its session.** A press anywhere in a
 //   cell opens the day as a whole, an empty one too; a card opens its own
 //   session; a month cell folds past three cards into "+N more". A planned
-//   card says "Plan" and states COROS's own time, and the week column counts
-//   the plan apart from everything done.
+//   card says "Plan" and states COROS's own time, and a week's statistics
+//   count the plan apart from everything done.
 //
 // Nothing here removes anything anywhere: `removeScheduledWorkout` is a stub
 // that records its arguments.
@@ -87,9 +87,9 @@ function pressOnDocument(key) {
   );
 }
 
-const EMPTY_COPY = ".calendar-weekstats-empty";
+const STATS_BUTTON = `.calendar-week-action[aria-haspopup="dialog"]`;
+const STATS_DIALOG = ".calendar-weekstats-modal";
 const SKELETON_CHIP = ".calendar-skeleton-chip";
-const SKELETON_STAT = ".calendar-skeleton-stat";
 const DIALOG = `.tl-dialog[role="alertdialog"]`;
 const CONFIRM = ".tl-dialog footer .primary-button";
 const CANCEL = ".tl-dialog footer .ghost-button";
@@ -99,7 +99,8 @@ const EMPTY_RANGE = {
   listScheduledWorkouts: [],
   listTrainingHubActivities: [],
   getDailyMetrics: { dayList: [], weekList: [] },
-  listTrainingActivityMatches: []
+  listTrainingActivityMatches: [],
+  listChatSessions: []
 };
 
 async function mountCalendar(script) {
@@ -131,44 +132,41 @@ async function main() {
   })()`);
 
   // -------------------------------------------------------------------------
-  // 1. An empty week says nothing until the range has been read
+  // 1. A week with nothing on it offers nothing; a read range paints at once
   // -------------------------------------------------------------------------
   {
     await mountCalendar({ listScheduledWorkouts: "__pending" });
 
-    const weekCells = await harness("count", ".calendar-weekstats");
-    assert.ok(weekCells >= 4, `every week keeps its statistics cell (${weekCells})`);
+    const weekRows = await harness("count", ".calendar-grid-row");
+    assert.ok(weekRows >= 4, `a month draws its weeks (${weekRows})`);
     assert.ok(await harness("exists", ".calendar-loading"), "the range is still being read");
-    assert.equal(
-      await harness("count", EMPTY_COPY),
-      0,
-      "a week nobody has asked COROS about yet must not say it has nothing in it"
-    );
     assert.ok((await harness("count", SKELETON_CHIP)) > 0, "the unread days shimmer");
-    assert.ok((await harness("count", SKELETON_STAT)) > 0, "the unread weeks' statistics shimmer");
+    assert.equal(
+      await harness("count", ".calendar-week-action"),
+      0,
+      "a week nobody has asked COROS about yet has nothing to ask about or count"
+    );
 
     assert.equal(await harness("resolvePending", "listScheduledWorkouts", []), true);
     await settle();
     assert.equal(await harness("count", SKELETON_CHIP), 0, "a read range drops its stand-ins");
-    assert.equal(await harness("count", SKELETON_STAT), 0);
     assert.equal(
-      await harness("count", EMPTY_COPY),
-      weekCells,
-      "once the range is read, an empty week says so"
+      await harness("count", ".calendar-week-action"),
+      0,
+      "nor does a week read and found empty, past or ahead"
     );
-    assert.equal(await harness("text", EMPTY_COPY), "Nothing planned or logged");
+    assert.equal(
+      await harness("count", ".calendar-week-actions"),
+      weekRows,
+      "every week keeps its place in the rail"
+    );
 
     // A refresh re-reads the same range. What is on screen was read for it, so
-    // the copy stays rather than blinking out and back on every write.
+    // nothing shimmers again on every write.
     await harness("setScript", { listScheduledWorkouts: "__pending" });
     assert.equal(await harness("click", `[aria-label="Refresh calendar"]`), true);
     await settle();
     assert.ok(await harness("exists", ".calendar-loading"), "the refresh is in flight");
-    assert.equal(
-      await harness("count", EMPTY_COPY),
-      weekCells,
-      "a refresh of a range already read keeps its empty weeks' copy"
-    );
     assert.equal(
       await harness("count", SKELETON_CHIP),
       0,
@@ -177,30 +175,19 @@ async function main() {
     await harness("resolvePending", "listScheduledWorkouts", []);
     await settle();
 
-    // A month nobody has read yet keeps the previous month's data until its
-    // own lands — which says nothing about the new weeks.
+    // A month nobody has read yet shimmers until its own data lands.
     await harness("setScript", { listScheduledWorkouts: "__pending" });
     assert.equal(await harness("click", `[aria-label="Next month"]`), true);
     await settle();
-    assert.equal(
-      await harness("count", EMPTY_COPY),
-      0,
-      "paging to an unread month must not call its weeks empty before they are read"
-    );
     assert.ok((await harness("count", SKELETON_CHIP)) > 0, "the unread month shimmers");
     await harness("resolvePending", "listScheduledWorkouts", []);
     await settle();
-    assert.ok(
-      (await harness("count", EMPTY_COPY)) > 0,
-      "the new month's empty weeks say so once it is read"
-    );
 
     // Back to the month read first: drawn from the cache, refreshed behind it.
     await harness("setScript", { listScheduledWorkouts: "__pending" });
     assert.equal(await harness("click", `[aria-label="Previous month"]`), true);
     await settle();
     assert.equal(await harness("count", SKELETON_CHIP), 0, "a month read before is drawn at once");
-    assert.ok((await harness("count", EMPTY_COPY)) > 0, "and reads as read");
     assert.equal(await harness("exists", ".calendar-loading"), false, "without a loading line");
     await harness("resolvePending", "listScheduledWorkouts", []);
     await settle();
@@ -212,7 +199,6 @@ async function main() {
       0,
       "a return to the screen paints the month it read last time"
     );
-    assert.ok((await harness("count", EMPTY_COPY)) > 0);
     await harness("resolvePending", "listScheduledWorkouts", []);
     await settle();
   }
@@ -228,7 +214,6 @@ async function main() {
     await harness("mount", "CalendarSkeleton", {}, EMPTY_RANGE);
     await settle();
     assert.ok((await harness("count", SKELETON_CHIP)) > 0, "the fallback shimmers");
-    assert.ok((await harness("count", SKELETON_STAT)) > 0);
     assert.equal(await harness("count", ".empty-state"), 0, "and is not the generic spinner");
     const fallback = await evaluate(gridBox);
 
@@ -255,6 +240,123 @@ async function main() {
     volume: "5 km",
     trainingLoad: 40
   };
+
+  // -------------------------------------------------------------------------
+  // 1c. A week with a session offers Ask Mentor and Statistics beside it
+  // -------------------------------------------------------------------------
+  {
+    await mountCalendar({ listScheduledWorkouts: [entry] });
+    const TODAY_ROW = `document.querySelector(".calendar-day.is-today").closest(".calendar-grid-row")`;
+
+    // Ask Mentor asks which conversation here, over the Calendar, and Mentor
+    // opens only once it is answered.
+    await harness("setScript", { listChatSessions: [{ id: "s1", title: "Marathon block", updatedAt: new Date().toISOString(), pinnedAt: null, messageCount: 3 }] });
+    await evaluate(`${TODAY_ROW}.querySelector(".calendar-week-action").click(), true`);
+    await settle();
+    assert.ok(await harness("exists", ".coach-ask-picker"), "the conversation picker opens on the Calendar");
+    assert.equal(await harness("callCount", "prop:onOpenCoach"), 0, "Mentor is not opened before a conversation is picked");
+    await pressOnDocument("Escape");
+    await settle();
+    assert.equal(await harness("exists", ".coach-ask-picker"), false, "Escape cancels the pick");
+    assert.equal(await harness("callCount", "prop:onOpenCoach"), 0, "and goes nowhere");
+    await evaluate(`${TODAY_ROW}.querySelector(".calendar-week-action").click(), true`);
+    await settle();
+    assert.equal(await harness("clickText", ".coach-ask-option", "Marathon block"), true);
+    await settle();
+    const [asked] = (await harness("calls", "prop:onOpenCoach")).map((call) => call.args[0]);
+    assert.deepEqual(asked.picked, { sessionId: "s1" }, "Mentor opens in the conversation picked");
+    assert.equal(asked.scheduleRefs[0].scope, "week");
+    assert.equal(await harness("count", ".calendar-week-action"), 2, "only the week with a session has them");
+    assert.equal(
+      await evaluate(`${TODAY_ROW}.querySelectorAll(".calendar-week-action").length`),
+      2,
+      "and it is the week the session is in"
+    );
+    const rail = await evaluate(`(() => {
+      const row = ${TODAY_ROW};
+      const sunday = row.querySelectorAll(".calendar-day")[6].getBoundingClientRect();
+      const header = document.querySelectorAll(".calendar-grid-header-cell")[6].getBoundingClientRect();
+      const button = row.querySelector(${JSON.stringify(STATS_BUTTON)}).getBoundingClientRect();
+      return { outside: button.left >= sunday.right, aligned: Math.round(header.right) === Math.round(sunday.right) };
+    })()`);
+    assert.deepEqual(
+      rail,
+      { outside: true, aligned: true },
+      "the week's buttons sit outside the card, and the days stay under their header"
+    );
+    assert.equal(
+      await evaluate(`${TODAY_ROW}.querySelector(${JSON.stringify(STATS_BUTTON)}).hasAttribute("title")`),
+      false,
+      "a button says what it does in its own words, not in a tooltip"
+    );
+    assert.equal(
+      await evaluate(`${TODAY_ROW}.querySelector(${JSON.stringify(STATS_BUTTON)}).textContent`),
+      "Statistics"
+    );
+
+    assert.equal(await harness("click", STATS_BUTTON), true);
+    await settle();
+    assert.ok(await harness("exists", STATS_DIALOG), "Statistics opens the week's statistics");
+    assert.equal(
+      await evaluate(`document.querySelector(${JSON.stringify(STATS_DIALOG)})?.parentElement?.parentElement === document.body`),
+      true,
+      "a dialog portalled to <body>, over a backdrop"
+    );
+    assert.equal(await harness("attr", STATS_DIALOG, "aria-modal"), "true");
+    const centred = await evaluate(`(() => {
+      const box = document.querySelector(${JSON.stringify(STATS_DIALOG)}).getBoundingClientRect();
+      return Math.abs(box.left + box.width / 2 - window.innerWidth / 2) < 2;
+    })()`);
+    assert.equal(centred, true, "in the middle of the window, not hung from the button");
+    assert.notEqual(
+      await harness("style", ".calendar-modal-backdrop", "background-color"),
+      "rgba(0, 0, 0, 0)",
+      "the screen under it is dimmed"
+    );
+    assert.equal(
+      await evaluate(`document.activeElement?.getAttribute("aria-label")`),
+      "Close",
+      "focus moves into the dialog, onto its (x)"
+    );
+    const FIGURES = `Array.from(document.querySelectorAll(".calendar-weekstats-figure"), (node) => Array.from(node.children, (child) => child.textContent))`;
+    assert.deepEqual(
+      (await evaluate(FIGURES))[0],
+      ["Load", "0 TL", "+40 TL planned"],
+      "a week under way says what is done so far, and what is still planned"
+    );
+
+    await pressOnDocument("Escape");
+    await settle();
+    assert.equal(await harness("exists", STATS_DIALOG), false, "Escape closes the statistics");
+    assert.equal(
+      await evaluate(`document.activeElement?.matches(${JSON.stringify(STATS_BUTTON)})`),
+      true,
+      "and focus goes back to the button that opened them"
+    );
+
+    // A press on the dimmed screen closes it too: it only reads.
+    assert.equal(await harness("click", STATS_BUTTON), true);
+    await settle();
+    await evaluate(
+      `(() => { const scrim = document.querySelector(".calendar-modal-backdrop"); scrim.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); return true; })()`
+    );
+    await settle();
+    assert.equal(await harness("exists", STATS_DIALOG), false, "a press on the backdrop closes the statistics");
+
+    // Paging away takes the statistics with their week.
+    assert.equal(await harness("click", STATS_BUTTON), true);
+    await settle();
+    assert.ok(await harness("exists", STATS_DIALOG));
+    await harness("setScript", { listScheduledWorkouts: "__pending" });
+    assert.equal(await harness("click", `[aria-label="Next month"]`), true);
+    await settle();
+    assert.equal(await harness("exists", STATS_DIALOG), false, "paging away closes the statistics");
+    await harness("resolvePending", "listScheduledWorkouts", []);
+    await settle();
+    await harness("setScript", { listScheduledWorkouts: [entry] });
+    assert.equal(await harness("click", `[aria-label="Previous month"]`), true);
+    await settle();
+  }
 
   // -------------------------------------------------------------------------
   // 2. The day panel's Remove asks first, and its Escape closes only itself
@@ -426,7 +528,11 @@ async function main() {
     assert.equal(await harness("count", ".calendar-day-overview-item"), 2, "a row for each");
 
     assert.equal(await harness("clickText", ".calendar-detail-action", "Ask Mentor"), true);
+    await settle();
+    assert.equal(await harness("clickText", ".coach-ask-option", "New conversation"), true);
+    await settle();
     const asked = (await harness("calls", "prop:onOpenCoach")).at(-1)?.args[0];
+    assert.deepEqual(asked?.picked, { sessionId: null }, "picked on the Calendar: a new conversation");
     assert.equal(asked?.scheduleRefs?.[0]?.scope, "day", "Ask Coach asks about the day");
     assert.equal(asked?.scheduleRefs?.[0]?.day, todayKey);
 
@@ -453,7 +559,7 @@ async function main() {
   }
 
   // -------------------------------------------------------------------------
-  // 4b. A card is two lines, and the week column keeps plan apart from total
+  // 4b. A card is two lines, and a week's statistics keep plan apart from total
   // -------------------------------------------------------------------------
   {
     const strength = {
@@ -475,22 +581,36 @@ async function main() {
       ["Plan · 5 km · 30m · 40 TL", "Plan · 45m"],
       "a planned card says so, and a strength session states COROS's own time"
     );
-    const rows = await evaluate(
-      `Array.from(document.querySelectorAll(".calendar-weekstats-row"), (row) => [row.querySelector("dt")?.textContent, row.querySelector("dd")?.textContent]).filter(([label]) => label)`
+    await evaluate(
+      `document.querySelector(".calendar-day.is-today").closest(".calendar-grid-row").querySelector(${JSON.stringify(STATS_BUTTON)}).click(), true`
+    );
+    await settle();
+    const plan = await evaluate(
+      `Array.from(document.querySelectorAll(".calendar-weekstats-plan li"), (item) => [item.dataset.status, item.querySelector(".calendar-weekstats-plan-name")?.textContent, item.querySelector(".calendar-weekstats-plan-figure")?.textContent])`
     );
     assert.deepEqual(
-      rows,
+      plan,
       [
-        ["Planned sessions", "0 / 2"],
-        ["Planned time", "0m / 1h 15m"]
+        ["today", "Easy run", "5 km · 30m"],
+        ["today", "Full body", "45m"]
       ],
-      "a week of plan only: its sessions and their time, no totals of nothing"
+      "the plan session by session: what each asks for, by the same figures as its card"
     );
-    assert.match(
-      await harness("text", ".calendar-weekstats-load"),
-      /40\s*TL planned/,
-      "a week nothing has been done in yet reads as what it will be"
+    assert.ok(
+      (await evaluate(`Array.from(document.querySelectorAll(".calendar-weekstats-section h3"), (node) => node.textContent)`)).some(
+        (heading) => /^Plan\s*0 of 2 done$/.test(heading)
+      ),
+      "and how much of it is done"
     );
+    assert.deepEqual(
+      await evaluate(
+        `Array.from(document.querySelectorAll(".calendar-weekstats-day-value.is-planned"), (node) => node.textContent).filter(Boolean)`
+      ),
+      ["40"],
+      "today's plan stands in the day's column, hatched"
+    );
+    await pressOnDocument("Escape");
+    await settle();
   }
 
   // -------------------------------------------------------------------------
@@ -621,7 +741,7 @@ async function main() {
   assert.deepEqual(await harness("consoleErrors"), [], "the screen logged no errors");
 
   console.log(
-    "calendar renderer OK — an unread range shimmers and a read one is drawn from cache at once, an empty week waits for its range before saying so, both removals ask first in a portalled dialog, its Escape leaves the panel open, a scheduled session is edited in Create workout's builder, every cell opens its day under cards that open their own session, and the week column keeps the plan apart"
+    "calendar renderer OK — an unread range shimmers and a read one is drawn from cache at once, only a week with a session offers Ask Mentor and Statistics beside it, both removals ask first in a portalled dialog, its Escape leaves the panel open, a scheduled session is edited in Create workout's builder, every cell opens its day under cards that open their own session, and a week's statistics, opened from beside its row, keep the plan apart"
   );
 }
 

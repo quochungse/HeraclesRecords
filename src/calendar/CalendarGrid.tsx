@@ -2,7 +2,9 @@ import type {
   TrainingHubActivity,
   TrainingHubScheduledWorkoutEntry
 } from "../../electron/types";
-import { useLayoutEffect, useRef } from "react";
+import { ChartNoAxesColumnIncreasing } from "lucide-react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { MentorIcon } from "../chat/mentorIcon";
 import {
   scheduledWorkoutKey,
   type CalendarDay,
@@ -11,15 +13,13 @@ import {
 import type { CalendarDragPayload } from "./calendarDrag";
 import { skeletonDelay } from "./CalendarSkeleton";
 import { DayCell } from "./DayCell";
-import { weekdayLabels } from "./dateUtils";
-import { WeekStatsCell, weekLoadScale } from "./WeekStatsCell";
+import { weekdayLabels, weekRangeLabel } from "./dateUtils";
+import { WeekStatsDialog, weekLoadScale } from "./WeekStats";
 import { t } from "../i18n/core";
 
 interface CalendarGridProps {
   weeks: CalendarWeek[];
   loading: boolean;
-  /** Whether the range on screen has been read at least once. */
-  rangeLoaded: boolean;
   /**
    * Draw shimmering stand-ins where the range's sessions will go. Only while
    * the range has never been read and nothing has failed: a failed read keeps
@@ -39,10 +39,13 @@ interface CalendarGridProps {
   onAskCoachWeek: (week: CalendarWeek) => void;
 }
 
+function weekHasSessions(week: CalendarWeek): boolean {
+  return week.days.some((day) => day.scheduled.length > 0 || day.activities.length > 0);
+}
+
 export function CalendarGrid({
   weeks,
   loading,
-  rangeLoaded,
   placeholder,
   busy,
   selectionMode,
@@ -68,6 +71,20 @@ export function CalendarGrid({
      above the fold. */
   const rangeKey = weeks.length > 0 ? `${weeks[0]?.key}-${weeks[weeks.length - 1]?.key}` : "";
   const loadScale = weekLoadScale(weeks.map((week) => week.stats));
+
+  /* The week whose statistics are open, and the button they hang from. A
+     month paged away takes its rows with it, and a week whose last session
+     is removed its buttons, so the dialog goes too. */
+  const [statsFor, setStatsFor] = useState<{ weekKey: string; anchor: HTMLElement } | null>(null);
+  const statsWeek = statsFor
+    ? weeks.find((week) => week.key === statsFor.weekKey && weekHasSessions(week))
+    : undefined;
+  const statsDialogId = useId();
+  const closeStats = useCallback(() => setStatsFor(null), []);
+  useEffect(() => setStatsFor(null), [rangeKey]);
+  useEffect(() => {
+    if (statsFor && !statsWeek) setStatsFor(null);
+  }, [statsFor, statsWeek]);
 
   useLayoutEffect(() => {
     if (loading) {
@@ -110,14 +127,12 @@ export function CalendarGrid({
             {label}
           </div>
         ))}
-        <div className="calendar-grid-header-cell calendar-grid-header-stats">
-          {t("calendar.weeklyStats")}
-        </div>
       </div>
 
       <div ref={bodyRef} className="calendar-grid-body">
         {weeks.map((week, weekIndex) => {
           const containsToday = week.key === todayWeekKey;
+          const statsOpen = statsWeek?.key === week.key;
           return (
             <div
               key={week.key}
@@ -144,19 +159,58 @@ export function CalendarGrid({
                   onDropEntry={onDropEntry}
                 />
               ))}
-              <WeekStatsCell
-                stats={week.stats}
-                loaded={rangeLoaded}
-                loadScale={loadScale}
-                placeholderDelayMs={
-                  placeholder ? skeletonDelay(weekIndex, 7) : undefined
-                }
-                onAskCoach={() => onAskCoachWeek(week)}
-              />
+              {/* Outside the card, shown while the pointer is on the week —
+                  and only on a week with a session, past or ahead: an empty
+                  one, or one not read yet, has nothing to ask about or count. */}
+              <div className={statsOpen ? "calendar-week-actions is-open" : "calendar-week-actions"}>
+                {weekHasSessions(week) ? (
+                  <>
+                    <span className="calendar-week-slot">
+                      <button
+                        type="button"
+                        className="calendar-week-action"
+                        onClick={() => onAskCoachWeek(week)}
+                        aria-label={t("calendar.week.askTitle")}
+                      >
+                        <span className="calendar-week-action-label">{t("calendar.week.askLabel")}</span>
+                        <MentorIcon size={15} aria-hidden="true" />
+                      </button>
+                    </span>
+                    <span className="calendar-week-slot">
+                      <button
+                        type="button"
+                        className="calendar-week-action"
+                        onClick={(event) => {
+                          const anchor = event.currentTarget;
+                          setStatsFor(statsOpen ? null : { weekKey: week.key, anchor });
+                        }}
+                        aria-label={t("calendar.weeklyStats")}
+                        aria-haspopup="dialog"
+                        aria-expanded={statsOpen}
+                        aria-controls={statsOpen ? statsDialogId : undefined}
+                      >
+                        <span className="calendar-week-action-label">{t("calendar.week.statsLabel")}</span>
+                        <ChartNoAxesColumnIncreasing size={15} aria-hidden="true" />
+                      </button>
+                    </span>
+                  </>
+                ) : null}
+              </div>
             </div>
           );
         })}
       </div>
+
+      {statsFor && statsWeek ? (
+        <WeekStatsDialog
+          id={statsDialogId}
+          anchor={statsFor.anchor}
+          rangeLabel={weekRangeLabel(statsWeek.days.map((day) => day.dateKey))}
+          week={statsWeek}
+          loadScale={loadScale}
+          onClose={closeStats}
+        />
+      ) : null}
     </div>
   );
 }
