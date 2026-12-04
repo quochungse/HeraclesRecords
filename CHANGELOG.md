@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-04
+
+Each week on the Calendar opens its statistics, and an answer you gave Mentor can be changed.
+
 ### What's new
 - **A week's statistics on the Calendar** - point at a week with a session and Ask Mentor and Statistics appear beside it. Statistics opens over the screen: load, time and distance against last week (a week under way against the same days of last week), the load against COROS's target, load by day and by sport, the plan session by session, the longest and biggest sessions, and Load Impact, Base Fitness, Load Ratio, resting heart rate and sleep HRV at the week's end. The week column beside the days is gone, and the days take its width.
 - **Change an answer you gave Mentor** - a question Mentor asked has Change answer beside your answer while nothing has been asked after it. The card comes back with your answer marked; answer it again and Mentor's reply after it is replaced by one to the new answer.
