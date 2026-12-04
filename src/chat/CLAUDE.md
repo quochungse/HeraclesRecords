@@ -27,6 +27,13 @@ still read it, and the Canvas still hides the old placeholder overview.
   also the pause before the next step. The draft schema says so, and a session's read states
   each exercise's rest and a move to the next exercise that ran well past it
   (`strengthRestNote`); read without them, Coach never planned or saw the move between exercises.
+- **A strength session's time is worked out for Coach** (`electron/strengthSessionTime.ts`): each
+  movement's set beside its rest, rest steps, the whole — a set of reps at the athlete's own
+  seconds a rep on that movement from the cached sessions, no request. It rides on the draft and
+  revision results, `get_plan_draft` and `list_scheduled_workouts` (with COROS's own
+  `estimatedTime` there), never on a stored preview. COROS's figure alone is one total, and the
+  app's arithmetic counts a set of reps at nothing, so a draft had no time and no figure showed a
+  1:50 set followed by 30 s of rest. `npm run test:strength-session-time`.
 - **Recovery heart rate is the one slept at** (`electron/sleepHeartRate.ts`: the main sleep's
   average and lowest against a 28-night median), never COROS's whole-day resting HR.
 - **COROS MCP keeps only what it alone has**: a remote read with a local answer is in

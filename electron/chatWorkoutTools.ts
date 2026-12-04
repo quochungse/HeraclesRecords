@@ -39,6 +39,7 @@ import {
   getCorosPlanCache,
   listTrainingActivityMatches,
   listChatPlanDraftVersions,
+  listStoredStrengthSessions,
   markChatPlanDraftUploaded,
   saveChatPlanDraft,
   type ChatPlanDraftAuthor,
@@ -112,7 +113,13 @@ import {
   type ExerciseSearchMuscle,
   type WorkoutExerciseSearchResult
 } from "./exerciseCatalogSearch";
-import { corosProgramStated, figureInWords } from "./workoutFigures";
+import { corosProgramFigures, corosProgramStated, figureInWords } from "./workoutFigures";
+import {
+  formatStrengthTiming,
+  setPaceFromSessions,
+  strengthSessionTiming,
+  type SetPace
+} from "./strengthSessionTime";
 
 interface StoredPlanDraft {
   draftId: string;
@@ -307,6 +314,34 @@ function loadStoredPlanDraft(draftId: string): StoredPlanDraft | undefined {
 
 // A Coach creation is read by the Library's calendar preview as `chat:<draftId>`.
 setChatPlanReader((draftId) => planDraftDocument(draftId));
+
+/** How far back a movement's pace is read: the sets of the current block, not last year's. */
+const SET_PACE_DAYS = 180;
+
+/**
+ * The athlete's pace per movement from the strength sessions already cached
+ * here — no request. Without a database (a suite), every set takes the default.
+ */
+function athleteSetPace(): SetPace {
+  try {
+    return setPaceFromSessions(listStoredStrengthSessions(Math.floor(Date.now() / 1000) - SET_PACE_DAYS * 86_400));
+  } catch {
+    return setPaceFromSessions([]);
+  }
+}
+
+/** A strength session's time as Coach reads it; nothing for any other sport. */
+function strengthTimingText(workout: Pick<PlanWorkoutEntryInput, "sport" | "steps">, pace: () => SetPace): string | undefined {
+  if (workout.sport !== "strength" || !workout.steps?.length) return undefined;
+  const timing = strengthSessionTiming(workout, pace());
+  return timing ? formatStrengthTiming(timing) : undefined;
+}
+
+/** `athleteSetPace`, read once and only when a strength session asks for it. */
+function lazySetPace(): () => SetPace {
+  let pace: SetPace | undefined;
+  return () => (pace ??= athleteSetPace());
+}
 
 export const CHAT_WORKOUT_TOOL_NAMES = [
   "search_coros_exercises",
@@ -1184,6 +1219,8 @@ async function handleDraftTrainingPlan(
 
   onPlanDraft?.(lightPreview(preview));
 
+  const pace = lazySetPace();
+  const workouts = new Map(prepared.draft.workouts.map((workout) => [workout.key, workout]));
   return JSON.stringify({
     ok: true,
     draft_id: draftId,
@@ -1192,8 +1229,13 @@ async function handleDraftTrainingPlan(
       summary: preview.summary,
       // Without each session's `source`: the steps are what the model just
       // wrote, and echoing them back cost ~10k tokens a plan on every later
-      // round of the turn.
-      entries: preview.entries.map(({ source: _source, ...entry }) => entry),
+      // round of the turn. A strength session's timing is not in the card's
+      // preview (a stored entry), only in what the model reads.
+      entries: preview.entries.map(({ source: _source, ...entry }) => {
+        const workout = workouts.get(entry.key);
+        const timing = workout ? strengthTimingText(workout as PlanWorkoutEntryInput, pace) : undefined;
+        return timing ? { ...entry, timing } : entry;
+      }),
       conflicts: preview.conflicts,
       warnings: preview.warnings
     },
@@ -1357,6 +1399,19 @@ function storeRevision(
   }
   persistPlanDraft(stored);
   onPlanDraft?.(lightPreview(preview));
+  // The time of each strength session this version changed, so a change to a
+  // rest or a set is read against the session it lands in.
+  const pace = lazySetPace();
+  const before = new Map(latest.plan.workouts.map((workout) => [workout.key, workoutSource(workout)]));
+  const timing = Object.fromEntries(
+    prepared.draft.workouts.flatMap((workout) => {
+      const source = workoutSource(workout);
+      const earlier = before.get(workout.key);
+      if (earlier && sameWorkoutInput(earlier, source)) return [];
+      const text = strengthTimingText(source, pace);
+      return text ? [[workout.key, text]] : [];
+    })
+  );
   return JSON.stringify({
     ok: true,
     draft_id: draftId,
@@ -1367,6 +1422,7 @@ function storeRevision(
       conflicts: preview.conflicts,
       warnings: preview.warnings
     },
+    ...(Object.keys(timing).length ? { changed_strength_sessions_timing: timing } : {}),
     message:
       `Version ${stored.version} is shown under your reply in place of version ${latest.version}. ` +
       "Say what changed and why in a sentence or two; do not list the sessions."
@@ -1407,6 +1463,7 @@ function handleGetPlanDraft(args: Record<string, unknown>): string {
     (Array.isArray(args.sessions) ? args.sessions : []).map((key) => String(key ?? "").trim())
   );
   const whole = plan.workouts.filter((workout) => wanted.has(workout.key));
+  const pace = lazySetPace();
   return JSON.stringify({
     ok: true,
     draft_id: chosen.draftId,
@@ -1431,7 +1488,8 @@ function handleGetPlanDraft(args: Record<string, unknown>): string {
       : {}),
     sessions: sessionLines(plan).map((line, index) => {
       const entry = byKey.get(plan.workouts[index].key);
-      const facts = [entry?.volume, entry?.stepsSummary].filter(Boolean).join(" · ");
+      const timing = strengthTimingText(plan.workouts[index] as PlanWorkoutEntryInput, pace);
+      const facts = [entry?.volume, entry?.stepsSummary, timing && `time ${timing}`].filter(Boolean).join(" · ");
       return facts ? `${line} — ${facts}` : line;
     }),
     ...(whole.length ? { workouts: whole.map(workoutSource) } : {})
@@ -1792,7 +1850,7 @@ async function handleListScheduledWorkouts(
   const entries = withCoachPlannedHeraclesLoads(await listScheduledWorkoutEntriesForEdit(startDate, endDate));
   const wanted = new Set(Array.isArray(args.sessions) ? args.sessions.slice(0, 5).map(String) : []);
   const shown = wanted.size ? entries.filter((entry) => wanted.has(entry.idInPlan)).slice(0, 5) : entries;
-  const outlines = await stepOutlines(shown, unitSystem);
+  const { outlines, timings } = await stepOutlines(shown, unitSystem);
   const details = new Map<string, Record<string, unknown>>();
   for (const entry of wanted.size ? shown : []) {
     try {
@@ -1815,6 +1873,8 @@ async function handleListScheduledWorkouts(
       training_load: entry.trainingLoad,
       ...(coachHeraclesLoadValue(entry) !== undefined ? { heracles_load: coachHeraclesLoadValue(entry) } : {}),
       ...(entry.revision ? { revision: entry.revision } : {}),
+      ...(corosStrengthEstimate(entry.rawProgram) ? { coros_estimated_time: corosStrengthEstimate(entry.rawProgram) } : {}),
+      ...(timings.get(entry) ? { timing: timings.get(entry) } : {}),
       steps: outlines.get(entry),
       exercises: !outlines.get(entry) && !details.get(`${entry.planId}:${entry.idInPlan}`)?.workout && entry.exercises?.length
         ? formatScheduledExercisesForChat(
@@ -1844,11 +1904,14 @@ async function handleListScheduledWorkouts(
 async function stepOutlines(
   entries: Array<{ rawProgram?: Record<string, unknown>; idInPlan: string; name: string }>,
   unitSystem: UnitSystem
-): Promise<Map<object, string>> {
+): Promise<{ outlines: Map<object, string>; timings: Map<object, string> }> {
   const outlines = new Map<object, string>();
-  if (!entries.some((entry) => entry.rawProgram)) return outlines;
+  // A strength session's time, worked out the way a draft's is (`strengthTimingText`).
+  const timings = new Map<object, string>();
+  if (!entries.some((entry) => entry.rawProgram)) return { outlines, timings };
   await loadCorosLocale().catch(() => undefined);
   const context = parseWorkoutEditorContext({}, unitSystem);
+  const pace = lazySetPace();
   for (const entry of entries) {
     if (!entry.rawProgram) continue;
     try {
@@ -1857,11 +1920,23 @@ async function stepOutlines(
       const workout = editorDraftToPlanWorkoutInput(draft, { key: entry.idInPlan, name: entry.name });
       const outline = formatEntryStepsOutline(workout as PlanWorkoutEntry, unitSystem);
       if (outline) outlines.set(entry, outline);
+      const timing = strengthTimingText(workout, pace);
+      if (timing) timings.set(entry, timing);
     } catch {
       /* the exercise summary stands in */
     }
   }
-  return outlines;
+  return { outlines, timings };
+}
+
+/**
+ * COROS's own estimate of a strength session on the calendar — the time its
+ * apps show — beside the one worked out here, which says where it goes.
+ */
+function corosStrengthEstimate(program: Record<string, unknown> | undefined): string | undefined {
+  if (Number(program?.sportType) !== 4) return undefined;
+  const seconds = corosProgramFigures(program).durationSeconds;
+  return seconds ? `${Math.round(seconds / 60)} min` : undefined;
 }
 
 /** A running plan's name by calendar `planId`, each plan read from the cache once per call. */
