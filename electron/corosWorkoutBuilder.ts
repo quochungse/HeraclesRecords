@@ -1282,6 +1282,18 @@ export function formatEntryStepsOutline(
     .join(" → ");
 }
 
+/**
+ * A step's length to the second. Rounded to minutes, a 25 s hold read
+ * "0 min" and a 45 s transition "1 min" — the figures Coach checks rest by.
+ */
+function formatStepDuration(value: number): string {
+  const total = Math.round(value);
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  if (minutes === 0) return `${seconds} s`;
+  return seconds === 0 ? `${minutes} min` : `${minutes} min ${seconds} s`;
+}
+
 function formatRunStepSummary(
   step: RunWorkoutStep,
   unitSystem: UnitSystem,
@@ -1309,7 +1321,7 @@ function formatRunStepSummary(
         : step.target_distance_meters !== undefined
           ? formatDistanceValue(step.target_distance_meters, unitSystem, { swim })
           : step.target_duration_seconds !== undefined
-            ? `${Math.round(step.target_duration_seconds / 60)} min`
+            ? formatStepDuration(step.target_duration_seconds)
             : undefined;
   // A step with no intensity says nothing about one: "@ Not set" three times
   // over told the athlete only that a field was empty.
