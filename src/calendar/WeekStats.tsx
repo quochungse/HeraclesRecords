@@ -103,7 +103,13 @@ function sessionName(session: WeekSession): string {
  * what it was meant to be or what stood out (the plan, the highlights). The
  * dialog is two columns wide only when it has both.
  */
-function weekParts(week: CalendarWeek, detail: WeekDetail) {
+interface WeekParts {
+  byDay: boolean;
+  spread: boolean;
+  intent: boolean;
+}
+
+function weekParts(week: CalendarWeek, detail: WeekDetail): WeekParts {
   const byDay = detail.days.some((day) => day.doneLoad + day.plannedLoad > 0);
   const highlights =
     detail.longest !== undefined || detail.heaviest !== undefined || week.stats.elevationGain > 0 || detail.calories > 0;
@@ -130,7 +136,17 @@ interface Figure {
  * it. Each part is drawn only when the week has something for it, so a week of
  * plan alone reads as a plan, and one done without a plan as what was done.
  */
-function WeekStats({ week, detail, loadScale }: { week: CalendarWeek; detail: WeekDetail; loadScale: number }) {
+function WeekStats({
+  week,
+  detail,
+  parts,
+  loadScale
+}: {
+  week: CalendarWeek;
+  detail: WeekDetail;
+  parts: WeekParts;
+  loadScale: number;
+}) {
   const { unitSystem } = useUnitSystem();
   const { source } = useLoadSource();
   const { stats } = week;
@@ -185,7 +201,10 @@ function WeekStats({ week, detail, loadScale }: { week: CalendarWeek; detail: We
               {
                 key: "distance",
                 label: t("calendar.week.figureDistance"),
-                value: formatDistanceValue(stats.plannedDistanceKm * 1000, unitSystem, { digits: 1 }),
+                value: markFigure(
+                  formatDistanceValue(stats.plannedDistanceKm * 1000, unitSystem, { digits: 1 }),
+                  stats.plannedDistanceMark
+                ),
                 note: plannedNote
               }
             ]
@@ -305,7 +324,7 @@ function WeekStats({ week, detail, loadScale }: { week: CalendarWeek; detail: We
     });
   }
 
-  const { byDay: hasDays, spread: left, intent: right } = weekParts(week, detail);
+  const { byDay: hasDays, spread: left, intent: right } = parts;
 
   return (
     <div className="calendar-weekstats">
@@ -445,8 +464,10 @@ function WeekStats({ week, detail, loadScale }: { week: CalendarWeek; detail: We
                         </span>
                         <span className="calendar-weekstats-sport-figures">
                           {[
-                            sport.seconds > 0 ? formatDurationSpan(sport.seconds) : undefined,
-                            sport.meters > 0 ? formatDistanceMeters(sport.meters, unitSystem, sport.category === "swim") : undefined
+                            sport.seconds > 0 ? markFigure(formatDurationSpan(sport.seconds), sport.secondsMark, "end") : undefined,
+                            sport.meters > 0
+                              ? markFigure(formatDistanceMeters(sport.meters, unitSystem, sport.category === "swim"), sport.metersMark)
+                              : undefined
                           ]
                             .filter(Boolean)
                             .join(" · ")}
@@ -554,7 +575,7 @@ export function WeekStatsDialog({ id, anchor, week, loadScale, rangeLabel, onClo
   const reducedMotion = useReducedMotion();
   const closeRef = useRef<HTMLButtonElement>(null);
   const detail = useMemo(() => weekDetail(week.days, week.previousDays, source), [week, source]);
-  const parts = weekParts(week, detail);
+  const parts = useMemo(() => weekParts(week, detail), [week, detail]);
   const wide = parts.spread && parts.intent;
 
   useEffect(() => {
@@ -612,7 +633,7 @@ export function WeekStatsDialog({ id, anchor, week, loadScale, rangeLabel, onClo
           </button>
         </header>
         <div className="calendar-weekstats-modal-body">
-          <WeekStats week={week} detail={detail} loadScale={loadScale} />
+          <WeekStats week={week} detail={detail} parts={parts} loadScale={loadScale} />
         </div>
       </motion.div>
     </motion.div>,

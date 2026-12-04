@@ -338,52 +338,23 @@ const activity = (overrides) => ({
       ]
     )
   ]);
-  assert.equal(stats.plannedLoad, 80);
   assert.equal(stats.actualLoad, 74);
   assert.equal(
     stats.plannedDistanceKm,
     12,
-    "a plan whose distance lives only in its steps still fills the week planned column"
+    "a plan whose distance lives only in its steps still fills the week's planned distance"
   );
+  assert.equal(stats.plannedDistanceMark, "exact", "written in the steps, it is stated as it is");
   assert.equal(stats.distanceMeters, 11500);
-  assert.equal(stats.plannedSessions, 1);
-  assert.equal(stats.plannedSessionsDone, 1);
-  assert.equal(stats.plannedDoneSeconds, 3600, "the time the activity that answered the plan took");
   assert.equal(stats.remainingLoad, 0, "a session done leaves nothing still to come");
   assert.equal(stats.plannedSeconds, undefined, "a plan COROS gave no time for has no planned time");
-}
-
-/* --- 9a. Load Impact and Base Fitness are COROS's `ati` and `cti` ---------- */
-
-{
-  // Probed on a real account (2026-10-28): both come on every day and their
-  // ratio is the day's. `tiredRateNew` is `ati − cti`, and `staminaLevel` comes
-  // only on a day with a run, so the week's last day has none.
-  const day = (dateKey, metric) => ({
-    dateKey,
-    inMonth: true,
-    isToday: false,
-    isPast: true,
-    scheduled: [],
-    activities: [],
-    unplannedActivities: [],
-    metric,
-    ...pairPlannedWithActual([], [], "metric")
-  });
-  const stats = computeWeeklyStats([
-    day("20261027", { happenDay: "20261027", ati: 118, cti: 108, tiredRateNew: 10, trainingLoadRatio: 1.09, staminaLevel: 71.8 }),
-    day("20261028", { happenDay: "20261028", ati: 101, cti: 106, tiredRateNew: -5, trainingLoadRatio: 0.95 })
-  ]);
-  assert.equal(stats.loadImpact, 101, "the week's newest `ati`");
-  assert.equal(stats.baseFitness, 106, "the week's newest `cti`, not the last run's `staminaLevel`");
-  assert.equal(stats.loadRatio, 0.95);
 }
 
 /* --- 9b. the plan apart from the week as it was --------------------------- */
 
 {
-  // The week column counts the plan's sessions and their time apart from
-  // everything done, so a session nobody planned never reads as part of it.
+  // The plan's time is counted apart from everything done, so a session
+  // nobody planned never reads as part of it.
   const day = (dateKey, isPast, scheduledEntries, activities) => {
     const { pairs, unplanned } = pairPlannedWithActual(scheduledEntries, activities, "metric");
     return { dateKey, inMonth: true, isToday: false, isPast, scheduled: scheduledEntries, activities, pairs, unplannedActivities: unplanned };
@@ -402,10 +373,7 @@ const activity = (overrides) => ({
     day("20261008", false, [tempo], []),
     day("20261010", false, [longRun], [])
   ]);
-  assert.equal(stats.plannedSessions, 4, "the sessions on the calendar, and only those");
-  assert.equal(stats.plannedSessionsDone, 1);
-  assert.equal(stats.plannedDoneSeconds, 3300, "the session nobody planned is not the plan's time");
-  assert.equal(stats.activityTimeSeconds, 5700, "but it is the week's");
+  assert.equal(stats.activityTimeSeconds, 5700, "the session nobody planned is the week's time");
   assert.equal(stats.remainingLoad, 290, "what is still to come: days not gone, sessions not done — the missed gym day is neither");
   assert.equal(stats.plannedSeconds, 3277 + 2616 + 3540 + 7320, "a 0 is no estimate, so the duration stands in");
 
@@ -461,6 +429,8 @@ const activity = (overrides) => ({
   ]);
   assert.equal(mixedWeek.plannedSeconds, 180, "the week still counts the 3:00 the hidden time does state");
   assert.equal(mixedWeek.plannedSecondsMark, "atLeast", "as at least that");
+  assert.equal(mixedWeek.plannedDistanceKm, 10);
+  assert.equal(mixedWeek.plannedDistanceMark, "atLeast", "and the week's distance, short of the float, as at least 10 km");
   const paced = (rawExtra = {}) => scheduled({
     sportType: 1,
     rawProgram: {
@@ -602,7 +572,6 @@ const activity = (overrides) => ({
   const chosen = computeWeeklyStats(week("heracles"), "heracles");
   assert.equal(chosen.actualLoad, 240, "the lift in Heracles's load, the run in COROS's");
   assert.equal(chosen.actualCorosLoad, 105, "the band is still read against COROS's load");
-  assert.equal(chosen.plannedLoad, 290);
   assert.equal(chosen.remainingLoad, 140);
   assert.equal(chosen.remainingCorosLoad, 0);
   assert.equal(week("heracles")[0].pairs[0].completionPct, 100, "160 of a planned 150, one scale on both sides, and never past 100");

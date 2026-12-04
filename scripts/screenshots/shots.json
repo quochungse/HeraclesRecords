@@ -349,5 +349,16 @@
    1500
   ],
   "theme": "dark"
+ },
+ {
+  "out": "39-calendar-week",
+  "view": "calendar",
+  "wait": 4500,
+  "steps": [
+   1000,
+   "(() => { const row = document.querySelector('.calendar-day.is-today')?.closest('.calendar-grid-row'); const button = row?.querySelector('.calendar-week-action[aria-haspopup=\"dialog\"]'); if (!button) return 'no statistics button'; button.click(); return true; })()",
+   2000
+  ],
+  "theme": "dark"
  }
 ]

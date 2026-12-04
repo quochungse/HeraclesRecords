@@ -50,9 +50,8 @@ export interface CalendarDay {
 }
 
 export interface WeeklyStats {
-  /** Load done and planned in the load strength is read in (`useLoadSource`). */
+  /** Load done in the load strength is read in (`useLoadSource`). */
   actualLoad: number;
-  plannedLoad: number;
   /**
    * The same weeks in COROS's Training Load, for the hover that names COROS's
    * figures. Equal to the above while COROS is chosen.
@@ -61,32 +60,15 @@ export interface WeeklyStats {
   remainingCorosLoad: number;
   activityTimeSeconds: number;
   distanceMeters: number;
+  /** The planned sessions' distance; at least that where one's is not all known. */
   plannedDistanceKm: number;
-  /**
-   * The sessions on the calendar and how many an activity answered. Counted
-   * apart from everything done, so a session nobody planned never reads as
-   * part of the plan.
-   */
-  plannedSessions: number;
-  plannedSessionsDone: number;
+  plannedDistanceMark: FigureMark;
   /** Load still to come: planned sessions not done, on a day not gone. */
   remainingLoad: number;
   /** The planned sessions' time, absent with none planned; at least that where one's is not all known. */
   plannedSeconds?: number;
   plannedSecondsMark: FigureMark;
-  /** Time recorded by the activities that answered a planned session. */
-  plannedDoneSeconds: number;
   elevationGain: number;
-  /**
-   * cti — COROS "Base Fitness", the chronic load; sent on every day. Not
-   * `staminaLevel`, which COROS sends only on a day with a run. In the chosen
-   * load, as the two below (`fitnessInLoadSource`).
-   */
-  baseFitness?: number;
-  /** ati — COROS "Load Impact", the acute load. Not `tiredRateNew`, which is `ati − cti`. */
-  loadImpact?: number;
-  /** trainingLoadRatio — Load Impact over Base Fitness (~1.0 = steady). */
-  loadRatio?: number;
   /** The recommended weekly training-load band, in the chosen load. */
   recommendedLoadMin?: number;
   recommendedLoadMax?: number;

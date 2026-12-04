@@ -7,14 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### What's new
+- **A week's statistics on the Calendar** - point at a week with a session and Ask Mentor and Statistics appear beside it. Statistics opens over the screen: load, time and distance against last week (a week under way against the same days of last week), the load against COROS's target, load by day and by sport, the plan session by session, the longest and biggest sessions, and Load Impact, Base Fitness, Load Ratio, resting heart rate and sleep HRV at the week's end. The week column beside the days is gone, and the days take its width.
+- **Change an answer you gave Mentor** - a question Mentor asked has Change answer beside your answer while nothing has been asked after it. The card comes back with your answer marked; answer it again and Mentor's reply after it is replaced by one to the new answer.
+- Mentor reads how long a strength session takes, set by set: each set at your own seconds a rep on that movement, from the sessions you recorded, with the rest after it. A strength draft now says how long it is, and a rest can be set against the set before it.
+
 ### Changed
 - An auto analysis has no Role any more: what it should do goes in its playbook, and Mentor's tone is the Coach style you chose. A role you wrote before is kept, at the start of the playbook.
 - The four starting points say in one sentence what the analysis is for. An analysis is already handed the session, the days before it and the conversation, and the longer checklists made a debrief stay quiet about a session that needed a word.
+- A labour stage you reach no longer comes as a notice that closes itself: the Twelve Labours in the sidebar carries a dot until you open them, and the stage is marked New there. A labour completed is celebrated as the Labours open, and its emblem or name brings the celebration back.
+- Ask Mentor on the Calendar asks which conversation to use before it leaves the Calendar, and Cancel keeps you there.
 
 ### Fixed
 - An analysis that asks you something no longer tells you, in the same answer, that you have not replied.
 - What Mentor writes after reading your data starts a new paragraph instead of running on from the sentence before.
 - A long analysis headline in the run log ends at a word, with "…", instead of mid-word.
+- A rest between two strength exercises is drawn as a rest, not as one more exercise with a bodyweight chip, and a session's exercises and sets count its lifts only.
+- With Heracles Training Load chosen, Overview shows a strength session recorded since the app last ran in Heracles Training Load from the start, instead of COROS's figure for a moment.
+- Mentor reads a step's length to the second: a 25 s hold no longer reads "0 min", nor a 45 s rest "1 min".
 
 ## [1.6.1] - 2026-11-27
 

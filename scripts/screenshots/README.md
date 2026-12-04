@@ -1,7 +1,7 @@
 # Screenshots
 
 Every screenshot in `docs/readme/` comes from here: the README uses `01`–`18`,
-`27`–`30` and `34`–`35`, the website `01`–`38`. They are taken of the real renderer (`src/main.tsx`) running on demo data, so no
+`27`–`30` and `34`–`35`, the website `01`–`39`. They are taken of the real renderer (`src/main.tsx`) running on demo data, so no
 athlete's own training ever appears in them.
 
 ```sh

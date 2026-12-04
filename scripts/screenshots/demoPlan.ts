@@ -87,7 +87,7 @@ export function scheduledEntries(startDay: string, endDay: string): TrainingHubS
       exercises: s.steps,
       // COROS's own estimates of the whole session — its length and its
       // distance, timed steps included (centimetres) — which the cards, the
-      // session panel and the week column state; no `exercises` here, so the
+      // session panel and the week's statistics state; no `exercises` here, so the
       // steps above stand.
       rawProgram: { estimatedTime: s.minutes * 60, distance: Math.round(s.km * 100000) }
     }));

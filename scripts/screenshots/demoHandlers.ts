@@ -79,7 +79,7 @@ export const PROFILE: CorosProfile = {
 };
 
 // COROS's recommended load band for each week asked about, off the four weeks
-// before it, so the Calendar's week column reads as it does on an account.
+// before it, so the Calendar's week statistics read as they do on an account.
 function weekTargets(dates: string[]): Record<string, unknown>[] {
   const loads = new Map(metrics().map((m) => [m.happenDay, m.trainingLoad ?? 0]));
   const mondays = dates.filter((day) => new Date(+day.slice(0, 4), +day.slice(4, 6) - 1, +day.slice(6, 8)).getDay() === 1);

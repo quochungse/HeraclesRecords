@@ -1,7 +1,6 @@
 import type {
   StrengthLoadSource,
   TrainingHubActivity,
-  TrainingHubDailyMetric,
   TrainingHubScheduledWorkoutEntry,
   UnitSystem
 } from "../../electron/types";
@@ -20,6 +19,7 @@ import {
   corosProgramFigures,
   corosProgramStated,
   sessionFigures,
+  sessionSumMarks,
   type FigureMark,
   type StepFigures
 } from "../../electron/workoutFigures";
@@ -308,23 +308,6 @@ export function pairPlannedWithActual(
   return { pairs, unplanned: remaining };
 }
 
-function lastDefined<T>(
-  metrics: (TrainingHubDailyMetric | undefined)[],
-  pick: (metric: TrainingHubDailyMetric) => T | undefined
-): T | undefined {
-  for (let i = metrics.length - 1; i >= 0; i -= 1) {
-    const metric = metrics[i];
-    if (!metric) {
-      continue;
-    }
-    const value = pick(metric);
-    if (value !== undefined && value !== null) {
-      return value;
-    }
-  }
-  return undefined;
-}
-
 /**
  * The week's totals, from the day views the calendar already built.
  *
@@ -342,17 +325,14 @@ function lastDefined<T>(
 export function computeWeeklyStats(days: CalendarDay[], loadSource: StrengthLoadSource = "coros"): WeeklyStats {
   let actualLoad = 0;
   let actualCorosLoad = 0;
-  let plannedLoad = 0;
   let activityTimeSeconds = 0;
   let distanceMeters = 0;
   let plannedDistanceKm = 0;
-  let plannedSessions = 0;
-  let plannedSessionsDone = 0;
+  let plannedDistanceMark: FigureMark = "exact";
   let remainingLoad = 0;
   let remainingCorosLoad = 0;
   let plannedSeconds = 0;
   let plannedSecondsMark: FigureMark = "exact";
-  let plannedDoneSeconds = 0;
   let elevationGain = 0;
 
   for (const day of days) {
@@ -364,45 +344,33 @@ export function computeWeeklyStats(days: CalendarDay[], loadSource: StrengthLoad
       elevationGain += activity.elevationGain ?? 0;
     }
     for (const pair of day.pairs) {
-      plannedLoad += plannedLoadOf(pair.scheduled, loadSource) ?? 0;
-      // The same figures the completion badge reads, so a week's planned column
-      // and the chips inside it cannot disagree about what was prescribed.
-      plannedDistanceKm += (pair.targets.distanceMeters ?? pair.targets.hiddenDistanceMeters ?? 0) / 1000;
-      plannedSessions += 1;
-      if (pair.activity) {
-        plannedSessionsDone += 1;
-        plannedDoneSeconds += pair.activity.duration ?? 0;
-      } else if (!day.isPast) {
+      const { targets } = pair;
+      // The same figures the completion badge reads, so a week's planned
+      // figures and the chips inside it cannot disagree about what was prescribed.
+      plannedDistanceKm += (targets.distanceMeters ?? targets.hiddenDistanceMeters ?? 0) / 1000;
+      if (!pair.activity && !day.isPast) {
         remainingLoad += plannedLoadOf(pair.scheduled, loadSource) ?? 0;
         remainingCorosLoad += pair.scheduled.trainingLoad ?? 0;
       }
       // A session with no time to state still takes some: the week's is then at least what is known.
-      plannedSeconds += pair.targets.plannedSeconds ?? pair.targets.hiddenSeconds ?? 0;
-      plannedSecondsMark = combineMarks(
-        plannedSecondsMark,
-        pair.targets.plannedSeconds ? pair.targets.durationMark : "atLeast"
-      );
+      plannedSeconds += targets.plannedSeconds ?? targets.hiddenSeconds ?? 0;
+      const marks = sessionSumMarks({ ...targets, durationSeconds: targets.plannedSeconds });
+      plannedSecondsMark = combineMarks(plannedSecondsMark, marks.duration);
+      plannedDistanceMark = combineMarks(plannedDistanceMark, marks.distance);
     }
   }
 
-  const metrics = days.map((day) => day.metric);
   return {
     actualLoad: Math.round(actualLoad),
-    plannedLoad: Math.round(plannedLoad),
     actualCorosLoad: Math.round(actualCorosLoad),
     remainingCorosLoad: Math.round(remainingCorosLoad),
     activityTimeSeconds,
     distanceMeters,
     plannedDistanceKm,
-    plannedSessions,
-    plannedSessionsDone,
+    plannedDistanceMark,
     remainingLoad: Math.round(remainingLoad),
-    plannedSeconds: plannedSessions && plannedSeconds > 0 ? plannedSeconds : undefined,
+    plannedSeconds: plannedSeconds > 0 ? plannedSeconds : undefined,
     plannedSecondsMark,
-    plannedDoneSeconds,
-    elevationGain: Math.round(elevationGain),
-    baseFitness: lastDefined(metrics, (metric) => metric.cti),
-    loadImpact: lastDefined(metrics, (metric) => metric.ati),
-    loadRatio: lastDefined(metrics, (metric) => metric.trainingLoadRatio)
+    elevationGain: Math.round(elevationGain)
   };
 }

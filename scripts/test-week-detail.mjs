@@ -1,5 +1,5 @@
 /**
- * What a week's Statistics popover says beyond its totals (`weekDetail` in
+ * What a week's Statistics dialog says beyond its totals (`weekDetail` in
  * src/calendar/weekDetail.ts), worked out from the day views the calendar
  * already built:
  *
@@ -157,6 +157,22 @@ const metric = (values) => ({ happenDay: "", ...values });
   );
   assert.equal(detail.change, undefined, "a week not begun is held against nothing");
   assert.deepEqual(detail.days.map((day) => day.plannedLoad), [0, 40, 0, 50, 0, 0, 0]);
+
+  // A planned line is marked as its sessions' figures are: one short of a
+  // step leaves the sport's sum at least that (the root rule for workout figures).
+  const marked = weekDetail(
+    week(KEYS, 7, {
+      1: { pairs: [pair(planned("Easy", 1, 40), undefined, { distanceMeters: 8000, distanceMark: "estimated" })] },
+      2: { pairs: [pair(planned("Float", 1, 30), undefined, { distanceMeters: 5000, distanceMark: "atLeast", plannedSeconds: undefined, hiddenSeconds: 600 })] }
+    }),
+    undefined,
+    "coros"
+  );
+  assert.deepEqual(
+    marked.sports.map((sport) => [sport.category, sport.meters, sport.metersMark, sport.seconds, sport.secondsMark]),
+    [["run", 13000, "atLeast", 2400, "atLeast"]],
+    "the least certain mark of the sessions it sums, and a session with no time leaves the time at least"
+  );
 }
 
 /* --- against last week ------------------------------------------------------ */

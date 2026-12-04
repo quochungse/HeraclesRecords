@@ -1873,8 +1873,9 @@ async function handleListScheduledWorkouts(
       training_load: entry.trainingLoad,
       ...(coachHeraclesLoadValue(entry) !== undefined ? { heracles_load: coachHeraclesLoadValue(entry) } : {}),
       ...(entry.revision ? { revision: entry.revision } : {}),
-      ...(corosStrengthEstimate(entry.rawProgram) ? { coros_estimated_time: corosStrengthEstimate(entry.rawProgram) } : {}),
-      ...(timings.get(entry) ? { timing: timings.get(entry) } : {}),
+      // Absent ones are dropped by `JSON.stringify`, as `steps` is.
+      coros_estimated_time: corosStrengthEstimate(entry.rawProgram),
+      timing: timings.get(entry),
       steps: outlines.get(entry),
       exercises: !outlines.get(entry) && !details.get(`${entry.planId}:${entry.idInPlan}`)?.workout && entry.exercises?.length
         ? formatScheduledExercisesForChat(

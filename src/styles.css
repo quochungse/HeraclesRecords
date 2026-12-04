@@ -15964,15 +15964,6 @@ button.chat-change-diff-more:focus-visible {
   overflow-y: auto;
 }
 
-.calendar-weekstats-section h3 {
-  margin: 0;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
 /* What the arrows under the figures are measured against. */
 .calendar-weekstats-compare {
   margin: -10px 0 0;
@@ -16064,18 +16055,15 @@ button.chat-change-diff-more:focus-visible {
 }
 
 .calendar-weekstats-bar-remaining {
+  position: absolute;
+  inset-block: 0;
+  left: var(--week-done);
+  width: var(--week-remaining);
   background: repeating-linear-gradient(
     90deg,
     color-mix(in srgb, var(--text-primary) 40%, transparent) 0 3px,
     transparent 3px 5px
   );
-}
-
-.calendar-weekstats-bar-remaining {
-  position: absolute;
-  inset-block: 0;
-  left: var(--week-done);
-  width: var(--week-remaining);
 }
 
 .calendar-weekstats-target {
@@ -16124,6 +16112,12 @@ button.chat-change-diff-more:focus-visible {
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 .calendar-weekstats-section h3 span {

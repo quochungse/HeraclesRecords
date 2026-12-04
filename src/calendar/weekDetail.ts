@@ -2,10 +2,11 @@ import type { StrengthLoadSource, TrainingHubActivity, TrainingHubDailyMetric } 
 import { activityLoad, plannedLoad } from "../training/loadFigures";
 import { sportColorCategory, type SportColorCategory } from "../training/sportColors";
 import { scheduledSportCategory } from "../training/workoutSport";
+import { combineMarks, sessionSumMarks, type FigureMark } from "../../electron/workoutFigures";
 import type { CalendarDay, PlannedActualPair } from "./calendarTypes";
 
 /*
- * What a week's Statistics popover says beyond its totals, worked out from the
+ * What a week's Statistics dialog says beyond its totals, worked out from the
  * day views the calendar already built — no read of its own. Every load is in
  * the load the athlete chose (`useLoadSource`), on both sides of a comparison,
  * and Load Impact and Base Fitness arrive in it already (`fitnessInLoadSource`).
@@ -32,6 +33,12 @@ export interface WeekSport {
   seconds: number;
   meters: number;
   load: number;
+  /**
+   * How a planned line's time and distance are known, as each session's are
+   * (`sessionSumMarks`); absent on what was done, which is exact.
+   */
+  secondsMark?: FigureMark;
+  metersMark?: FigureMark;
   /** Its part of the week, 0–1: by load, or by time where nothing carries a load. */
   share: number;
 }
@@ -178,12 +185,24 @@ function plannedBySport(days: readonly CalendarDay[], source: StrengthLoadSource
   const byCategory = new Map<SportColorCategory, Omit<WeekSport, "share">>();
   for (const day of days) {
     for (const pair of day.pairs) {
+      const { targets } = pair;
       const category = scheduledSportCategory(pair.scheduled.sportType) ?? "other";
-      const line = byCategory.get(category) ?? { category, sessions: 0, seconds: 0, meters: 0, load: 0 };
+      const line = byCategory.get(category) ?? {
+        category,
+        sessions: 0,
+        seconds: 0,
+        meters: 0,
+        load: 0,
+        secondsMark: "exact",
+        metersMark: "exact"
+      };
+      const marks = sessionSumMarks({ ...targets, durationSeconds: targets.plannedSeconds });
       line.sessions += 1;
-      line.seconds += pair.targets.plannedSeconds ?? pair.targets.hiddenSeconds ?? 0;
-      line.meters += pair.targets.distanceMeters ?? pair.targets.hiddenDistanceMeters ?? 0;
+      line.seconds += targets.plannedSeconds ?? targets.hiddenSeconds ?? 0;
+      line.meters += targets.distanceMeters ?? targets.hiddenDistanceMeters ?? 0;
       line.load += plannedLoad(pair.scheduled, source) ?? 0;
+      line.secondsMark = combineMarks(line.secondsMark, marks.duration);
+      line.metersMark = combineMarks(line.metersMark, marks.distance);
       byCategory.set(category, line);
     }
   }
