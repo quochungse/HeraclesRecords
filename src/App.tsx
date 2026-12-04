@@ -94,7 +94,7 @@ import {
   isSampleRecordsActivity,
   type RecordsSamplePreset,
 } from "./records/sampleRecords";
-import { LabourCelebration, LabourToastCard } from "./records/LabourNotices";
+import { LabourCelebration } from "./records/LabourNotices";
 import { ShareFactsProvider } from "./share/ShareFacts";
 // Drawn at 30–42px in the rail: the 128px cut covers a 2× display without
 // bundling the 1024px, 840 KB source.
@@ -1864,6 +1864,7 @@ export default function App() {
   const recordsNotices = useRecordsNotices({
     records: hallOfRecords,
     onRecordsScreen: activeView === "records",
+    onLaboursScreen: activeView === "labours",
   });
   /* The milestone the Timeline opens on when the Labours screen sent the
      athlete to it — a stage's date. Taken once, on mount. */
@@ -2053,7 +2054,10 @@ export default function App() {
           activeView={activeView}
           onChange={handleRailSelect}
           coachBusy={coachBusy}
-          newCounts={{ records: recordsNotices.freshCount }}
+          newCounts={{
+            records: recordsNotices.freshCount,
+            labours: recordsNotices.freshStageCount,
+          }}
           showDevelopmentItems={showDevelopmentTools}
           hiddenViews={hiddenSportScreens}
           athleteName={athleteName}
@@ -2427,6 +2431,8 @@ export default function App() {
                   activities={trainingHubActivities}
                   connected={Boolean(trainingHubStatus?.authenticated)}
                   newIds={recordsNotices.visitNew}
+                  newStages={recordsNotices.visitNewStages}
+                  onCelebrate={recordsNotices.celebrate}
                   onShowMilestone={(id) => {
                     setTimelineFocus(id);
                     setActiveView("records");
@@ -2547,34 +2553,11 @@ export default function App() {
           onLater={() => setRestartPromptOpen(false)}
         />
       ) : null}
-      <Toaster
-        toasts={toasts}
-        onDismiss={dismissToast}
-        frameRef={contentRef}
-        topChildren={
-          // A labour reached is the app speaking unasked, so it comes in at the top.
-          recordsNotices.toasts.map(({ announcement, labour }) => (
-            <LabourToastCard
-              key={announcement.key}
-              announcement={announcement}
-              labour={labour}
-              onOpen={() => {
-                recordsNotices.dismissToast(announcement.key);
-                setActiveView("labours");
-              }}
-              onDismiss={() => recordsNotices.dismissToast(announcement.key)}
-            />
-          ))
-        }
-      />
+      <Toaster toasts={toasts} onDismiss={dismissToast} frameRef={contentRef} />
       {recordsNotices.celebration ? (
         <LabourCelebration
           labour={recordsNotices.celebration.labour}
           completed={recordsNotices.celebration.completed}
-          onSeeLabours={() => {
-            recordsNotices.closeCelebration();
-            setActiveView("labours");
-          }}
           onClose={recordsNotices.closeCelebration}
         />
       ) : null}

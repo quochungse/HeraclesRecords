@@ -13,16 +13,17 @@
 //    routine with gaps, fitness that comes slowly, real races and trips, and
 //    whatever the rules make of that. It ends on last Saturday's trail 50K,
 //    which completes the Cretan Bull and is the first climb past 1,500 m, so
-//    switching it on raises one celebration and one toast. No swims: the Hydra
-//    is untouched. A club runner, so the Mares stop at their first stage.
+//    opening the Labours with it on raises one celebration and one new stage.
+//    No swims: the Hydra is untouched. A club runner, so the Mares stop at
+//    their first stage.
 //  * **Full history** — two and a half years of runs, rides, swims, strength
 //    and hikes, a sleep log, VO2max readings, finished plans and trips: every
 //    kind of milestone, folded years and months, every labour begun and seven
 //    complete. The last fortnight holds two labours completing at once (the
-//    Hydra and the Boar: the celebration queue), two stages reached (toasts),
+//    Hydra and the Boar: the celebration queue), two stages reached ("New" on the Labours),
 //    and the month's new milestones (the rail's count and the "New" badges).
 //  * **First weeks** — three weeks of a beginner: few rows, open labours drawn
-//    dashed, Within reach, and a stack of toasts for the first stages.
+//    dashed, Within reach, and the first stages new on the Labours.
 //  * **Empty** — no activity at all: the empty hall.
 //
 // A sample milestone's activity has no page: its id starts with
@@ -466,7 +467,7 @@ const HIKES = new Map<number, { name: string; distance: number; duration: number
 // fitness that comes slowly, the races a Hà Nội runner enters, a few trips —
 // and the hall makes of it what it makes. Only the end is chosen: the trail 50K
 // last Saturday completes the Cretan Bull (one celebration) and is the first
-// climb past 1,500 m (one toast). No swims, so one labour is still untouched.
+// climb past 1,500 m (one new stage). No swims, so one labour is still untouched.
 
 /** Weeks back to the first, so the second anniversary falls in the open months. */
 const LIVED_WEEKS = 113;

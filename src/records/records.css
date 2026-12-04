@@ -759,6 +759,36 @@
   line-height: 1.3;
 }
 
+/* A labour complete: its emblem and its name show its celebration again. */
+.records-labour-celebrate {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.records-labour-celebrate.is-name {
+  display: inline;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--dur-fast) var(--ease);
+}
+
+.records-labour-celebrate.is-name:hover {
+  text-decoration-color: var(--accent);
+}
+
+.records-labour-celebrate.is-name:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .records-labour-status {
   display: flex;
   align-items: center;
@@ -874,6 +904,12 @@
 
 .records-stage.is-reached .records-stage-title {
   color: var(--text-primary);
+}
+
+/* Beside the stage it marks; the date keeps the far end. */
+.records-stage-line .records-new {
+  flex: 0 0 auto;
+  margin-right: auto;
 }
 
 .records-stage.is-current .records-stage-title {

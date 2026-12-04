@@ -838,16 +838,24 @@ const reckoned = notices.reckonNotices(empty, told.milestones, toldLabours, "202
 assert.deepEqual(
   reckoned.announce.map((entry) => entry.key).sort(),
   ["birds:1", "birds:2"],
-  "stages reached in the last fortnight are announced; the first run of 2025 is not"
+  "stages reached in the last fortnight are new; the first run of 2025 is not"
 );
+assert.ok(!reckoned.next.announced.includes("birds:1"), "a new stage is not announced by being reached");
 assert.ok(!reckoned.fresh.includes("start"), "a milestone from last year is marked seen, not new");
 assert.ok(reckoned.fresh.includes("first:ride"));
 assert.ok(reckoned.next.seen.includes("start"));
+assert.deepEqual(
+  notices.reckonNotices(reckoned.next, told.milestones, toldLabours, "20261002").announce.map((entry) => entry.key).sort(),
+  ["birds:1", "birds:2"],
+  "it stays new, reckoning after reckoning, until the Labours screen shows it"
+);
+const announcedNow = notices.markAnnounced(reckoned.next, ["birds:1", "birds:2"]);
 assert.equal(
-  notices.reckonNotices(reckoned.next, told.milestones, toldLabours, "20261002").announce.length,
+  notices.reckonNotices(announcedNow, told.milestones, toldLabours, "20261002").announce.length,
   0,
   "a stage is announced once"
 );
+assert.equal(notices.markAnnounced(announcedNow, ["birds:1"]), undefined, "announcing it twice moves nothing");
 assert.equal(
   notices.reckonNotices(reckoned.next, told.milestones, toldLabours, "20261002").next,
   undefined,
@@ -858,7 +866,7 @@ const seenNow = notices.markSeen(reckoned.next, reckoned.fresh);
 assert.deepEqual(notices.reckonNotices(seenNow, told.milestones, toldLabours, "20261002").fresh, []);
 assert.equal(notices.markSeen(seenNow, reckoned.fresh), undefined, "seeing them twice moves nothing");
 
-// A labour finished in one milestone is the celebration, not three toasts.
+// A labour finished in one milestone: each of its three stages completes it, so it is celebrated once.
 const swims = computeRecords({
   ...base,
   today: "20261002",
@@ -925,7 +933,7 @@ assert.deepEqual(
 // What they are for is seeing every kind of thing the hall draws, so that is
 // what is held: every category and filter, labours open, begun and complete,
 // and — whatever day it is switched on — two labours completed in the last
-// fortnight (the celebration queue), stages to toast, and a month of news.
+// fortnight (the celebration queue), new stages, and a month of news.
 
 const samples = await import(moduleUrl("records", "sampleRecords.ts"));
 for (const today of ["20261002", "20261001", "20261004", "20260301", "20270115"]) {
@@ -958,7 +966,7 @@ for (const today of ["20261002", "20261001", "20261004", "20260301", "20270115"]
     ["boar", "hydra"],
     `${today}: two labours complete in the last fortnight — the celebration queue`
   );
-  assert.ok(told.announce.filter((entry) => !entry.completes).length >= 2, `${today}: stages to toast`);
+  assert.ok(told.announce.filter((entry) => !entry.completes).length >= 2, `${today}: new stages`);
   assert.ok(told.fresh.length >= 5, `${today}: a month of news for the rail and the badges`);
   assert.ok(full.withinReach.length >= 2, "something within reach");
 }
@@ -966,7 +974,7 @@ for (const today of ["20261002", "20261001", "20261004", "20260301", "20270115"]
 // The realistic preset is for screenshots, so what is held is that it reads as
 // one athlete's history rather than a catalogue: whichever day it is switched
 // on, last Saturday's 50K completes one labour (one celebration) and reaches
-// one other stage (one toast); some labours are complete, most are under way,
+// one other stage (one new); some labours are complete, most are under way,
 // one is untouched; nothing is dated before the beginning; the year's open
 // months are not empty; and what is drawn does not depend on the weekday.
 let realisticShape;
@@ -994,7 +1002,7 @@ for (const today of ["20261003", "20261005", "20261008", "20261011", "20270115"]
   assert.deepEqual(
     told.announce.map((entry) => `${entry.key}${entry.completes ? " completes" : ""}`).sort(),
     ["boar:2", "bull:3 completes"],
-    `${today}: the 50K is one celebration and one toast`
+    `${today}: the 50K is one celebration and one new stage`
   );
   assert.ok(lived.withinReach.length === 3, `${today}: Within reach is full`);
   const open = timeline
@@ -1024,7 +1032,7 @@ const firstLabours = buildLabours(firstWeeks.milestones, firstWeeks.progress);
 assert.ok(firstLabours.filter((state) => state.reached === 0).length >= 4, "the first weeks leave labours open, drawn dashed");
 assert.ok(
   notices.reckonNotices({ v: 1, seen: [], announced: [] }, firstWeeks.milestones, firstLabours, firstWeeksToday).announce.length >= 2,
-  "and stack a few first stages as toasts"
+  "and mark a few first stages new"
 );
 assert.deepEqual(
   computeRecords({ ...samples.sampleRecordsInput("empty", firstWeeksToday), unitSystem: "metric", today: firstWeeksToday }).milestones,

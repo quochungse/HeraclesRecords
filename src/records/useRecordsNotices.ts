@@ -2,59 +2,67 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getLocalHappenDayKey } from "../training/formatters";
 import type { LabourId, LabourState } from "./labours";
 import {
+  markAnnounced,
   markSeen,
   readNoticeState,
   reckonNotices,
   writeNoticeState,
-  type Announcement,
   type NoticeState
 } from "./recordsNotices";
 import type { HallOfRecordsState } from "./useHallOfRecords";
 
-/** A labour toast stays up longer than a plain one: it is worth reading. */
-const LABOUR_TOAST_MS = 15_000;
-
 export interface RecordsNotices {
-  /** Unseen recent milestones: the rail's count. */
+  /** Unseen recent milestones: the Timeline's rail count. */
   freshCount: number;
   /** What the open visit to the hall marks "New" — captured as it began. */
   visitNew: ReadonlySet<string>;
-  toasts: Array<{ announcement: Announcement; labour: LabourState }>;
-  dismissToast: (key: string) => void;
+  /** Stages reached and not yet seen on the Labours screen: its rail count. */
+  freshStageCount: number;
+  /** The stages the open visit to the Labours marks "New", as `labourStageKey`. */
+  visitNewStages: ReadonlySet<string>;
   /** The labour completed, shown one at a time when two complete at once. */
   celebration: Celebration | null;
   closeCelebration: () => void;
+  /** A labour complete, celebrated again on the athlete's asking. */
+  celebrate: (labourId: LabourId) => void;
 }
 
 interface Celebration {
   labour: LabourState;
+  /** Its place in the order the twelve were completed, from 1. */
   completed: number;
 }
 
 /**
  * Reckons what the athlete has not been told — new milestones, labour stages
  * reached — once every source has answered (`settled`), and again whenever
- * the milestones change. Opening the hall marks its new milestones seen, while
- * keeping them marked "New" for the rest of that visit.
+ * the milestones change. Opening the Timeline marks its new milestones seen,
+ * and opening the Labours its new stages, each keeping them marked "New" for
+ * the rest of that visit. Until then the rail counts them, across restarts: a
+ * stage reached says so where the athlete will look, never in a notice that
+ * comes and goes. A labour completed is celebrated there too, as the Labours
+ * open, and again whenever the athlete asks (`celebrate`).
  *
  * A sample history (`records.sample`) is told against a record held in memory
  * and started empty — not the first reckoning's "all of it was lived", so the
- * last month is news and the last fortnight's stages are announced — and the
+ * last month is news and the last fortnight's stages are new — and the
  * athlete's own record is never read or written while it is on. Switching a
  * sample on again tells it all again.
  */
 export function useRecordsNotices({
   records,
-  onRecordsScreen
+  onRecordsScreen,
+  onLaboursScreen
 }: {
   records: HallOfRecordsState;
   onRecordsScreen: boolean;
+  onLaboursScreen: boolean;
 }): RecordsNotices {
   const [freshCount, setFreshCount] = useState(0);
   const [visitNew, setVisitNew] = useState<ReadonlySet<string>>(() => new Set());
-  const [toasts, setToasts] = useState<Array<{ announcement: Announcement; labour: LabourState }>>([]);
+  const [freshStageCount, setFreshStageCount] = useState(0);
+  const [visitNewStages, setVisitNewStages] = useState<ReadonlySet<string>>(() => new Set());
   const [celebrations, setCelebrations] = useState<Celebration[]>([]);
-  const timers = useRef(new Map<string, number>());
   const { result, labours, settled, sample } = records;
   const sampleState = useRef<NoticeState | null>(null);
 
@@ -63,25 +71,24 @@ export function useRecordsNotices({
   useEffect(() => {
     sampleState.current = sample ? { v: 1, seen: [], announced: [] } : null;
     setVisitNew(new Set());
-    setToasts([]);
+    setVisitNewStages(new Set());
     setCelebrations([]);
-    for (const timer of timers.current.values()) window.clearTimeout(timer);
-    timers.current.clear();
   }, [sample]);
 
-  const labourOf = useMemo(
-    () => new Map<LabourId, LabourState>(labours.map((labour) => [labour.definition.id, labour])),
-    [labours]
-  );
-
-  const dismissToast = useCallback((key: string) => {
-    setToasts((current) => current.filter((toast) => toast.announcement.key !== key));
-    const timer = timers.current.get(key);
-    if (timer !== undefined) {
-      window.clearTimeout(timer);
-      timers.current.delete(key);
-    }
-  }, []);
+  // Each labour complete, numbered by when it was: the day its last stage was
+  // reached, ties in the order of the twelve — "7 of 12", then "8 of 12" when
+  // two complete at once, and the same figure when one is celebrated again.
+  const celebrationOf = useMemo(() => {
+    const lastDay = (labour: LabourState) =>
+      labour.stages.reduce((day, stage) => (stage.reached && stage.reached.day > day ? stage.reached.day : day), "");
+    const complete = labours
+      .filter((labour) => labour.complete)
+      .map((labour) => ({ labour, day: lastDay(labour) }))
+      .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+    return new Map<LabourId, Celebration>(
+      complete.map(({ labour }, index) => [labour.definition.id, { labour, completed: index + 1 }])
+    );
+  }, [labours]);
 
   useEffect(() => {
     if (!settled) return;
@@ -97,67 +104,59 @@ export function useRecordsNotices({
       next = markSeen(next, fresh) ?? next;
       fresh = [];
     }
+
+    // Every stage waits for the Labours screen, a labour completed with them:
+    // its celebration shows there, each in turn when two complete at once.
+    let freshStages = reckoning.announce.map((entry) => entry.key);
+    if (onLaboursScreen && next && freshStages.length > 0) {
+      const shown = freshStages;
+      setVisitNewStages((current) => new Set([...current, ...shown]));
+      next = markAnnounced(next, freshStages) ?? next;
+      freshStages = [];
+      const completingIds = new Set(
+        reckoning.announce.filter((entry) => entry.completes).map((entry) => entry.labourId)
+      );
+      const celebrated = [...completingIds]
+        .flatMap((labourId) => celebrationOf.get(labourId) ?? [])
+        .sort((a, b) => a.completed - b.completed);
+      if (celebrated.length > 0) {
+        setCelebrations((current) => [...current, ...celebrated]);
+      }
+    }
+
     // Written whenever there is a state, not only when this reckoning moved
     // it: the synced copy may be the other machine's, short of what this one
     // holds, and writing the union back is what mends it. A no-op otherwise.
     if (next && sample) sampleState.current = next;
     else if (next) writeNoticeState(next);
     setFreshCount(fresh.length);
+    setFreshStageCount(freshStages.length);
+  }, [settled, sample, result.milestones, labours, celebrationOf, onRecordsScreen, onLaboursScreen]);
 
-    // A labour completed is one celebration — each of them, in turn, when two
-    // complete at once — and its other stages reached at the same moment are
-    // not toasted beside it.
-    const completingIds = new Set(
-      reckoning.announce.filter((entry) => entry.completes).map((entry) => entry.labourId)
-    );
-    // Counted in turn — "7 of 12", then "8 of 12" — rather than each saying
-    // the total both make together.
-    const completedBefore =
-      labours.filter((candidate) => candidate.complete).length - completingIds.size;
-    const celebrated = [...completingIds].flatMap((labourId) => {
-      const labour = labourOf.get(labourId);
-      return labour ? [{ labour }] : [];
-    }).map((entry, index) => ({ ...entry, completed: completedBefore + index + 1 }));
-    if (celebrated.length > 0) {
-      setCelebrations((current) => [...current, ...celebrated]);
-    }
-    const toasted = reckoning.announce.filter((entry) => !completingIds.has(entry.labourId));
-    if (toasted.length > 0) {
-      setToasts((current) => [
-        ...current,
-        ...toasted.flatMap((announcement) => {
-          const labour = labourOf.get(announcement.labourId);
-          return labour ? [{ announcement, labour }] : [];
-        })
-      ]);
-      for (const announcement of toasted) {
-        timers.current.set(
-          announcement.key,
-          window.setTimeout(() => dismissToast(announcement.key), LABOUR_TOAST_MS)
-        );
-      }
-    }
-  }, [settled, sample, result.milestones, labours, labourOf, onRecordsScreen, dismissToast]);
-
-  // Leaving the hall ends the visit: what was new on it has been seen.
+  // Leaving a screen ends its visit: what was new on it has been seen.
   useEffect(() => {
     if (!onRecordsScreen) setVisitNew(new Set());
   }, [onRecordsScreen]);
-
+  // The celebration belongs to the visit too.
   useEffect(() => {
-    const pending = timers.current;
-    return () => {
-      for (const timer of pending.values()) window.clearTimeout(timer);
-      pending.clear();
-    };
-  }, []);
+    if (onLaboursScreen) return;
+    setVisitNewStages(new Set());
+    setCelebrations([]);
+  }, [onLaboursScreen]);
 
   return {
     freshCount,
     visitNew,
-    toasts,
-    dismissToast,
+    freshStageCount,
+    visitNewStages,
     celebration: celebrations[0] ?? null,
-    closeCelebration: useCallback(() => setCelebrations((current) => current.slice(1)), [])
+    closeCelebration: useCallback(() => setCelebrations((current) => current.slice(1)), []),
+    celebrate: useCallback(
+      (labourId: LabourId) => {
+        const celebration = celebrationOf.get(labourId);
+        if (celebration) setCelebrations((current) => [...current, celebration]);
+      },
+      [celebrationOf]
+    )
   };
 }

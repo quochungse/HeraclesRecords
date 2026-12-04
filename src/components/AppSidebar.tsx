@@ -119,8 +119,9 @@ export interface AppSidebarProps {
   coachBusy?: boolean;
   /**
    * A count of something new behind a destination — the Hall of Records'
-   * unseen milestones. Drawn as "N new" beside the label, and as a dot on the
-   * icon while the rail is collapsed.
+   * unseen milestones and labour stages. Drawn as "N new" beside the label (a
+   * dot for an item marked `newAsDot`), and as a dot on the icon while the
+   * rail is collapsed.
    */
   newCounts?: Partial<Record<PrimaryView, number>>;
   showDevelopmentItems?: boolean;
@@ -416,9 +417,17 @@ export function AppSidebar({
               <span className="primary-tab-beta">{t("common.beta")}</span>
             ) : null}
             {fresh > 0 ? (
-              <span className="app-sidebar-nav-count">
-                {t("common.newCount", { count: fresh })}
-              </span>
+              item.newAsDot ? (
+                <span
+                  className="app-sidebar-nav-count is-dot"
+                  role="img"
+                  aria-label={t("common.newCount", { count: fresh })}
+                />
+              ) : (
+                <span className="app-sidebar-nav-count">
+                  {t("common.newCount", { count: fresh })}
+                </span>
+              )
             ) : null}
           </>,
         )}

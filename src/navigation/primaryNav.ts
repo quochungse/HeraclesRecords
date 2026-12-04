@@ -56,6 +56,8 @@ export interface PrimaryNavItem {
   icon: LucideIcon;
   beta?: boolean;
   showActivity?: boolean;
+  /** What is new behind it is a dot at the row's end: the label leaves no room for "N new". */
+  newAsDot?: boolean;
   /** Shown only while the development build's Dev view is active. */
   developmentOnly?: boolean;
   /** Hidden from the startup-view picker (e.g. Settings). */
@@ -172,7 +174,7 @@ export const PRIMARY_NAV_SECTIONS: PrimaryNavSection[] = [
     items: [
       navItem("records", "nav.timeline", Milestone),
       navItem("personalRecords", "nav.personalRecords", Medal),
-      navItem("labours", "nav.labours", LaurelIcon),
+      navItem("labours", "nav.labours", LaurelIcon, { newAsDot: true }),
       navItem("places", "nav.places", Globe),
     ],
   },

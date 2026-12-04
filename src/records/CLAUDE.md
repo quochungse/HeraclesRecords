@@ -4,10 +4,11 @@ Three screens on the rail under Your journey, drawn by one lazy module (`HallOfR
 `section`): the **Timeline** of every milestone the athlete has reached, newest first (its
 view id is still `records`, so a stored startup view opens it); **Personal Records**
 (`personalRecords`); and **the Twelve Labours** (`labours`) — twelve kinds of achievement
-(`labours.ts`), three stages each, all twelve being Apotheosis. A labour's toast and
-celebration open the Labours; a stage's date there opens its milestone on the Timeline
-(`timelineFocus` in App). Only the Timeline marks milestones seen, and carries the rail's
-"new" count.
+(`labours.ts`), three stages each, all twelve being Apotheosis. A labour completed is
+celebrated as the Labours screen opens, and again from its emblem or name there; a stage's
+date there opens its milestone on the Timeline (`timelineFocus` in App). The Timeline marks
+milestones seen and the Labours stages, each carrying its own rail "new" count and "New"
+marks for the visit.
 
 ## Rules for stages
 
@@ -43,7 +44,10 @@ celebration open the Labours; a stage's date there opens its milestone on the Ti
 - **Notices** (`recordsNotices.ts`, `LabourNotices.tsx`): what was told is
   `heraclesrecords.records.notices.v1` (`personal`). **The first reckoning announces nothing**
   and waits for `settled`; a milestone older than 30 days gets no badge, a stage older than 14
-  days no toast.
+  days is not new. **A stage reached interrupts nothing**: it is announced when the Labours
+  screen shows it — a labour completed with its celebration, there and only there — and
+  until then the rail counts it across restarts. Reckoning settles at launch, when nobody
+  is looking at a notice that comes and goes.
 - **Personal Records** (`personalBests.ts`, `PersonalRecordsBoard.tsx`) is worked out in
   `computeRecords` as `board`, so samples have it too. Each period's best is COROS's own
   (`recordDetailList` groups 4/3/2/1 = all, 6 months, 12 weeks, 4 weeks — probed: group 2

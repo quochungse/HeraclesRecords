@@ -130,7 +130,6 @@ const EMBLEM_SIZES = {
   badge: 24,
   tag: 36,
   chip: 40,
-  toast: 44,
   card: 76,
   hero: 88
 } as const;

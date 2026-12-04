@@ -6,9 +6,7 @@ import {
   X,
 } from "lucide-react";
 import {
-  Children,
   type CSSProperties,
-  type ReactNode,
   type RefObject,
   useCallback,
   useEffect,
@@ -272,17 +270,13 @@ export function Toaster({
   toasts,
   onDismiss,
   frameRef,
-  topChildren,
 }: {
   toasts: ToastItem[];
   onDismiss: (id: number) => void;
   /** The content column the stacks are centred on. */
   frameRef: RefObject<HTMLElement | null>;
-  /** Notices of another shape that come in at the top: the labour notices. */
-  topChildren?: ReactNode;
 }) {
-  const hasTopChildren = Children.toArray(topChildren).length > 0;
-  const active = toasts.length > 0 || hasTopChildren;
+  const active = toasts.length > 0;
   const frame = useToastFrame(frameRef, active);
   const windowFocused = useWindowFocused();
 
@@ -311,10 +305,9 @@ export function Toaster({
 
   return (
     <div className="toast-layer" role="region" aria-label={t("app.notifications")} style={style}>
-      {hasTopChildren || top.length > 0 ? (
+      {top.length > 0 ? (
         // Newest nearest the edge it came in from.
         <div className="toast-stack toast-stack--top">
-          {topChildren}
           {[...top].reverse().map(card)}
         </div>
       ) : null}

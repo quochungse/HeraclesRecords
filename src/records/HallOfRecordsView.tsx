@@ -5,6 +5,7 @@ import type { HeraclesRecordsApi } from "../heraclesrecords-api";
 import { OptionGroup } from "../components/OptionGroup";
 import {
   STAGE_NUMERALS,
+  labourStageKey,
   type LabourState,
   type LabourStageState
 } from "./labours";
@@ -50,6 +51,8 @@ interface HallOfRecordsViewProps {
   connected: boolean;
   /** Milestones the athlete has not seen yet, marked "New". */
   newIds: ReadonlySet<string>;
+  /** Labour stages the athlete has not seen yet, as `labourStageKey`, marked "New". */
+  newStages: ReadonlySet<string>;
   onOpenActivity: (activity: MilestoneActivity) => void;
   onOpenOverview: () => void;
   /** The activity list is being asked for again. */
@@ -61,6 +64,8 @@ interface HallOfRecordsViewProps {
    * the Timeline; App takes the athlete there.
    */
   onShowMilestone?: (id: string) => void;
+  /** A labour complete, its emblem or name clicked: its celebration again. */
+  onCelebrate?: (labourId: LabourId) => void;
   /** A milestone something sent the athlete to, on the Timeline. Taken once. */
   focusRequest?: string | null;
   onFocusHandled?: () => void;
@@ -95,12 +100,14 @@ export function HallOfRecordsView({
   activities,
   connected,
   newIds,
+  newStages,
   onOpenActivity,
   onOpenOverview,
   retrying = false,
   onRetryActivities,
   section,
   onShowMilestone,
+  onCelebrate,
   focusRequest,
   onFocusHandled
 }: HallOfRecordsViewProps) {
@@ -318,7 +325,9 @@ export function HallOfRecordsView({
           labours={labours}
           reachedStages={reachedStages}
           completeLabours={completeLabours}
+          newStages={newStages}
           onShowMilestone={(id) => onShowMilestone?.(id)}
+          onCelebrate={onCelebrate}
         />
       )}
     </section>
@@ -598,12 +607,16 @@ function LaboursBoard({
   labours,
   reachedStages,
   completeLabours,
-  onShowMilestone
+  newStages,
+  onShowMilestone,
+  onCelebrate
 }: {
   labours: readonly LabourState[];
   reachedStages: number;
   completeLabours: number;
+  newStages: ReadonlySet<string>;
   onShowMilestone: (id: string) => void;
+  onCelebrate?: (labourId: LabourId) => void;
 }) {
   return (
     <>
@@ -638,7 +651,13 @@ function LaboursBoard({
 
       <div className="records-labours">
         {labours.map((labour) => (
-          <LabourCard key={labour.definition.id} labour={labour} onShowMilestone={onShowMilestone} />
+          <LabourCard
+            key={labour.definition.id}
+            labour={labour}
+            newStages={newStages}
+            onShowMilestone={onShowMilestone}
+            onCelebrate={onCelebrate}
+          />
         ))}
       </div>
     </>
@@ -647,22 +666,56 @@ function LaboursBoard({
 
 function LabourCard({
   labour,
-  onShowMilestone
+  newStages,
+  onShowMilestone,
+  onCelebrate
 }: {
   labour: LabourState;
+  newStages: ReadonlySet<string>;
   onShowMilestone: (id: string) => void;
+  onCelebrate?: (labourId: LabourId) => void;
 }) {
   const { definition } = labour;
+  const emblem = <LabourEmblem id={definition.id} reached={labour.reached} size="card" />;
+  // A labour complete: its emblem and its name show its celebration again.
+  // The name is the one in the tab order; the emblem is the bigger target.
+  const celebrate = labour.complete && onCelebrate ? () => onCelebrate(definition.id) : undefined;
   return (
     <article
       className={`panel records-labour ${labour.complete ? "is-complete" : ""}`}
       aria-labelledby={`labour-${definition.id}`}
     >
       <div className="records-labour-head">
-        <LabourEmblem id={definition.id} reached={labour.reached} size="card" />
+        {celebrate ? (
+          <button
+            type="button"
+            className="records-labour-celebrate"
+            tabIndex={-1}
+            aria-hidden="true"
+            title={t("records.celebration.again")}
+            onClick={celebrate}
+          >
+            {emblem}
+          </button>
+        ) : (
+          emblem
+        )}
         <div>
           <p className="records-eyebrow">{labourCategory(definition.id)}</p>
-          <h3 id={`labour-${definition.id}`}>{labourName(definition.id)}</h3>
+          <h3 id={`labour-${definition.id}`}>
+            {celebrate ? (
+              <button
+                type="button"
+                className="records-labour-celebrate is-name"
+                title={t("records.celebration.again")}
+                onClick={celebrate}
+              >
+                {labourName(definition.id)}
+              </button>
+            ) : (
+              labourName(definition.id)
+            )}
+          </h3>
           <div className="records-labour-status">
             {labour.complete ? (
               <span className="records-complete">{t("records.complete")}</span>
@@ -689,6 +742,7 @@ function LabourCard({
             labourId={definition.id}
             stage={stage}
             current={!stage.reached && labour.stages.find((candidate) => !candidate.reached) === stage}
+            isNew={newStages.has(labourStageKey(definition.id, stage.stage))}
             onShowMilestone={onShowMilestone}
           />
         ))}
@@ -701,11 +755,13 @@ function StageRow({
   labourId,
   stage,
   current,
+  isNew,
   onShowMilestone
 }: {
   labourId: LabourId;
   stage: LabourStageState;
   current: boolean;
+  isNew: boolean;
   onShowMilestone: (id: string) => void;
 }) {
   const state = stage.reached ? "reached" : current ? "current" : "open";
@@ -716,6 +772,7 @@ function StageRow({
       <div>
         <div className="records-stage-line">
           <span className="records-stage-title">{labourStage(labourId, stage.stage)}</span>
+          {isNew ? <span className="records-new">{t("records.new")}</span> : null}
           {reached ? (
             <button
               type="button"
