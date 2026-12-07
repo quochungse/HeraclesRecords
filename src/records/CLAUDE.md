@@ -48,6 +48,10 @@ marks for the visit.
   screen shows it — a labour completed with its celebration, there and only there — and
   until then the rail counts it across restarts. Reckoning settles at launch, when nobody
   is looking at a notice that comes and goes.
+- **Two machines**: the hall usually settles before the first pull, so a pull landing the
+  record reckons again (`syncedTick`, App's `onSyncChanged`), and a write the other machine
+  needs is published at once (`publishLocalStorageNow`), not on the 15 s round. The rail's
+  dots (`useRailNews`) do both the same way.
 - **Personal Records** (`personalBests.ts`, `PersonalRecordsBoard.tsx`) is worked out in
   `computeRecords` as `board`, so samples have it too. Each period's best is COROS's own
   (`recordDetailList` groups 4/3/2/1 = all, 6 months, 12 weeks, 4 weeks — probed: group 2

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### What's new
+- **Dots for what is new** - a new session puts a dot on its sport's screen in the sidebar (on Activities when its sport has no screen there), a new personal record on Personal Records, and a new place on Where you've been. Opening the screen clears it, and opening Activities clears every session's.
+
+### Fixed
+- What you have seen on the Timeline or the Twelve Labours on one computer is no longer still new on the other: the other computer clears it as soon as sync brings it, rather than at its next start, and closing the app right after looking no longer keeps it from going out.
+
 ## [1.6.2] - 2026-12-04
 
 Each week on the Calendar opens its statistics, and an answer you gave Mentor can be changed.

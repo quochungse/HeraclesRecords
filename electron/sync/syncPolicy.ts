@@ -456,6 +456,11 @@ export const LOCAL_STORAGE_POLICY: Readonly<Record<string, SyncTier>> = {
   // This machine's own copy of it, never synced: what it reads is the union of
   // the two, so the other machine's copy cannot wipe what this one was told.
   "heraclesrecords.records.notices.local.v1": "device",
+  // The sessions, personal records and places the athlete has seen, which
+  // clear the rail's dots: seen on one machine is not new on the other.
+  "heraclesrecords.rail.news.v1": "personal",
+  // This machine's own copy of it, read in union for the same reason.
+  "heraclesrecords.rail.news.local.v1": "device",
 
   // Window chrome, sized to whatever display this machine has.
   "heraclesrecords.sidebarCollapsed": "device",

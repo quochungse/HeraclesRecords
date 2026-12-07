@@ -164,3 +164,12 @@ row with a 2×14px bar (the indicator spans the row so it can slide), and fades 
 from a measured scroll (`has-fade-top`/`has-fade-bottom`) instead of a scrollbar. The
 collapse toggle shows on hover **or** focus. The narrow-window drawer is the one place the
 rail takes a fill and `--shadow-elevated`.
+
+**What is new behind a row** (`newCounts`): the Timeline says "N new" (the Hall's notices);
+the Labours, the activity screens, Personal Records and Where you've been draw a dot
+(`newAsDot`). The last three are `useRailNews` over `railNews.ts` (`personal`, read as the
+union of a synced and a device copy, like the Hall's notices): the first reckoning of a kind
+announces nothing, nothing over 30 days old is news, and opening a screen sees what it lists.
+**A new session is a dot on its own sport's screen while that screen is on the rail, on
+Activities only when it is not** — never both — and Activities, which lists every session,
+sees them all. `npm run test:rail-news`.
