@@ -119,8 +119,9 @@ export interface AppSidebarProps {
   coachBusy?: boolean;
   /**
    * A count of something new behind a destination — the Hall of Records'
-   * unseen milestones and labour stages. Drawn as "N new" beside the label (a
-   * dot for an item marked `newAsDot`), and as a dot on the icon while the
+   * unseen milestones and labour stages, and the sessions, personal records
+   * and places not yet seen (`useRailNews`). Drawn as "N new" beside the label
+   * (a dot for an item marked `newAsDot`), and as a dot on the icon while the
    * rail is collapsed.
    */
   newCounts?: Partial<Record<PrimaryView, number>>;

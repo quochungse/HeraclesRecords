@@ -41,6 +41,19 @@ function fingerprint(entries: Record<string, string>): string {
   );
 }
 
+/** The running publisher's pass, for `publishLocalStorageNow`. */
+let publishPass: (() => void) | null = null;
+
+/**
+ * Publish now rather than on the next round, for a write the other machine
+ * should not wait for: what the athlete has seen, which clears its "new" there
+ * too, and which a close inside the interval would otherwise keep here until
+ * the next launch. Nothing while no publisher runs.
+ */
+export function publishLocalStorageNow(): void {
+  publishPass?.();
+}
+
 /**
  * Start publishing renderer preferences. Returns a stop function.
  *
@@ -53,9 +66,16 @@ export function startLocalStoragePublisher(api: HeraclesRecordsApi): () => void 
   let lastSent: string | null = null;
   let stopped = false;
   let inFlight = false;
+  // A pass asked for while one was in the air: it may carry a change the one
+  // in the air read too early, so it runs once that one is back.
+  let again = false;
 
   const publish = (): void => {
-    if (stopped || inFlight) return;
+    if (stopped) return;
+    if (inFlight) {
+      again = true;
+      return;
+    }
     const entries = collectSyncableLocalStorage();
     const current = fingerprint(entries);
     if (current === lastSent) return;
@@ -77,9 +97,14 @@ export function startLocalStoragePublisher(api: HeraclesRecordsApi): () => void 
       })
       .finally(() => {
         inFlight = false;
+        if (again) {
+          again = false;
+          publish();
+        }
       });
   };
 
+  publishPass = publish;
   publish();
   const timer = window.setInterval(publish, PUBLISH_INTERVAL_MS);
 
@@ -93,6 +118,7 @@ export function startLocalStoragePublisher(api: HeraclesRecordsApi): () => void 
 
   return () => {
     stopped = true;
+    if (publishPass === publish) publishPass = null;
     window.clearInterval(timer);
     document.removeEventListener("visibilitychange", onVisibilityChange);
   };

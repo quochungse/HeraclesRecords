@@ -90,6 +90,9 @@ import { selectOverviewGreeting } from "./overviewGreeting";
 import { useUnitSystem } from "./units/UnitSystemProvider";
 import { useHallOfRecords } from "./records/useHallOfRecords";
 import { useRecordsNotices } from "./records/useRecordsNotices";
+import { useRailNews } from "./navigation/useRailNews";
+import { RAIL_NEWS_STORAGE_KEY } from "./navigation/railNews";
+import { NOTICES_STORAGE_KEY } from "./records/recordsNotices";
 import {
   isSampleRecordsActivity,
   type RecordsSamplePreset,
@@ -643,10 +646,22 @@ export default function App() {
   // when it sends this event and keeps no second copy, so a change that arrived
   // with any other view on screen was discarded. The panel still renders the
   // notice — it just no longer owns the only chance to act on one.
+  /* Moves when a pull lands the other machine's record of what the athlete has
+     seen — the Hall's notices, the rail's dots — so both reckon again: they
+     read localStorage only when they reckon. */
+  const [syncedSeenTick, setSyncedSeenTick] = useState(0);
   useEffect(() => {
     if (!api) return;
     return api.onSyncChanged((change) => {
       applySyncedLocalStorageOps(change.localStorage);
+      if (
+        change.localStorage.some(
+          (op) =>
+            op.key === NOTICES_STORAGE_KEY || op.key === RAIL_NEWS_STORAGE_KEY,
+        )
+      ) {
+        setSyncedSeenTick((tick) => tick + 1);
+      }
       // Only now may they leave the main process's inbox: until this lands,
       // every event repeats them, so a reload in between loses nothing.
       if (change.localStorage.length > 0) {
@@ -1865,6 +1880,17 @@ export default function App() {
     records: hallOfRecords,
     onRecordsScreen: activeView === "records",
     onLaboursScreen: activeView === "labours",
+    syncedTick: syncedSeenTick,
+  });
+  const railNews = useRailNews({
+    activities: trainingHubActivities,
+    activitiesReady:
+      trainingHubActivitiesStatus === "ready" &&
+      Boolean(trainingHubStatus?.authenticated),
+    hall: hallOfRecords,
+    activeView,
+    hiddenViews: hiddenSportScreens,
+    syncedTick: syncedSeenTick,
   });
   /* The milestone the Timeline opens on when the Labours screen sent the
      athlete to it — a stage's date. Taken once, on mount. */
@@ -2055,6 +2081,7 @@ export default function App() {
           onChange={handleRailSelect}
           coachBusy={coachBusy}
           newCounts={{
+            ...railNews,
             records: recordsNotices.freshCount,
             labours: recordsNotices.freshStageCount,
           }}

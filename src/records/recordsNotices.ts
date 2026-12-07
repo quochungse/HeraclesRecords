@@ -232,13 +232,16 @@ export function readNoticeState(): NoticeState | null {
 /**
  * Write to both copies, each only where it differs — an unchanged write is not
  * a sync change, and the synced copy is rewritten exactly when the other
- * machine's version of it lacked something this one holds.
+ * machine's version of it lacked something this one holds. Answers whether
+ * the synced copy was written: something for the other machine.
  */
-export function writeNoticeState(state: NoticeState): void {
+export function writeNoticeState(state: NoticeState): boolean {
+  let syncedWritten = false;
   try {
     const synced = readKey(NOTICES_STORAGE_KEY);
     if (!synced || !sameNoticeState(synced, state)) {
       window.localStorage.setItem(NOTICES_STORAGE_KEY, JSON.stringify(state));
+      syncedWritten = true;
     }
     const local = readKey(NOTICES_LOCAL_KEY);
     if (!local || !sameNoticeState(local, state)) {
@@ -248,4 +251,5 @@ export function writeNoticeState(state: NoticeState): void {
     // Private storage or a full quota: the hall still draws, it only forgets
     // what it told the athlete, and the next reckoning starts from scratch.
   }
+  return syncedWritten;
 }

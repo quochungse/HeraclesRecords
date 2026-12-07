@@ -56,7 +56,7 @@ export interface PrimaryNavItem {
   icon: LucideIcon;
   beta?: boolean;
   showActivity?: boolean;
-  /** What is new behind it is a dot at the row's end: the label leaves no room for "N new". */
+  /** What is new behind it is a dot at the row's end, not "N new" (`useRailNews`, the Labours). */
   newAsDot?: boolean;
   /** Shown only while the development build's Dev view is active. */
   developmentOnly?: boolean;
@@ -150,13 +150,13 @@ export const PRIMARY_NAV_SECTIONS: PrimaryNavSection[] = [
     // Hiking, Swimming, Climbing and Strength are separate destinations because they
     // are read through different numbers, not because they are filters.
     items: [
-      navItem("training", "nav.training", Activity),
-      navItem("running", "nav.running", RunnerIcon),
-      navItem("cycling", "nav.cycling", Bike),
-      navItem("hiking", "nav.hiking", Mountain),
-      navItem("swimming", "nav.swimming", Waves),
-      navItem("climbing", "nav.climbing", ClimbIcon),
-      navItem("strength", "nav.strength", Dumbbell),
+      navItem("training", "nav.training", Activity, { newAsDot: true }),
+      navItem("running", "nav.running", RunnerIcon, { newAsDot: true }),
+      navItem("cycling", "nav.cycling", Bike, { newAsDot: true }),
+      navItem("hiking", "nav.hiking", Mountain, { newAsDot: true }),
+      navItem("swimming", "nav.swimming", Waves, { newAsDot: true }),
+      navItem("climbing", "nav.climbing", ClimbIcon, { newAsDot: true }),
+      navItem("strength", "nav.strength", Dumbbell, { newAsDot: true }),
     ],
   },
   {
@@ -173,9 +173,9 @@ export const PRIMARY_NAV_SECTIONS: PrimaryNavSection[] = [
     // still opens it.
     items: [
       navItem("records", "nav.timeline", Milestone),
-      navItem("personalRecords", "nav.personalRecords", Medal),
+      navItem("personalRecords", "nav.personalRecords", Medal, { newAsDot: true }),
       navItem("labours", "nav.labours", LaurelIcon, { newAsDot: true }),
-      navItem("places", "nav.places", Globe),
+      navItem("places", "nav.places", Globe, { newAsDot: true }),
     ],
   },
 ];

@@ -10,6 +10,7 @@ import {
   type NoticeState
 } from "./recordsNotices";
 import type { HallOfRecordsState } from "./useHallOfRecords";
+import { publishLocalStorageNow } from "../settings/localStoragePublisher";
 
 export interface RecordsNotices {
   /** Unseen recent milestones: the Timeline's rail count. */
@@ -52,11 +53,18 @@ interface Celebration {
 export function useRecordsNotices({
   records,
   onRecordsScreen,
-  onLaboursScreen
+  onLaboursScreen,
+  syncedTick = 0
 }: {
   records: HallOfRecordsState;
   onRecordsScreen: boolean;
   onLaboursScreen: boolean;
+  /**
+   * Moves when a sync pull lands the other machine's copy of the record. The
+   * hall settles from local reads, often before the first pull: reckoned only
+   * then, what the other machine saw stayed "new" here for the whole run.
+   */
+  syncedTick?: number;
 }): RecordsNotices {
   const [freshCount, setFreshCount] = useState(0);
   const [visitNew, setVisitNew] = useState<ReadonlySet<string>>(() => new Set());
@@ -128,10 +136,13 @@ export function useRecordsNotices({
     // it: the synced copy may be the other machine's, short of what this one
     // holds, and writing the union back is what mends it. A no-op otherwise.
     if (next && sample) sampleState.current = next;
-    else if (next) writeNoticeState(next);
+    // Sent at once rather than on the publisher's next round: the athlete
+    // who opens the Timeline and closes the app has seen it on the other
+    // machine too.
+    else if (next && writeNoticeState(next)) publishLocalStorageNow();
     setFreshCount(fresh.length);
     setFreshStageCount(freshStages.length);
-  }, [settled, sample, result.milestones, labours, celebrationOf, onRecordsScreen, onLaboursScreen]);
+  }, [settled, sample, result.milestones, labours, celebrationOf, onRecordsScreen, onLaboursScreen, syncedTick]);
 
   // Leaving a screen ends its visit: what was new on it has been seen.
   useEffect(() => {
