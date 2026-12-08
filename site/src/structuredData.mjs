@@ -7,6 +7,7 @@ export function softwareApplication(release, site) {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     name: "Heracles Records",
+    alternateName: "Heracles Records for COROS",
     description:
       "A free desktop app for COROS athletes: every session read in depth, an AI mentor that has read all of it, and a hall for every record you set.",
     applicationCategory: "SportsApplication",
