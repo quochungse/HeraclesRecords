@@ -105,7 +105,7 @@ const overview: OverviewMessages = {
   "overview.signin.showPassword": "비밀번호 표시",
   "overview.signin.submit": "COROS 로그인",
   "overview.signin.openBrowser": "브라우저에서 COROS Training Hub 열기",
-  "overview.signin.tagline": "모든 세션은 기록이 되고, 모든 기록은 과업이 됩니다.",
+  "overview.signin.tagline": "과업에서 전설로.",
   "overview.signin.intro": "COROS 운동선수를 위한 데스크톱 앱. 한 번 로그인하면 시계가 기록한 모든 세션을 자세히 읽어 이 컴퓨터에 보관하고, 멘토가 바로 쓸 수 있게 합니다.",
   "overview.signin.featureSessions": "모든 러닝, 라이딩, 하이킹, 근력 운동을 자세히: 존, 자세, 파워, 모든 채널.",
   "overview.signin.featureCoach": "모든 것을 읽고 함께 계획을 짜는 멘토.",

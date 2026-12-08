@@ -25,7 +25,7 @@ interface Props {
 
 const { title, description, og = "home", jsonLd } = Astro.props;
 const ogImage = new URL(`/og/${og}.jpg`, Astro.site);
-const fullTitle = title ? `${title} · Heracles Records` : "Heracles Records";
+const fullTitle = title ? `${title} · Heracles Records` : "Heracles Records for COROS";
 // GitHub Pages serves mentor.html at /mentor, so that is the address to share.
 const path = Astro.url.pathname.replace(/\.html$/, "").replace(/\/index$/, "/");
 const canonical = new URL(path, Astro.site);

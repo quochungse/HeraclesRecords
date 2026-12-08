@@ -2,11 +2,11 @@
   <img src="build/icon.png" alt="Heracles Records" width="112" />
 </p>
 
-<h1 align="center">Heracles Records</h1>
+<h1 align="center">Heracles Records for COROS</h1>
 
 <p align="center">
   <strong>Training records, analytics &amp; AI - alongside your COROS data.</strong><br />
-  <em>Every session a record. Every record a labour.</em>
+  <em>From labour to legend.</em>
 </p>
 
 <p align="center">

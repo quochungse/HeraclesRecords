@@ -109,7 +109,7 @@ const overview: OverviewMessages = {
   "overview.signin.showPassword": "Показать пароль",
   "overview.signin.submit": "Войти в COROS",
   "overview.signin.openBrowser": "Открыть COROS Training Hub в браузере",
-  "overview.signin.tagline": "Каждая тренировка — рекорд. Каждый рекорд — подвиг.",
+  "overview.signin.tagline": "От подвига к легенде.",
   "overview.signin.intro": "Приложение для компьютера для спортсменов COROS. Войдите один раз, и каждая тренировка, записанная часами, будет подробно разобрана, сохранена на этом компьютере и доступна Ментору.",
   "overview.signin.featureSessions": "Каждая пробежка, заезд, поход и силовая разобраны подробно: зоны, техника, мощность, каждый канал.",
   "overview.signin.featureCoach": "Ментор, который прочитал всё и составляет планы вместе с вами.",

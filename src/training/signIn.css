@@ -122,6 +122,14 @@
   text-wrap: balance;
 }
 
+/* The second line of the name: COROS named for whoever looks for the app by
+   its watch, quieter than the name it follows. */
+.signin-intro-for {
+  display: block;
+  color: var(--signin-intro-ink-2);
+  font-size: 18px;
+}
+
 .signin-intro-tagline {
   margin: -6px 0 0;
   color: var(--accent);

@@ -106,7 +106,7 @@ const overview = {
   "overview.signin.showPassword": "Show password",
   "overview.signin.submit": "Sign in to COROS",
   "overview.signin.openBrowser": "Open COROS Training Hub in Browser",
-  "overview.signin.tagline": "Every session a record. Every record a labour.",
+  "overview.signin.tagline": "From labour to legend.",
   "overview.signin.intro": "A desktop app for COROS athletes. Sign in once and every session your watch has recorded is read in depth, kept on this computer and ready for Mentor.",
   "overview.signin.featureSessions": "Every run, ride, hike and lift read in depth: zones, form, power, every channel.",
   "overview.signin.featureCoach": "A mentor that has read all of it, and drafts your plans with you.",

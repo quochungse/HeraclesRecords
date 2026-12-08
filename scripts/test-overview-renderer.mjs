@@ -183,7 +183,7 @@ async function main() {
   // 6. Signed out: the form.
   await mountSignIn("form", {});
   assert.match(await harness("text", ".signin-title"), /^Connect your COROS account$/);
-  assert.match(await harness("text", ".signin-intro-title"), /^Heracles Records$/, "the app's name, not COROS's");
+  assert.match(await harness("text", ".signin-intro-title"), /^Heracles Records for COROS$/, "the app's name, with COROS after it, never as it");
   assert.equal(await harness("count", ".signin-list li"), 3);
   assert.match(await harness("style", ".signin-art", "--signin-art-mask"), /contours/, "the artwork is ours");
   assert.equal(await harness("exists", "input[type=email]"), true);

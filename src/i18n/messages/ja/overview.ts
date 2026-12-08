@@ -105,7 +105,7 @@ const overview: OverviewMessages = {
   "overview.signin.showPassword": "パスワードを表示",
   "overview.signin.submit": "COROS にサインイン",
   "overview.signin.openBrowser": "ブラウザーで COROS Training Hub を開く",
-  "overview.signin.tagline": "すべてのセッションが記録に。すべての記録が功業に。",
+  "overview.signin.tagline": "功業から伝説へ。",
   "overview.signin.intro": "COROS アスリートのためのデスクトップアプリ。一度サインインすれば、ウォッチが記録したすべてのセッションを詳しく読み取り、このコンピューターに保存し、メンターがすぐに使えます。",
   "overview.signin.featureSessions": "ラン、ライド、ハイク、筋トレのすべてを詳しく：ゾーン、フォーム、パワー、すべてのチャンネル。",
   "overview.signin.featureCoach": "すべてを読んだうえで、一緒にプランを作るメンター。",

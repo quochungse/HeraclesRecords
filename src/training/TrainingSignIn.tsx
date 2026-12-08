@@ -65,7 +65,8 @@ export function TrainingSignIn(props: TrainingSignInProps) {
         <div className="signin-intro">
           <div className="signin-intro-name">
             <img className="signin-intro-logo" src={appLogo} alt="" width={44} height={44} />
-            <h2 className="signin-intro-title">Heracles Records{/* i18n-ignore: the app's name */}</h2>
+            {/* i18n-ignore: the app's name, which names COROS for whoever looks for it by its watch */}
+            <h2 className="signin-intro-title">Heracles Records <span className="signin-intro-for">for COROS</span></h2>
           </div>
           <p className="signin-intro-tagline">{t("overview.signin.tagline")}</p>
           <p className="signin-intro-body">{t("overview.signin.intro")}</p>

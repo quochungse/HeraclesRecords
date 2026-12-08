@@ -105,7 +105,7 @@ const overview: OverviewMessages = {
   "overview.signin.showPassword": "Passwort anzeigen",
   "overview.signin.submit": "Bei COROS anmelden",
   "overview.signin.openBrowser": "COROS Training Hub im Browser öffnen",
-  "overview.signin.tagline": "Jede Einheit ein Rekord. Jeder Rekord eine Arbeit.",
+  "overview.signin.tagline": "Von der Arbeit zur Legende.",
   "overview.signin.intro": "Eine Desktop-App für COROS-Sportler. Einmal anmelden, und jede Einheit, die deine Uhr aufgezeichnet hat, wird genau gelesen, auf diesem Computer gespeichert und steht dem Mentor bereit.",
   "overview.signin.featureSessions": "Jeder Lauf, jede Fahrt, Wanderung und Krafteinheit genau gelesen: Zonen, Laufstil, Leistung, jeder Kanal.",
   "overview.signin.featureCoach": "Ein Mentor, der alles gelesen hat und deine Pläne mit dir entwirft.",

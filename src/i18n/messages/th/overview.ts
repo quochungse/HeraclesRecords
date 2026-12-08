@@ -105,7 +105,7 @@ const overview: OverviewMessages = {
   "overview.signin.showPassword": "แสดงรหัสผ่าน",
   "overview.signin.submit": "ลงชื่อเข้าใช้ COROS",
   "overview.signin.openBrowser": "เปิด COROS Training Hub ในเบราว์เซอร์",
-  "overview.signin.tagline": "ทุกการฝึกคือสถิติ ทุกสถิติคือภารกิจ",
+  "overview.signin.tagline": "จากภารกิจสู่ตำนาน",
   "overview.signin.intro": "แอปเดสก์ท็อปสำหรับนักกีฬา COROS ลงชื่อเข้าใช้ครั้งเดียว ทุกการฝึกที่นาฬิกาบันทึกไว้จะถูกอ่านอย่างละเอียด เก็บไว้ในคอมพิวเตอร์เครื่องนี้ และพร้อมให้เมนเทอร์ใช้",
   "overview.signin.featureSessions": "ทุกการวิ่ง ปั่น เดินป่า และเวทเทรนนิ่งอ่านอย่างละเอียด: โซน ท่าทาง กำลัง ทุกช่องข้อมูล",
   "overview.signin.featureCoach": "เมนเทอร์ที่อ่านทั้งหมดแล้ว และร่างแผนไปพร้อมกับคุณ",

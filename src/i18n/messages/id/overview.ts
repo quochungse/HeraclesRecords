@@ -105,7 +105,7 @@ const overview: OverviewMessages = {
   "overview.signin.showPassword": "Tampilkan kata sandi",
   "overview.signin.submit": "Masuk ke COROS",
   "overview.signin.openBrowser": "Buka COROS Training Hub di browser",
-  "overview.signin.tagline": "Setiap sesi sebuah rekor. Setiap rekor sebuah tugas.",
+  "overview.signin.tagline": "Dari kerja keras menjadi legenda.",
   "overview.signin.intro": "Aplikasi desktop untuk atlet COROS. Masuk sekali dan setiap sesi yang direkam jam tangan Anda dibaca secara mendalam, disimpan di komputer ini, dan siap untuk Mentor.",
   "overview.signin.featureSessions": "Setiap lari, bersepeda, mendaki, dan latihan beban dibaca secara mendalam: zona, teknik, power, setiap kanal.",
   "overview.signin.featureCoach": "Mentor yang sudah membaca semuanya dan menyusun rencana bersama Anda.",

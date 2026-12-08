@@ -105,7 +105,7 @@ const overview: OverviewMessages = {
   "overview.signin.showPassword": "Hiện mật khẩu",
   "overview.signin.submit": "Đăng nhập COROS",
   "overview.signin.openBrowser": "Mở COROS Training Hub trên trình duyệt",
-  "overview.signin.tagline": "Mỗi buổi tập là một kỷ lục. Mỗi kỷ lục là một kỳ công.",
+  "overview.signin.tagline": "Từ kỳ công đến huyền thoại.",
   "overview.signin.intro": "Ứng dụng máy tính cho người tập với COROS. Đăng nhập một lần, mọi buổi tập đồng hồ đã ghi đều được đọc kỹ, lưu trên máy này và sẵn sàng cho Mentor.",
   "overview.signin.featureSessions": "Mọi buổi chạy, đạp xe, leo núi và tập tạ đều được đọc kỹ: vùng tim, kỹ thuật, công suất, mọi kênh dữ liệu.",
   "overview.signin.featureCoach": "Một Mentor đã đọc hết, và cùng bạn soạn giáo án.",

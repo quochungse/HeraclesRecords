@@ -105,7 +105,7 @@ const overview: OverviewMessages = {
   "overview.signin.showPassword": "Mostrar contraseña",
   "overview.signin.submit": "Iniciar sesión en COROS",
   "overview.signin.openBrowser": "Abrir COROS Training Hub en el navegador",
-  "overview.signin.tagline": "Cada sesión, un récord. Cada récord, un trabajo.",
+  "overview.signin.tagline": "Del trabajo a la leyenda.",
   "overview.signin.intro": "Una app de escritorio para deportistas de COROS. Inicia sesión una vez y cada sesión que ha registrado tu reloj se lee a fondo, se guarda en este ordenador y queda lista para el Mentor.",
   "overview.signin.featureSessions": "Cada carrera, salida en bici, ruta y sesión de fuerza leída a fondo: zonas, técnica, potencia, cada canal.",
   "overview.signin.featureCoach": "Un mentor que lo ha leído todo y prepara tus planes contigo.",
