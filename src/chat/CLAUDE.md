@@ -106,6 +106,10 @@ Coach never writes to COROS directly; it writes drafts and change sets the athle
 - **Text COROS stores is bounded in UTF-8 bytes** on every write path (see
   `electron/CLAUDE.md`). Session notes (`overview`) are exposed to Coach and go out as the
   workout's overview.
+- **The watch shows a step's name only, in every sport**, so `workoutToolGuide` has Coach put
+  one cue that matters during a step into its name (90 bytes) and the rest in its overview, read
+  in full in Heracles. A movement named in its own words must carry an overview: COROS's app
+  describes it by that (`access: 1`, `stepAccess`) and has no text of its own for the name.
 
 ## Models and providers
 

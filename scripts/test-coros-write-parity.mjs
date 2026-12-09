@@ -294,6 +294,72 @@ await test("a library workout goes on the calendar as the web app puts it there"
   assert.equal(program.exercises[1].intensityValue, 401000, "the library detail itself is not changed");
 });
 
+/* The one field written unlike the web app: COROS's phone app shows a
+   movement's overview only when its access is not 0, and a run step's never
+   (tried on iOS, 2026-12-09). */
+await test("a movement with a note of its own is written with access 1, so the COROS app shows the note", () => {
+  const program = buildWorkoutPayload(
+    "Chest",
+    [
+      { kind: "training", exercise_id: BENCH.id, exercise_name: "Bench Press", target_type: "reps", target_reps: 8, overview: "Ha 3 s, dung khi con 2 rep." },
+      { kind: "training", exercise_id: BENCH.id, exercise_name: "Bench Press", target_type: "reps", target_reps: 8 },
+      { kind: "training", exercise_id: BENCH.id, exercise_name: "Bench Press", target_type: "reps", target_reps: 8, overview: "sid_strength_bench_press" },
+      { kind: "warmup", target_type: "time", target_duration_seconds: 300, overview: "Xoay vai 2 phut." }
+    ],
+    "strength", undefined, context, "", catalog
+  );
+  assert.deepEqual(program.exercises.map((step) => step.access), [1, 0, 0, 0],
+    "a warm-up on a strength day is COROS's own row, not a movement");
+  assert.equal(program.exercises[0].name, "T1041", "the movement keeps COROS's key, so the app keeps its name and clip");
+
+  const run = buildWorkoutPayload(
+    "Easy",
+    [{ kind: "training", name: "Easy", target_type: "time", target_duration_seconds: 600, overview: "HR 153: cham lai." },
+      { kind: "cooldown", target_type: "time", target_duration_seconds: 300 }],
+    "run", undefined, context
+  );
+  assert.deepEqual(run.exercises.map((step) => step.access), [0, 0],
+    "a run step keeps its row's: the app shows its name and target, never a description");
+  assert.equal(run.exercises[0].overview, "HR 153: cham lai.", "the note is still written, for Heracles to show");
+});
+
+/* T1016's row carries a line of Chinese for its overview rather than a key. A
+   step that keeps it wrote no note: COROS's own description stays, and the
+   renderer's catalog tells that text from a note. */
+await test("a row's own text is no note, for the access written or the step drawn", async () => {
+  const PRESS = { ...BENCH, id: "425828813574946816", name: "T1016", displayName: "Seated Dumbbell Press", overview: "坐姿肩上哑铃推举" };
+  const pressCatalog = catalogIndex([PRESS]);
+  const program = buildWorkoutPayload(
+    "Shoulders",
+    [{ kind: "training", exercise_id: PRESS.id, exercise_name: "Seated Dumbbell Press", target_type: "reps", target_reps: 10 },
+      { kind: "training", exercise_id: PRESS.id, exercise_name: "Seated Dumbbell Press", target_type: "reps", target_reps: 10, overview: PRESS.overview }],
+    "strength", undefined, context, "", pressCatalog
+  );
+  assert.deepEqual(program.exercises.map((step) => [step.overview, step.access]), [[PRESS.overview, 0], [PRESS.overview, 0]]);
+
+  const { workoutExerciseOption } = await import(distUrl("workoutCapabilities.js"));
+  assert.equal(workoutExerciseOption(PRESS).rowOverview, "坐姿肩上哑铃推举");
+  assert.equal(workoutExerciseOption(BENCH).rowOverview, undefined, "a key is not text of the row's own");
+});
+
+await test("the editor writes access from the note: kept, written, cleared", () => {
+  const noted = structuredClone(savedStrength);
+  Object.assign(noted.exercises[0], { overview: "Ha 3 s.", access: 1 });
+  const kept = workoutDraftToCorosProgram(noted, corosProgramToWorkoutDraft(noted, context), context, catalog).exercises[0];
+  assert.deepEqual([kept.overview, kept.access], ["Ha 3 s.", 1]);
+
+  const written = corosProgramToWorkoutDraft(savedStrength, context);
+  written.nodes[0].overview = "Giu 60 kg.";
+  assert.equal(workoutDraftToCorosProgram(savedStrength, written, context, catalog).exercises[0].access, 1,
+    "an older session of access 0 takes 1 with its first note");
+
+  const cleared = corosProgramToWorkoutDraft(noted, context);
+  delete cleared.nodes[0].overview;
+  const back = workoutDraftToCorosProgram(noted, cleared, context, catalog).exercises[0];
+  assert.deepEqual([back.overview, back.access], ["sid_strength_bench_press", 0],
+    "with no note the app has COROS's own description to show again, not a raw key");
+});
+
 await test("a rebuilt session is written as the row it replaces", () => {
   const rebuilt = { id: "0", name: "New", sourceId: "1", exercises: [] };
   const row = { id: "p-7", planId: "plan-1", version: 3, userId: "u", sourceId: "425706707117850624", sourceUrl: "x", name: "Old" };

@@ -104,7 +104,11 @@ and rest are written over it. COROS draws a session's muscle map from the progra
 `muscle`/`muscleRelevance`/`part`, not `originId`. A step's name is COROS's key unless someone
 gave it a name of their own. Plan writes blank a copied session's `id`/`planId`, never
 renumber a session nobody moved, keep catalogue `P…` keys, and write a rebuilt session as the
-row it replaces (`withProgramIdentity`). `npm run test:coros-write-parity`.
+row it replaces (`withProgramIdentity`). **One field is written unlike the web app: a
+movement step (strength, a HYROX station) with a note of its own is `access: 1`** (`stepAccess`)
+— COROS's phone app shows a movement's overview only then, and at `access` 0 shows the movement's
+own text instead. A run's step shows no description there at any `access`, so other steps keep
+the row's; the watch shows the name alone in every sport. `npm run test:coros-write-parity`.
 
 **Text COROS stores has limits in UTF-8 bytes** (`corosTextLimits.ts`,
 [docs/coros-text-limits.md](../docs/coros-text-limits.md)): 90 for names, 800 for a plan's

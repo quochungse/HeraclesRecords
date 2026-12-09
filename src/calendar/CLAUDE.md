@@ -19,7 +19,9 @@ read-only: `WorkoutViewModal` and `WorkoutReadOnlyBody` (Library reader, plan re
 - `scheduledStructure.ts` + `WorkoutStructureView.tsx` draw a workout read-only; each strength
   exercise states its rest after a set. **A movement step's title is the movement** (catalog,
   else the step's movement words) and a name of its own ("KĐ Bench 40 kg") is its `label`,
-  drawn under it (`stepTitle`). `test:scheduled-structure`.
+  drawn under it (`stepTitle`). A step's note (its `overview`) is drawn whole under its
+  figures (`stepNote`), never COROS's own text for the row: a `sid_…` key, or the catalog line
+  a movement row carries (`rowOverview`, T1016's Chinese). `test:scheduled-structure`.
 
 ## The Calendar screen
 

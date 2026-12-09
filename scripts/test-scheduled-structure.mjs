@@ -613,4 +613,43 @@ const scheduledNamedNoCatalog = buildScheduledWorkoutView(
 assert.equal(scheduledNamedNoCatalog.nodes[0].step.name, "KĐ Bench 40 kg");
 assert.equal(scheduledNamedNoCatalog.nodes[0].step.label, undefined);
 
+// --- a step's note: what was written for it, never COROS's own text ---
+// T1016's catalog row carries a line of Chinese for its overview, which a
+// step built from it keeps when nobody wrote; a `sid_` key is COROS's too.
+const pressCatalog = new Map([
+  ["425828813574946816", { name: "Seated Dumbbell Press", rowOverview: "坐姿肩上哑铃推举" }]
+]);
+const notedScheduled = buildScheduledWorkoutView(
+  {
+    rawProgram: {
+      sportType: 4,
+      exercises: [
+        { id: "1", exerciseType: 2, name: "T1016", originId: "425828813574946816", overview: "16 kg/tay. Set 1 <8 rep -> ve 14 kg/tay.", access: 1, targetType: 3, targetValue: 12, sets: 4, sortNo: 1 },
+        { id: "2", exerciseType: 2, name: "T1016", originId: "425828813574946816", overview: "坐姿肩上哑铃推举", targetType: 3, targetValue: 12, sets: 1, sortNo: 2 },
+        { id: "3", exerciseType: 4, name: "T1123", overview: "sid_strength_rest", targetType: 2, targetValue: 120, sortNo: 3 },
+        { id: "4", exerciseType: 4, name: "Doi banh ta", overview: "  Doi ta 14 -> 8 kg/tay.  ", targetType: 2, targetValue: 120, sortNo: 4 }
+      ]
+    }
+  },
+  "metric",
+  pressCatalog
+);
+assert.deepEqual(
+  notedScheduled.nodes.map((node) => node.step.note),
+  ["16 kg/tay. Set 1 <8 rep -> ve 14 kg/tay.", undefined, undefined, "Doi ta 14 -> 8 kg/tay."],
+  "a written note, trimmed; the catalog's line and COROS's key are no note"
+);
+// The draft path (Library, plan reader, the workout view) reads the same.
+const notedDraft = buildEditorDraftView(
+  {
+    sport: "run",
+    nodes: [
+      step({ kind: "warmup", name: "Khoi dong", overview: "Pace tu nhien, HR <=150." }),
+      step({ name: "Easy" })
+    ]
+  },
+  "metric"
+);
+assert.deepEqual(notedDraft.nodes.map((node) => node.step.note), ["Pace tu nhien, HR <=150.", undefined]);
+
 console.log("scheduled-structure tests passed");

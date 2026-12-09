@@ -192,7 +192,7 @@ import {
 } from "./chatModels";
 import { addTokenUsage, countableUsage } from "./tokenUsage";
 import { inlineSuggestionsSection } from "./chatCoachContext";
-import { COROS_WORKOUT_DESCRIPTION_MAX_BYTES } from "./corosTextLimits";
+import { COROS_NAME_MAX_BYTES, COROS_WORKOUT_DESCRIPTION_MAX_BYTES } from "./corosTextLimits";
 import { WEB_SEARCH_TOOL, chatToolFailureNotice, nextChatToolFailures, toolCallTarget } from "./chatToolSources";
 import { chartHandle, chartHandleNote, isChartKind, orderTurn } from "./chartPlacement";
 import {
@@ -4051,7 +4051,12 @@ function workoutToolGuide(
     lines.push(
       "Put session-specific coaching cues and reminders in that workout's description when creating or revising it, " +
         `so the athlete has them with the session, not only in this conversation. Each description and step overview is limited to ${COROS_WORKOUT_DESCRIPTION_MAX_BYTES} UTF-8 bytes; ` +
-        "accented letters and emoji use multiple bytes. Put instructions for one step in its overview. Preserve relevant existing notes when revising."
+        "accented letters and emoji use multiple bytes. Put instructions for one step in its overview. Preserve relevant existing notes when revising. " +
+        "During a workout the watch shows a step's name, never its overview, in every sport: when one cue matters during " +
+        "that step (a heart-rate cap, a pace, a load to switch to, when to stop), put it in the name after a short label of the step " +
+        `or movement, within ${COROS_NAME_MAX_BYTES} bytes ("Easy - HR 153 cham lai", "Decline Crunch - tay khong, ha 3s"); ` +
+        "otherwise keep the name a short label, and leave a movement's name out so COROS names it. " +
+        "A movement named in words of its own needs its overview: COROS's app shows that as its description, and has none of its own for that name."
     );
   }
   if (!writes) return lines;

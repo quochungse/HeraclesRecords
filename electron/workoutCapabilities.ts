@@ -475,6 +475,9 @@ export function workoutExerciseOption(row: Record<string, unknown>): WorkoutExer
   const corosKey = typeof row.name === "string" && /^[TS]\d+$/i.test(row.name.trim())
     ? row.name.trim()
     : undefined;
+  const rowOverview = typeof row.overview === "string" && !/^sid_[a-z0-9_]+$/i.test(row.overview.trim())
+    ? row.overview.trim()
+    : "";
   return {
     id,
     name,
@@ -486,7 +489,8 @@ export function workoutExerciseOption(row: Record<string, unknown>): WorkoutExer
     ...(muscles.involved.length ? { involvedMuscles: muscles.involved } : {}),
     ...(loading.equipment.length ? { equipmentCodes: loading.equipment } : {}),
     ...(loading.targetType !== undefined ? { targetType: loading.targetType } : {}),
-    ...(loading.defaultLoad !== undefined ? { defaultLoad: loading.defaultLoad } : {})
+    ...(loading.defaultLoad !== undefined ? { defaultLoad: loading.defaultLoad } : {}),
+    ...(rowOverview ? { rowOverview } : {})
   };
 }
 

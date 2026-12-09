@@ -17287,6 +17287,33 @@ button.chat-change-diff-more:focus-visible {
   white-space: nowrap;
 }
 
+/* What was written for the step: whole and wrapped, the icon on its first
+   line. Its line breaks are the writer's. */
+.sched-lift-note,
+.sched-step-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.sched-lift-note > svg,
+.sched-step-note > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--text-muted);
+}
+
+.sched-lift-note > span,
+.sched-step-note > span {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .sched-lift-rest {
   display: inline-flex;
   align-items: center;

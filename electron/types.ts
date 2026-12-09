@@ -4226,6 +4226,11 @@ export interface WorkoutExerciseOption {
    * the Exercises Library. Only COROS's own movements have one.
    */
   description?: string;
+  /**
+   * The row's own `overview` when it is text rather than COROS's `sid_…` key
+   * (T1016's is a line of Chinese). A step carrying exactly this wrote no note.
+   */
+  rowOverview?: string;
 }
 
 export interface WorkoutExerciseMedia {

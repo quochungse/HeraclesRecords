@@ -50,6 +50,7 @@ import {
   HYROX_RUN_STEP_NAME,
   poolLengthPresetId,
   sourceThumbnailFor,
+  stepAccess,
   stepBaseRow,
   type CorosExerciseCatalog
 } from "./corosExerciseCatalog";
@@ -730,6 +731,7 @@ function buildRunExercise(
     groupId,
     isGroup: false,
     overview: normalized.overview ?? base.overview ?? "",
+    ...(functionalExercise ? { access: stepAccess(normalized.overview, base) } : {}),
     ...(functionalExercise && normalized.exercise_id ? { originId: normalized.exercise_id } : {}),
     ...(sport === "hyrox"
       ? { exerciseKind: functionalExercise ? normalized.exercise_kind ?? 0 : 0 }

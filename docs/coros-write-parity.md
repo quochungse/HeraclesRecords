@@ -73,6 +73,29 @@ Deliberate differences kept: the coach's and the athlete's own step names and
 descriptions (the web allows them); a cover picked by the program's name rather
 than at random, so the same workout built twice is the same payload.
 
+**A movement's `access` follows its note** (`stepAccess`, 2026-12-09) — the one
+field written unlike the web app, which keeps the row's (`0` on every COROS row).
+COROS's phone app describes a movement of `access` 0 by its name (`T1173_desc`)
+and never shows its overview; any other `access` shows the overview, with the
+movement's name, clip, parts and muscles kept. Tried on iOS with four copies of
+T1173 on a calendar session:
+
+| name | `access` | the app's Description |
+|---|---|---|
+| `T1173` | 0 | COROS's text for the movement; the note nowhere |
+| `T1173` | 1 | the note |
+| words of its own | 0 | "<name>_desc" |
+| words of its own | 1 | the note |
+
+So a movement (a strength step, a HYROX station) with a note of its own — not a
+`sid_…` key, not the row's own overview — is written `access: 1`, and one whose
+note is cleared takes the row's back. A run's step shows no description in the
+app at either `access` (its name, distance and target only; tried the same way),
+so every step that is not a movement keeps its row's. The web app reads the same
+rule (`0===access ? descText : overview`) but its detail panel looks the movement
+up by `originId`, so it keeps COROS's text. The watch shows a step's name only,
+whatever `access` says; the notes are read in full in Heracles.
+
 ## Calendar
 
 | | web app | the app, now |

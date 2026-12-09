@@ -5,6 +5,7 @@ import {
   HYROX_RUN_STEP_NAME,
   poolLengthPresetId,
   sourceThumbnailFor,
+  stepAccess,
   stepBaseRow,
   type CorosExerciseCatalog
 } from "./corosExerciseCatalog";
@@ -688,6 +689,7 @@ export function workoutDraftToCorosProgram(
     exercise.overview = step.overview?.trim() ||
       (/^sid_/i.test(String(exercise.overview ?? "")) ? exercise.overview : row.overview) ||
       "";
+    if (functional) exercise.access = stepAccess(exercise.overview, row);
     if (climbing) {
       exercise.gradeSystem = 0;
       exercise.onsightGradeOffset = 0;

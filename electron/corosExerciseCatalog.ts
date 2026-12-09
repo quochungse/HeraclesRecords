@@ -130,6 +130,31 @@ export function stepBaseRow(
   return base;
 }
 
+/** COROS's key for a step's description (`sid_strength_training`), stored where the text would be. */
+const COROS_TEXT_KEY = /^sid_[a-z0-9_]+$/i;
+
+/**
+ * The `access` a movement step is written with, the one field this app writes
+ * unlike the web app. COROS's phone app describes a movement of `access` 0 —
+ * COROS's own row — by its name (`T1173_desc`) and never shows its overview;
+ * any other `access` shows the overview, the name, clip and muscles kept
+ * (tried on iOS on a calendar session). So a movement carrying a note of its
+ * own is written as 1, and one without, its note cleared included, takes its
+ * row's back. A note of its own is text: not COROS's `sid_…` key, not the
+ * row's own overview (T1016's is Chinese text).
+ *
+ * Only a movement (a strength step, a HYROX station): the app shows no
+ * description on a run's step whatever its `access` (tried the same way), so
+ * every other step keeps its row's, as the web app writes it.
+ */
+export function stepAccess(overview: unknown, row: CorosExerciseRow): number {
+  const note = typeof overview === "string" ? overview.trim() : "";
+  const rowOverview = typeof row.overview === "string" ? row.overview.trim() : "";
+  if (note && !COROS_TEXT_KEY.test(note) && note !== rowOverview) return 1;
+  const rowAccess = Number(row.access);
+  return Number.isFinite(rowAccess) ? rowAccess : 0;
+}
+
 /**
  * A program's cover. The web app picks one of these ten at random
  * (`getRandomThumbnail(30)`); this picks by the program's name instead, so the

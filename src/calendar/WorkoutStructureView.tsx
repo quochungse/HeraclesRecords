@@ -3,6 +3,7 @@ import {
   Dumbbell,
   Flame,
   MessageSquareQuote,
+  NotebookPen,
   Pause,
   Play,
   Repeat,
@@ -71,6 +72,21 @@ function StepLabel({ label, className }: { label: string; className: string }) {
     <span className={className} title={label}>
       <MessageSquareQuote size={11} aria-hidden="true" />
       <span>{label}</span>
+    </span>
+  );
+}
+
+/**
+ * What was written for the step, whole: under its name, after the figures,
+ * wrapped rather than cut — half an instruction is worse than none. This is
+ * where it is read: the watch never shows it, COROS's phone app only on a
+ * strength movement.
+ */
+function StepNote({ note, className }: { note: string; className: string }) {
+  return (
+    <span className={className}>
+      <NotebookPen size={11} aria-hidden="true" />
+      <span>{note}</span>
     </span>
   );
 }
@@ -293,6 +309,7 @@ function StepRow({ step }: { step: ScheduledStepView }) {
         {step.intensityLabel ? (
           <span className="sched-step-intensity">{step.intensityLabel}</span>
         ) : null}
+        {step.note ? <StepNote className="sched-step-note" note={step.note} /> : null}
       </div>
       {step.targetLabel ? (
         <span className="sched-step-target">{step.targetLabel}</span>
@@ -510,6 +527,7 @@ function StrengthStepCard(props: {
         <span className="sched-lift-name">{step.name}</span>
         {step.label ? <StepLabel className="sched-lift-label" label={step.label} /> : null}
         {scheme ? <span className="sched-lift-scheme">{scheme}</span> : null}
+        {step.note ? <StepNote className="sched-lift-note" note={step.note} /> : null}
       </div>
     </article>
   );
@@ -568,6 +586,7 @@ function LiftCard({
             ) : null}
           </span>
         ) : null}
+        {step.note ? <StepNote className="sched-lift-note" note={step.note} /> : null}
       </div>
       {weightLabel ? (
         <span className="sched-lift-weight">{weightLabel}</span>

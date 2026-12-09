@@ -5,6 +5,7 @@ import type {
   TrainingHubScheduledExercise,
   TrainingHubScheduledWorkoutEntry,
   UnitSystem,
+  WorkoutExerciseOption,
   WorkoutIntensityInput
 } from "../../electron/types";
 import {
@@ -46,6 +47,12 @@ export interface ScheduledStepView {
    * movement's. Drawn under the movement, never in its place.
    */
   label?: string;
+  /**
+   * What was written for the step (its `overview`), read in full only here:
+   * the watch never shows it, and COROS's phone app only on a movement. Not
+   * COROS's own text for the row — a `sid_…` key, or a movement's catalog line.
+   */
+  note?: string;
   /** Compact target text — "800 m", "10:00", "12 reps", "Open". */
   targetLabel?: string;
   /** Intensity text decoded from the raw payload — "140–150 bpm", "5:00–5:10/km". */
@@ -347,6 +354,20 @@ function stepTitle(
   return { name: title, ...(named ? { label: own } : {}) };
 }
 
+/** The catalog fields a step view reads: the movement's name, and its row's own text. */
+type CatalogEntry = Pick<WorkoutExerciseOption, "name" | "rowOverview">;
+
+/**
+ * A step's note: its `overview` when someone wrote it, not when it is what
+ * COROS put there — a `sid_…` key, or the movement row's own line of text
+ * (`rowOverview`, T1016's Chinese), which a step carries when nobody wrote.
+ */
+function stepNote(overview: unknown, entry: CatalogEntry | undefined): string | undefined {
+  const note = typeof overview === "string" ? overview.trim() : "";
+  if (!note || /^sid_[a-z0-9_]+$/i.test(note) || note === entry?.rowOverview) return undefined;
+  return note;
+}
+
 /**
  * A name nobody gave: a key, a kind as COROS stores it or as it is drawn, or a
  * plan step's bare kind ("warmup").
@@ -365,7 +386,7 @@ function parseRawStep(
   index: number,
   unitSystem: UnitSystem,
   swim: boolean,
-  exercises?: ReadonlyMap<string, { name: string }>
+  exercises?: ReadonlyMap<string, CatalogEntry>
 ): ScheduledStepView {
   const exerciseType = finiteNumber(exercise.exerciseType) ?? 2;
   const kind = EXERCISE_TYPE_TO_KIND[exerciseType] ?? "training";
@@ -381,16 +402,18 @@ function parseRawStep(
   const originId = exercise.originId === undefined || exercise.originId === null
     ? undefined
     : String(exercise.originId);
-  const catalogName = originId && originId !== "0"
-    ? exercises?.get(originId)?.name
+  const catalogEntry = originId && originId !== "0"
+    ? exercises?.get(originId)
     : undefined;
+  const note = stepNote(exercise.overview, catalogEntry);
 
   // A raw step carries no movement words but the catalog's: until it is in
   // hand the step's own name stands alone, as COROS stores it.
   return {
     id,
     kind,
-    ...stepTitle(String(exercise.name ?? ""), catalogName, kind),
+    ...stepTitle(String(exercise.name ?? ""), catalogEntry?.name, kind),
+    ...(note ? { note } : {}),
     targetLabel: target.label,
     intensityLabel: intensity.label,
     magnitude: target.magnitude,
@@ -426,7 +449,7 @@ function buildFromRawProgram(
   program: Record<string, unknown>,
   unitSystem: UnitSystem,
   swim: boolean,
-  catalog?: ReadonlyMap<string, { name: string }>
+  catalog?: ReadonlyMap<string, CatalogEntry>
 ): ScheduledNodeView[] {
   const rawExercises = Array.isArray(program.exercises)
     ? program.exercises
@@ -633,7 +656,7 @@ export function buildScheduledWorkoutView(
    * one does, so without this the day drawer read "Training" once per
    * exercise while the Calendar's workout view named every one of them.
    */
-  exercises?: ReadonlyMap<string, { name: string }>
+  exercises?: ReadonlyMap<string, CatalogEntry>
 ): ScheduledStructureView {
   const rawProgram = objectRecord(entry.rawProgram);
   const hasRawExercises =
@@ -702,10 +725,11 @@ export function buildEditorDraftView(
    * for a bench press — so without the catalog every exercise in a session
    * reads as the step kind, which is the same word nine times.
    *
-   * Typed by the one field it reads, so the caller passes the catalog it
-   * already holds rather than building a second map of names beside it.
+   * Typed by the two fields it reads (the name, and the row's own text a
+   * step's note is told from), so the caller passes the catalog it already
+   * holds rather than building a second map beside it.
    */
-  exercises?: ReadonlyMap<string, { name: string }>
+  exercises?: ReadonlyMap<string, CatalogEntry>
 ): ScheduledStructureView {
   const swim = draft.sport === "swim";
   const nodes: ScheduledNodeView[] = draft.nodes.map((node, index) => {
@@ -736,7 +760,7 @@ function draftStepView(
   index: number,
   unitSystem: UnitSystem,
   swim: boolean,
-  exercises?: ReadonlyMap<string, { name: string }>
+  exercises?: ReadonlyMap<string, CatalogEntry>
 ): ScheduledStepView {
   const target = draftTargetView(step.target, step.kind, unitSystem, swim);
   const intensity = localizeIntensity(step.intensity, unitSystem);
@@ -745,14 +769,16 @@ function draftStepView(
   // name; a plan's step has the movement's words there. So the catalog is
   // asked first, then `exerciseName`, and `stepTitle` turns a key into the
   // kind rather than showing it.
-  const catalogName = step.exerciseId
-    ? exercises?.get(step.exerciseId)?.name
+  const catalogEntry = step.exerciseId
+    ? exercises?.get(step.exerciseId)
     : undefined;
+  const note = stepNote(step.overview, catalogEntry);
 
   return {
     id: step.id || `step-${index}`,
     kind: step.kind,
-    ...stepTitle(step.name, catalogName ?? step.exerciseName, step.kind),
+    ...stepTitle(step.name, catalogEntry?.name ?? step.exerciseName, step.kind),
+    ...(note ? { note } : {}),
     targetLabel: target.label,
     intensityLabel: intensity.label,
     magnitude: target.magnitude,
