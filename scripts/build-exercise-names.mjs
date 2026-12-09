@@ -8,16 +8,18 @@
 //   1. Obtain the catalogue JSON array once (e.g. via the coros-mcp Python
 //      package: authenticate, then call fetch_exercises(auth, 4)) and save it to
 //      a local file, e.g. /tmp/coros-catalog.json  (NOT committed — personal data).
-//   2. node scripts/build-exercise-names.mjs /tmp/coros-catalog.json [en-US.json]
+//   2. node --experimental-strip-types scripts/build-exercise-names.mjs \
+//        /tmp/coros-catalog.json <userData>/coros-locale/en-US.json
 //
-// Built-in library codes (T####/S####) whose `overview` starts with `sid_` are
-// emitted from it. A built-in whose overview is something else — T1016's is
-// Chinese text — is named from COROS's locale table, the app's own
-// `<userData>/coros-locale/en-US.json`, when it is passed as the second
-// argument; without it such a code is left out and the picker draws the bare
-// code. Custom exercises (personal names) are skipped.
+// A built-in library code (T####/S####) is named as COROS's own app names it,
+// by `corosExerciseName` (the one main names the catalogue with) over COROS's
+// locale table, the app's own `<userData>/coros-locale/en-US.json`, passed as
+// the second argument. The `sid_` overview is only a fallback. A built-in with
+// neither (T1016's overview is Chinese text) is left out and the picker draws
+// the bare code. Custom exercises (personal names) are skipped.
 import fs from "node:fs";
 import path from "node:path";
+import { corosExerciseName } from "../electron/corosExerciseNames.ts";
 
 const input = process.argv[2];
 if (!input) {
@@ -39,11 +41,10 @@ const dict = {};
 for (const it of items) {
   const key = it.name;
   if (!key || !/^[TS]\d/.test(key)) continue;
-  if (it.overview && /^sid_/.test(it.overview)) {
-    dict[key] = humanize(it.overview);
-  } else if (localeStrings[key] && !/^[TS]\d/.test(localeStrings[key])) {
-    dict[key] = localeStrings[key];
-  }
+  const name =
+    corosExerciseName(key, localeStrings[key]) ??
+    (it.overview && /^sid_/.test(it.overview) ? humanize(it.overview) : undefined);
+  if (name) dict[key] = name;
 }
 const ordered = {};
 for (const k of Object.keys(dict).sort()) ordered[k] = dict[k];

@@ -146,6 +146,7 @@ import {
   type CorosExerciseCatalog
 } from "./corosExerciseCatalog";
 import { corosExerciseDescription, corosText, hasCorosLocaleTable, loadCorosLocale } from "./corosLocale";
+import { corosExerciseName } from "./corosExerciseNames";
 import { COROS_NAME_MAX_BYTES, assertCorosTextLimit, corosCopyName } from "./corosTextLimits";
 import {
   WORKOUT_SPORT_CAPABILITIES,
@@ -3904,22 +3905,21 @@ const workoutExerciseCatalogCache = new Map<
 >();
 
 /**
- * A catalog row whose name `workoutExerciseName` can only give as a bare code.
+ * A catalog row named as COROS's own app names it (`corosExerciseName`).
  *
- * The name is read off `overview`, which is a `sid_…` key for nearly every
- * movement. T1016's is Chinese text, so the name came out as `T1016` — in the
- * picker, and in every workout that uses the movement, where a step with only
- * a code is drawn as its kind ("Training") and edited as the code. COROS's
- * locale table does name it, so the words are put on the row as `displayName`,
+ * Read alone, a row is named off `overview`, a `sid_…` key that is not the
+ * name: T1173 came out "Lower Oblique Load Roll" for COROS's Decline Weighted
+ * Crunch, and T1016's is Chinese text, so it came out as the bare code. COROS's
+ * locale table names them, so its words are put on the row as `displayName`,
  * which `workoutExerciseName` reads first and which every reader of the
- * catalog (picker, search, name resolution) therefore shares.
+ * catalog (picker, search, name resolution, Coach) therefore shares. A row the
+ * table does not name keeps the name it had.
  */
 export function nameFromCorosLocale(row: Record<string, unknown>): Record<string, unknown> {
-  const codePattern = /^[TS]\d+$/i;
-  if (!codePattern.test(workoutExerciseName(row))) return row;
   const key = typeof row.name === "string" ? row.name.trim() : "";
-  const words = key ? corosText(key) : "";
-  return words && !codePattern.test(words) ? { ...row, displayName: words } : row;
+  if (!/^[TS]\d+$/i.test(key)) return row;
+  const words = corosExerciseName(key, corosText(key));
+  return words && words !== workoutExerciseName(row) ? { ...row, displayName: words } : row;
 }
 
 async function loadWorkoutExerciseCatalog(sport: WorkoutSport): Promise<Record<string, unknown>[]> {

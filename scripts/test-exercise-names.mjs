@@ -8,7 +8,7 @@ const { resolveExerciseName } = await import(`${modUrl.href}?cacheBust=${Date.no
 
 // Known library code resolves to English name.
 assert.equal(resolveExerciseName("T1178"), "Two Arm Kettlebell Swings");
-assert.equal(resolveExerciseName("T1310"), "Farmers Walk");
+assert.equal(resolveExerciseName("T1310"), "Farmer's Walk");
 
 // T1016's catalogue overview is Chinese text rather than a `sid_` key, so the
 // dictionary is not generated from it; without its own entry the picker drew

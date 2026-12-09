@@ -67,7 +67,6 @@ const UNCODED_MUSCLES: Readonly<Record<string, ReviewedMuscles>> = {
   T1156: OBLIQUES_LEAD, // Windshield Wiper
   T1162: OBLIQUES_LEAD, // Side Plank Rotation
   T1171: OBLIQUES_LEAD, // Hanging Windshield Wiper
-  T1173: OBLIQUES_LEAD, // Lower Oblique Load Roll
   T1180: OBLIQUES_LEAD, // Kettlebell Windmill
   T1185: OBLIQUES_LEAD, // Side Plank
   T1216: { ...OBLIQUES_LEAD, abductors: "involved" }, // Side Plank With Leg Raise
@@ -91,7 +90,7 @@ const UNCODED_MUSCLES: Readonly<Record<string, ReviewedMuscles>> = {
   T1001: OBLIQUES_STEADY, // Cardio Kickboxing
   T1010: OBLIQUES_STEADY, // Planks
   T1077: OBLIQUES_STEADY, // Plank Jacks
-  T1148: OBLIQUES_STEADY, // Plank Push Up
+  T1148: OBLIQUES_STEADY, // Plank Step Ups
   T1150: OBLIQUES_STEADY, // Bird Dog
   T1163: OBLIQUES_STEADY, // Turkish Get Up
   T1177: OBLIQUES_STEADY, // One Arm Kettlebell Swings
@@ -102,7 +101,7 @@ const UNCODED_MUSCLES: Readonly<Record<string, ReviewedMuscles>> = {
   T1243: OBLIQUES_STEADY, // Dead Bug
   T1248: OBLIQUES_STEADY, // Thoracic Spine Rotation
   T1249: OBLIQUES_STEADY, // Bird Dog Balance
-  T1259: OBLIQUES_STEADY, // Plank Jacks 2
+  T1259: OBLIQUES_STEADY, // Plank Jump-Ins
   T1299: OBLIQUES_STEADY, // Plank Row
   T1347: OBLIQUES_STEADY, // Exercise Ball Circles (stir the pot)
   T1348: OBLIQUES_STEADY, // Exercise Ball Buzzsaw Plank
@@ -196,7 +195,7 @@ const MUSCLE_CORRECTIONS: Readonly<Record<string, ReviewedMuscles>> = {
   T1043: { shoulders: "involved" }, // Decline Bench Press
   T1049: { lats: "involved" }, // Dumbbell Pullover
   T1050: { lats: "involved" }, // Barbell Pullover
-  T1148: { chest: "involved", shoulders: "involved" }, // Plank Push Up
+  T1148: { chest: "involved", shoulders: "involved" }, // Plank Step Ups
   T1163: { shoulders: "involved" }, // Turkish Get Up
   T1168: { triceps: "involved" }, // Handstands
   T1179: { triceps: "involved" }, // One Arm Kettlebell Military Press To The Side

@@ -49,6 +49,7 @@ const script = `window.en_US={
   "T4000": "Training",
   "T1122": "Cool Down",
   "T1016": "Seated Dumbbell Press",
+  "T1173": "Decline Weighted Crunch",
   "T1016_desc": "Starting Position:\\nSit down.\\r\\n\\r\\nAction:\\nPress.",
   "T1041_DESC": "Upper case first",
   "T1041_desc": "lower case second"
@@ -176,7 +177,13 @@ assert.equal(ride.idInPlan, "1");
   assert.equal(named.name, "T1016", "the key stays: a step is matched and saved by it");
 
   const seated = { id: "1", name: "T1015", overview: "sid_strength_seated_front_press" };
-  assert.equal(hub.nameFromCorosLocale(seated), seated, "a row that already has a name is left alone");
+  assert.equal(hub.nameFromCorosLocale(seated), seated, "a row the table does not name keeps its own");
+  const crunch = { id: "3", name: "T1173", overview: "sid_strength_lower_oblique_load_roll" };
+  assert.equal(
+    capabilities.workoutExerciseName(hub.nameFromCorosLocale(crunch)),
+    "Decline Weighted Crunch",
+    "the table's name outranks the overview's key, which names another movement"
+  );
   const unknown = { id: "2", name: "T9998", overview: "?" };
   assert.equal(hub.nameFromCorosLocale(unknown), unknown, "a code the table lacks stays a code");
 }

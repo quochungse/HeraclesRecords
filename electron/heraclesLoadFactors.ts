@@ -34,7 +34,7 @@ export interface HeraclesExerciseFactor {
 }
 
 /** Raised with any change to the tables, so the service recomputes. */
-export const HERACLES_FACTORS_VERSION = 2;
+export const HERACLES_FACTORS_VERSION = 3;
 
 export const HERACLES_EXERCISE_FACTORS: Readonly<Record<string, HeraclesExerciseFactor>> = {
   // Bodyweight on a bar or a station.
@@ -49,7 +49,7 @@ export const HERACLES_EXERCISE_FACTORS: Readonly<Record<string, HeraclesExercise
   T1038: { kind: "bodyweight", bodyShare: 0.3, repsAtBodyweight: 20 }, // Seated Leg Raise
 
   // Push-ups.
-  T1148: { kind: "bodyweight", bodyShare: 0.64, repsAtBodyweight: 15 }, // Plank Push Up
+  T1148: { kind: "bodyweight", bodyShare: 0.64, repsAtBodyweight: 15 }, // Plank Step Ups (push-up position to forearms and back)
 
   // Legs.
   T1061: { kind: "load", bodyShare: 0.88, repsAtBodyweight: 40 }, // Squats
@@ -63,6 +63,7 @@ export const HERACLES_EXERCISE_FACTORS: Readonly<Record<string, HeraclesExercise
   T1295: { kind: "load", bodyShare: 0.88, repsAtBodyweight: 40 }, // Sumo Squat
   T1275: { kind: "load", bodyShare: 0.97, repsAtBodyweight: 20 }, // Single Leg Calf Raise
   T1033: { kind: "bodyweight", bodyShare: 0.5, repsAtBodyweight: 30 }, // Bridge
+  T1132: { kind: "bodyweight", bodyShare: 0.5, repsAtBodyweight: 30 }, // Lie on Your Back Glute Bridge
 
   // Trunk.
   T1243: { kind: "bodyweight", bodyShare: 0.15, repsAtBodyweight: 60 }, // Dead Bug
@@ -88,7 +89,7 @@ export const HERACLES_EXERCISE_FACTORS: Readonly<Record<string, HeraclesExercise
   T1136: { kind: "plyo" }, // Jumping Lunges
   T1144: { kind: "plyo" }, // One Leg Deadlifts And Knee Lifting
   T1212: { kind: "plyo" }, // A Skips
-  T1259: { kind: "plyo" }, // Plank Jacks 2
+  T1259: { kind: "plyo" }, // Plank Jump-Ins
   T1260: { kind: "plyo" }, // Straight Leg Hops
   T1393: { kind: "plyo" }, // Skierg
   T1396: { kind: "plyo" }, // Burpee broad jumps
@@ -96,7 +97,6 @@ export const HERACLES_EXERCISE_FACTORS: Readonly<Record<string, HeraclesExercise
   // Rest, stretching, cool-down.
   T1122: { kind: "skip" }, // Cool Down
   T1123: { kind: "skip" }, // Rest
-  T1132: { kind: "skip" }, // Lie On Your Back A Hip
   T1215: { kind: "skip" }, // Back Stretch
   T1248: { kind: "skip" }, // Thoracic Spine Rotation
   T1262: { kind: "skip" } // Greatest Stretch
