@@ -3,12 +3,9 @@ name: macOS widget probe
 # A throwaway build, never a release: the app with the minimal WidgetKit widget
 # of native/macos-widget inside, signed with the project's self-signed
 # certificate exactly as release.yml signs a release, to find out on a real Mac
-# whether macOS loads a widget from an app signed that way.
+# whether macOS loads a widget from an app signed that way. Run by hand only.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - macos_widget_probe
 
 jobs:
   macos:
@@ -74,7 +71,9 @@ jobs:
               exit 1
             }
             lipo -archs "$appex/Contents/MacOS/HeraclesWidget"
-            codesign -dv "$app/Contents/MacOS/heracles-widget-reload" 2>&1 | grep -E "^Authority"
+            addon="$app/Contents/Resources/heracles-widget.node"
+            lipo -archs "$addon"
+            codesign -dv --verbose=2 "$addon" 2>&1 | grep -E "^Authority"
           done
 
       - name: Upload the probe build

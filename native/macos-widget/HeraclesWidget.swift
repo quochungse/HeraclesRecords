@@ -59,7 +59,8 @@ struct ProbeProvider: TimelineProvider {
   }
 
   // Without a reload from the app, WidgetKit asks again after this; the app's
-  // helper (WidgetReload.swift) is what makes a new snapshot show at once.
+  // reload (WidgetCenterBridge.swift, in its main process) shows a new snapshot
+  // at once.
   func getTimeline(in context: Context, completion: @escaping (Timeline<ProbeEntry>) -> Void) {
     let next = Date().addingTimeInterval(15 * 60)
     completion(Timeline(entries: [readEntry()], policy: .after(next)))

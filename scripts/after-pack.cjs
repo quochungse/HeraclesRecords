@@ -19,8 +19,12 @@ const WIDGET_ENTITLEMENTS = path.join(
  * electron-builder never signs anything under Contents/PlugIns (MacTargetHelper's
  * `ignore`), and @electron/osx-sign would not sign an .appex bundle anyway, so
  * the extension is signed here, sandboxed, before the app's own signature seals
- * it. The helper goes in Contents/MacOS, where electron-builder signs it with
- * the app's other binaries.
+ * it. heracles-widget.node (WidgetCenter for the main process, loaded by
+ * electron/macWidget.ts) goes in Contents/Resources and is signed here too, so
+ * the bundle holds no unsigned code (`lipo` leaves the x86_64 slice unsigned)
+ * when osx-sign signs the app's main executable, which it may reach first: an
+ * unsigned helper in Contents/MacOS once made codesign refuse it. osx-sign signs
+ * the addon again later, with the app.
  */
 function embedMacWidget(appPath) {
   const builtAppex = path.join(WIDGET_BUILD_DIR, "HeraclesWidget.appex");
@@ -34,27 +38,28 @@ function embedMacWidget(appPath) {
   fs.rmSync(appex, { recursive: true, force: true });
   fs.cpSync(builtAppex, appex, { recursive: true, verbatimSymlinks: true });
 
-  const helper = path.join(appPath, "Contents", "MacOS", "heracles-widget-reload");
-  fs.copyFileSync(path.join(WIDGET_BUILD_DIR, "heracles-widget-reload"), helper);
-  fs.chmodSync(helper, 0o755);
+  const addon = path.join(appPath, "Contents", "Resources", "heracles-widget.node");
+  fs.copyFileSync(path.join(WIDGET_BUILD_DIR, "heracles-widget.node"), addon);
 
   // The identity scripts/mac-sign.cjs signs the app with; ad-hoc otherwise.
   const identity = process.env.HERACLES_MAC_SIGN_IDENTITY?.trim() || "-";
-  execFileSync(
-    "codesign",
-    [
-      "--sign",
-      identity,
-      "--force",
-      "--options",
-      "runtime",
-      identity === "-" ? "--timestamp=none" : "--timestamp",
-      "--entitlements",
-      WIDGET_ENTITLEMENTS,
-      appex
-    ],
-    { stdio: "inherit" }
-  );
+  const sign = (target, extra = []) =>
+    execFileSync(
+      "codesign",
+      [
+        "--sign",
+        identity,
+        "--force",
+        "--options",
+        "runtime",
+        identity === "-" ? "--timestamp=none" : "--timestamp",
+        ...extra,
+        target
+      ],
+      { stdio: "inherit" }
+    );
+  sign(addon);
+  sign(appex, ["--entitlements", WIDGET_ENTITLEMENTS]);
 }
 
 const CLAUDE_WIN32_X64_BINARY =

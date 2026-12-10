@@ -3,16 +3,17 @@
 // a run on someone else's Mac can be read afterwards. Does nothing unless the
 // app carries the widget (scripts/build-mac-widget.sh). Notes in
 // native/macos-widget/CLAUDE.md.
-import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 export const MAC_WIDGET_BUNDLE_ID = "app.heraclesrecords.widget";
 const SNAPSHOT_FILE = "heracles-widget.json";
 const HEARTBEAT_FILE = "widget-heartbeat.json";
-const RELOAD_HELPER = "heracles-widget-reload";
+/** Contents/Resources/heracles-widget.node: WidgetCenter, which is Swift-only. */
+const WIDGET_CENTER_ADDON = "heracles-widget.node";
 /** Window focus fires in bursts; one write per this long is plenty for a probe. */
 const FOCUS_INTERVAL_MS = 10_000;
+const WIDGETKIT_TIMEOUT_MS = 5_000;
 
 export type MacWidgetPublishReason = "launch" | "focus";
 
@@ -24,9 +25,19 @@ export type MacWidgetPublishResult =
   | "write-failed"
   | "published";
 
-export interface MacWidgetHelperResult {
-  code: number | null;
-  output: string;
+/** What WidgetKit says about the app's widgets: on the desktop, or why not. */
+export interface WidgetCenterAnswer {
+  ok: boolean;
+  text: string;
+}
+
+/**
+ * heracles-widget.node. It must run in this process: chronod takes a reload
+ * only from the process whose executable is the bundle's own.
+ */
+export interface WidgetCenterAddon {
+  reloadAllTimelines(): void;
+  currentConfigurations(): Promise<WidgetCenterAnswer>;
 }
 
 export interface MacWidgetProbeDeps {
@@ -37,25 +48,24 @@ export interface MacWidgetProbeDeps {
   logPath: string;
   version: string;
   now(): number;
-  runHelper(file: string): Promise<MacWidgetHelperResult>;
+  loadWidgetCenter(file: string): WidgetCenterAddon;
+  widgetKitTimeoutMs: number;
 }
 
 export interface MacWidgetProbe {
   publish(reason: MacWidgetPublishReason): Promise<MacWidgetPublishResult>;
 }
 
-function runHelperFile(file: string): Promise<MacWidgetHelperResult> {
-  return new Promise((resolve) => {
-    execFile(file, { timeout: 10_000 }, (error, stdout, stderr) => {
-      const output = `${stdout}${stderr}`.trim();
-      if (error) {
-        const code = typeof error.code === "number" ? error.code : null;
-        resolve({ code, output: output || error.message });
-        return;
-      }
-      resolve({ code: 0, output });
-    });
-  });
+function loadWidgetCenterAddon(file: string): WidgetCenterAddon {
+  const addon = { exports: {} as WidgetCenterAddon };
+  process.dlopen(addon, file);
+  return addon.exports;
+}
+
+function describeError(error: unknown): string {
+  const code = (error as NodeJS.ErrnoException)?.code;
+  const message = error instanceof Error ? error.message : String(error);
+  return code ? `${code} ${message}` : message;
 }
 
 export function createMacWidgetProbe(
@@ -65,16 +75,18 @@ export function createMacWidgetProbe(
   const deps: MacWidgetProbeDeps = {
     platform: process.platform,
     now: Date.now,
-    runHelper: runHelperFile,
+    loadWidgetCenter: loadWidgetCenterAddon,
+    widgetKitTimeoutMs: WIDGETKIT_TIMEOUT_MS,
     ...options
   };
   const contents = path.resolve(deps.exePath, "..", "..");
   const appex = path.join(contents, "PlugIns", "HeraclesWidget.appex");
-  const helper = path.join(contents, "MacOS", RELOAD_HELPER);
+  const addonFile = path.join(contents, "Resources", WIDGET_CENTER_ADDON);
   const container = path.join(deps.homeDir, "Library", "Containers", MAC_WIDGET_BUNDLE_ID);
   const containerData = path.join(container, "Data");
   let writes = 0;
   let lastWriteAt = Number.NEGATIVE_INFINITY;
+  let widgetCenter: WidgetCenterAddon | undefined;
 
   function log(line: string): void {
     try {
@@ -84,10 +96,25 @@ export function createMacWidgetProbe(
     }
   }
 
-  function describeError(error: unknown): string {
-    const code = (error as NodeJS.ErrnoException)?.code;
-    const message = error instanceof Error ? error.message : String(error);
-    return code ? `${code} ${message}` : message;
+  /** Asks for a redraw, then what WidgetKit says, for the log. Never throws. */
+  async function reloadWidgets(): Promise<string> {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      widgetCenter ??= deps.loadWidgetCenter(addonFile);
+      widgetCenter.reloadAllTimelines();
+      const timeout = new Promise<WidgetCenterAnswer>((resolve) => {
+        timer = setTimeout(
+          () => resolve({ ok: false, text: "no answer from WidgetKit" }),
+          deps.widgetKitTimeoutMs
+        );
+      });
+      const answer = await Promise.race([widgetCenter.currentConfigurations(), timeout]);
+      return `${answer.ok ? "ok" : "refused"}: ${answer.text}`;
+    } catch (error) {
+      return `failed: ${describeError(error)}`;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   return {
@@ -99,9 +126,9 @@ export function createMacWidgetProbe(
       if (reason === "focus" && now - lastWriteAt < FOCUS_INTERVAL_MS) return "throttled";
       lastWriteAt = now;
 
-      // The system makes the container the first time the widget runs (added
-      // to the desktop, or drawn in the gallery). Making it here instead would
-      // leave containermanagerd a folder it did not create.
+      // The system makes the container when the widget is registered or first
+      // runs. Making it here instead would leave containermanagerd a folder it
+      // did not create.
       if (!fs.existsSync(container)) {
         log(`${reason}: no container at ${container} yet — add the widget once`);
         return "no-container";
@@ -133,10 +160,9 @@ export function createMacWidgetProbe(
         log(`${reason}: no widget heartbeat: ${describeError(error)}`);
       }
 
-      // Run even after a failed write: what WidgetKit says about the app's
+      // Asked even after a failed write: what WidgetKit says about the app's
       // widgets is worth having either way.
-      const reload = await deps.runHelper(helper);
-      log(`${reason}: reload helper exit ${reload.code}: ${reload.output}`);
+      log(`${reason}: reload ${await reloadWidgets()}`);
       return result;
     }
   };
