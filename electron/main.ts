@@ -188,6 +188,7 @@ import { normalizeUnitSystem } from "./unitSystem.js";
 import { reverseGeocodeLocation } from "./reverseGeocodeService";
 import { openableExternalUrl } from "./externalLinks";
 import { buildManualTcx } from "./tcxBuilder";
+import { createMacWidgetProbe } from "./macWidget";
 import {
   markShareRendered,
   renderShareImage,
@@ -796,6 +797,19 @@ async function removeRetiredFeatureStorage(): Promise<void> {
   }
 }
 
+/** The widget probe: a no-op unless the app carries the widget (macWidget.ts). */
+function startMacWidgetProbe(): void {
+  if (process.platform !== "darwin" || !mainWindow) return;
+  const probe = createMacWidgetProbe({
+    exePath: app.getPath("exe"),
+    homeDir: os.homedir(),
+    logPath: path.join(app.getPath("userData"), "widget-probe.log"),
+    version: app.getVersion()
+  });
+  void probe.publish("launch");
+  mainWindow.on("focus", () => void probe.publish("focus"));
+}
+
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
   app.quit();
@@ -850,6 +864,7 @@ app.whenReady().then(() => {
   createWindow();
   applyAppIcon();
   void removeRetiredFeatureStorage();
+  startMacWidgetProbe();
 
   // Silently restore previously-authorized MCP sessions (COROS + any other
   // configured servers), no browser popup.
