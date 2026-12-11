@@ -60,7 +60,7 @@ const calendar: CalendarMessages = {
   "calendar.week.bandHeracles.below": "Thấp hơn mức tải {min}–{max} đề xuất cho tuần này, theo công thức của COROS trên Heracles TL.",
   "calendar.week.bandHeracles.inside": "Nằm trong mức tải {min}–{max} đề xuất cho tuần này, theo công thức của COROS trên Heracles TL.",
   "calendar.week.baseFitness": "Thể lực nền",
-  "calendar.week.loadImpact": "Ảnh hưởng tải",
+  "calendar.week.loadImpact": "Tác động tải",
   "calendar.week.loadRatio": "Tỷ lệ tải",
   "calendar.week.targetRangeTitle": "Mức tải tuần COROS đề xuất cho thể lực hiện tại của bạn.",
   "calendar.week.targetRangeTitleHeracles": "Mức tải tuần đề xuất cho thể lực hiện tại, theo công thức của COROS trên Heracles TL. Mức của COROS: {min}–{max}.",

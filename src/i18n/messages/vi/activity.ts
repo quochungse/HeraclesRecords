@@ -227,7 +227,7 @@ const activity: ActivityMessages = {
   "activity.export.named": "Xuất {name}",
   "activity.export.title": "Xuất tệp",
   "activity.export.as": "Xuất dưới dạng",
-  "activity.zones.timeIn": "Thời gian trong các vùng nhịp tim",
+  "activity.zones.timeIn": "Thời gian theo vùng nhịp tim",
   "activity.zoneTime.title": "Thời gian theo vùng",
   "activity.benefit.recovery": "Hồi phục",
   "activity.benefit.aerobic": "Hiếu khí",
