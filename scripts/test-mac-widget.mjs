@@ -1,5 +1,5 @@
-// The macOS widget probe's app side (electron/macWidget.ts), on a fake app
-// bundle and home in a temporary folder. Run: npm run test:mac-widget
+// The macOS widget's app side (electron/macWidget.ts), on a fake app bundle and
+// home in a temporary folder. Run: npm run test:mac-widget
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -8,14 +8,33 @@ import { pathToFileURL } from "node:url";
 
 const moduleUrl =
   pathToFileURL(path.resolve("dist-electron/macWidget.js")).href + "?cacheBust=" + Date.now();
-const { createMacWidgetProbe, MAC_WIDGET_BUNDLE_ID } = await import(moduleUrl);
+const { createMacWidget, MAC_WIDGET_BUNDLE_ID, MAC_WIDGET_SNAPSHOT_FILE } = await import(moduleUrl);
 
-const ON_DESKTOP = { ok: true, text: "widgets=1 [HeraclesProbe:systemSmall]" };
+const ON_DESKTOP = { ok: true, text: "widgets=1 [HeraclesComingUp:systemSmall]" };
+
+function snapshot(overrides = {}) {
+  return {
+    version: 1,
+    locale: "en-US",
+    labels: { comingUp: "Coming up" },
+    signedIn: true,
+    sportColors: { run: "#2fbe91" },
+    comingUp: [],
+    ...overrides
+  };
+}
 
 // A fake heracles-widget.node: `answer` is what currentConfigurations resolves
 // to (a promise that never settles when it is "never"), `loadError` what dlopen
 // throws.
-function fixture({ withWidget = true, withContainer = true, answer = ON_DESKTOP, loadError } = {}) {
+function fixture({
+  withWidget = true,
+  withContainer = true,
+  answer = ON_DESKTOP,
+  loadError,
+  platform = "darwin",
+  preview = false
+} = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "mac-widget-"));
   const contents = path.join(root, "Heracles Records.app", "Contents");
   fs.mkdirSync(path.join(contents, "MacOS"), { recursive: true });
@@ -25,16 +44,17 @@ function fixture({ withWidget = true, withContainer = true, answer = ON_DESKTOP,
   const home = path.join(root, "home");
   const data = path.join(home, "Library", "Containers", MAC_WIDGET_BUNDLE_ID, "Data");
   if (withContainer) fs.mkdirSync(data, { recursive: true });
-  const logPath = path.join(root, "widget-probe.log");
+  const logPath = path.join(root, "widget.log");
+  const previewPath = preview ? path.join(root, "widget-preview.json") : undefined;
   const loads = [];
   const calls = { reloads: 0, configurations: 0 };
   let clock = 1_000_000;
-  const probe = createMacWidgetProbe({
-    platform: "darwin",
+  const widget = createMacWidget({
+    platform,
     exePath: path.join(contents, "MacOS", "Heracles Records"),
     homeDir: home,
     logPath,
-    version: "9.9.9",
+    previewPath,
     now: () => clock,
     widgetKitTimeoutMs: 20,
     loadWidgetCenter: (file) => {
@@ -51,12 +71,16 @@ function fixture({ withWidget = true, withContainer = true, answer = ON_DESKTOP,
       };
     }
   });
+  const file = path.join(data, MAC_WIDGET_SNAPSHOT_FILE);
   return {
-    probe,
+    widget,
     contents,
     data,
     loads,
     calls,
+    read: () => JSON.parse(fs.readFileSync(file, "utf8")),
+    readPreview: () => (previewPath && fs.existsSync(previewPath) ? JSON.parse(fs.readFileSync(previewPath, "utf8")) : undefined),
+    exists: () => fs.existsSync(file),
     advance: (ms) => (clock += ms),
     log: () => (fs.existsSync(logPath) ? fs.readFileSync(logPath, "utf8") : ""),
     cleanup: () => fs.rmSync(root, { recursive: true, force: true })
@@ -65,67 +89,80 @@ function fixture({ withWidget = true, withContainer = true, answer = ON_DESKTOP,
 
 // Off macOS nothing happens at all.
 {
-  const f = fixture();
-  const probe = createMacWidgetProbe({
-    platform: "linux",
-    exePath: path.join(f.contents, "MacOS", "Heracles Records"),
-    homeDir: path.dirname(f.data),
-    logPath: path.join(f.contents, "log"),
-    version: "9.9.9"
-  });
-  assert.equal(await probe.publish("launch"), "not-mac");
+  const f = fixture({ platform: "linux" });
+  assert.equal(await f.widget.publish(snapshot()), "not-mac");
+  assert.equal(f.exists(), false);
   f.cleanup();
 }
 
 // An app without the widget — every ordinary build — writes and logs nothing.
 {
   const f = fixture({ withWidget: false });
-  assert.equal(await f.probe.publish("launch"), "no-widget");
+  assert.equal(await f.widget.publish(snapshot()), "no-widget");
   assert.equal(f.log(), "");
   assert.deepEqual(f.loads, []);
   f.cleanup();
 }
 
-// Before the widget has ever run there is no container, and the probe does not
-// make one: it says so in the log and stops.
+// A development build without the widget still writes each snapshot for the preview,
+// stamped, and nothing that is not one.
 {
-  const f = fixture({ withContainer: false });
-  assert.equal(await f.probe.publish("launch"), "no-container");
-  assert.match(f.log(), /launch: no container at .*app\.heraclesrecords\.widget/);
-  assert.equal(fs.existsSync(path.dirname(f.data)), false);
+  const f = fixture({ withWidget: false, preview: true });
+  assert.equal(await f.widget.publish(null), "no-widget");
+  assert.equal(f.readPreview(), undefined);
+  assert.equal(await f.widget.publish(snapshot()), "no-widget");
+  assert.deepEqual(f.readPreview(), { ...snapshot(), updatedAt: 1_000_000 });
+  assert.equal(f.exists(), false);
   assert.deepEqual(f.loads, []);
   f.cleanup();
 }
 
-// With a container: the snapshot lands where the sandboxed widget reads it, the
-// heartbeat and WidgetKit's answer are logged, and the addon is the one in
+// Anything that is not a snapshot of this version is refused, unwritten.
+{
+  const f = fixture();
+  for (const value of [null, [], "text", snapshot({ version: 2 }), snapshot({ labels: undefined }), snapshot({ comingUp: {} })]) {
+    assert.equal(await f.widget.publish(value), "invalid");
+  }
+  assert.equal(await f.widget.publish(snapshot({ labels: { big: "x".repeat(300_000) } })), "invalid");
+  assert.equal(f.exists(), false);
+  assert.match(f.log(), /publish: not a widget snapshot/);
+  f.cleanup();
+}
+
+// Before the widget was ever added there is no container, and the app does not
+// make one: it says so in the log and stops. Once it exists, the same snapshot
+// is written — it was never written before.
+{
+  const f = fixture({ withContainer: false });
+  assert.equal(await f.widget.publish(snapshot()), "no-container");
+  assert.match(f.log(), /no container at .*app\.heraclesrecords\.widget/);
+  assert.equal(fs.existsSync(path.dirname(f.data)), false);
+  assert.deepEqual(f.loads, []);
+  fs.mkdirSync(f.data, { recursive: true });
+  assert.equal(await f.widget.publish(snapshot()), "published");
+  f.cleanup();
+}
+
+// With a container: the snapshot lands where the sandboxed widget reads it,
+// stamped; WidgetKit is asked to redraw through the addon in
 // Contents/Resources, loaded once into this process.
 {
   const f = fixture();
-  fs.writeFileSync(path.join(f.data, "widget-heartbeat.json"), '{"ranAt":1}');
-  assert.equal(await f.probe.publish("launch"), "published");
-  const snapshot = JSON.parse(fs.readFileSync(path.join(f.data, "heracles-widget.json"), "utf8"));
-  assert.deepEqual(snapshot, {
-    updatedAt: 1_000_000,
-    headline: "Write #1",
-    detail: "v9.9.9 · launch"
-  });
-  assert.equal(fs.existsSync(path.join(f.data, "heracles-widget.json.tmp")), false);
+  assert.equal(await f.widget.publish(snapshot()), "published");
+  assert.deepEqual(f.read(), { ...snapshot(), updatedAt: 1_000_000 });
+  assert.equal(fs.existsSync(path.join(f.data, `${MAC_WIDGET_SNAPSHOT_FILE}.tmp`)), false);
   assert.deepEqual(f.loads, [path.join(f.contents, "Resources", "heracles-widget.node")]);
   assert.deepEqual(f.calls, { reloads: 1, configurations: 1 });
-  const log = f.log();
-  assert.match(log, /launch: wrote Write #1/);
-  assert.match(log, /launch: widget heartbeat \{"ranAt":1\}/);
-  assert.match(log, /launch: reload ok: widgets=1 \[HeraclesProbe:systemSmall\]/);
+  assert.match(f.log(), /publish: wrote \d+ bytes; reload ok: widgets=1 \[HeraclesComingUp:systemSmall\]/);
 
-  // Focus right after is skipped; focus later writes the next snapshot.
-  f.advance(2_000);
-  assert.equal(await f.probe.publish("focus"), "throttled");
-  f.advance(10_000);
-  assert.equal(await f.probe.publish("focus"), "published");
-  const next = JSON.parse(fs.readFileSync(path.join(f.data, "heracles-widget.json"), "utf8"));
-  assert.equal(next.headline, "Write #2");
-  assert.equal(next.detail, "v9.9.9 · focus");
+  // The same snapshot again is neither written nor redrawn; a changed one is.
+  f.advance(5_000);
+  assert.equal(await f.widget.publish(snapshot()), "unchanged");
+  assert.equal(f.read().updatedAt, 1_000_000);
+  assert.deepEqual(f.calls, { reloads: 1, configurations: 1 });
+  assert.equal(await f.widget.publish(snapshot({ signedIn: false })), "published");
+  assert.equal(f.read().updatedAt, 1_005_000);
+  assert.equal(f.read().signedIn, false);
   assert.deepEqual(f.calls, { reloads: 2, configurations: 2 });
   assert.equal(f.loads.length, 1);
   f.cleanup();
@@ -136,35 +173,35 @@ function fixture({ withWidget = true, withContainer = true, answer = ON_DESKTOP,
 // counts as published.
 {
   const f = fixture({ answer: { ok: false, text: 'error=Error Domain=ChronoCoreErrorDomain Code=27 "(null)"' } });
-  assert.equal(await f.probe.publish("launch"), "published");
-  assert.match(f.log(), /launch: reload refused: error=.*ChronoCoreErrorDomain Code=27/);
+  assert.equal(await f.widget.publish(snapshot()), "published");
+  assert.match(f.log(), /reload refused: error=.*ChronoCoreErrorDomain Code=27/);
   f.cleanup();
 }
 {
   const f = fixture({ answer: "never" });
-  assert.equal(await f.probe.publish("launch"), "published");
-  assert.match(f.log(), /launch: reload refused: no answer from WidgetKit/);
+  assert.equal(await f.widget.publish(snapshot()), "published");
+  assert.match(f.log(), /reload refused: no answer from WidgetKit/);
   f.cleanup();
 }
 {
   const f = fixture({ loadError: Object.assign(new Error("dlopen failed"), { code: "ERR_DLOPEN_FAILED" }) });
-  assert.equal(await f.probe.publish("launch"), "published");
-  assert.match(f.log(), /launch: reload failed: ERR_DLOPEN_FAILED dlopen failed/);
+  assert.equal(await f.widget.publish(snapshot()), "published");
+  assert.match(f.log(), /reload failed: ERR_DLOPEN_FAILED dlopen failed/);
   assert.equal(f.calls.reloads, 0);
   f.cleanup();
 }
 
 // A refused write (macOS denying access to another app's data) is logged with
-// its code, and WidgetKit is still asked what it says.
+// its code; the next publish of the same snapshot tries again.
 if (process.getuid?.() !== 0) {
   const f = fixture();
   fs.chmodSync(f.data, 0o500);
-  assert.equal(await f.probe.publish("launch"), "write-failed");
-  assert.match(f.log(), /launch: write failed: EACCES/);
-  assert.match(f.log(), /launch: no widget heartbeat: ENOENT/);
-  assert.deepEqual(f.calls, { reloads: 1, configurations: 1 });
+  assert.equal(await f.widget.publish(snapshot()), "write-failed");
+  assert.match(f.log(), /publish: write failed: EACCES/);
+  assert.deepEqual(f.calls, { reloads: 0, configurations: 0 });
   fs.chmodSync(f.data, 0o700);
+  assert.equal(await f.widget.publish(snapshot()), "published");
   f.cleanup();
 }
 
-console.log("mac widget probe tests passed");
+console.log("mac widget tests passed");

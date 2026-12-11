@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Builds the macOS widget probe into dist-widget/: HeraclesWidget.appex and
+# Builds the macOS widget into dist-widget/: HeraclesWidget.appex and
 # heracles-widget.node (WidgetCenter for the main process), both universal.
 # scripts/after-pack.cjs puts them in the app when dist-widget/ exists, so only
 # a build that ran this first carries a widget. macOS with Xcode or the Command
-# Line Tools, and a Node.js that ships its headers (any official build).
+# Line Tools (without Xcode, Training's "Edit Widget" setting is not offered),
+# and a Node.js that ships its headers (any official build).
 # See native/macos-widget/CLAUDE.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -32,7 +33,7 @@ for arch in arm64 x86_64; do
     -Xlinker -e -Xlinker _NSExtensionMain \
     -sdk "$SDK" -target "$TARGET" \
     -module-name HeraclesWidget \
-    "$SRC/HeraclesWidget.swift" -o "$OUT/obj/HeraclesWidget-$arch"
+    "$SRC"/Widget/*.swift -o "$OUT/obj/HeraclesWidget-$arch"
 
   # Node-API symbols come from the process that loads the addon.
   xcrun clang -c -O2 -fvisibility=hidden -isysroot "$SDK" -target "$TARGET" \
@@ -51,6 +52,10 @@ mkdir -p "$APPEX/Contents/MacOS"
 lipo -create "$OUT"/obj/HeraclesWidget-{arm64,x86_64} \
   -output "$APPEX/Contents/MacOS/HeraclesWidget"
 cp "$SRC/Info.plist" "$APPEX/Contents/Info.plist"
+# The pictures the widgets draw (Style.swift, WidgetAssets): the laurel and the labours' emblems.
+bash scripts/mac-widget-assets.sh "$APPEX/Contents/Resources"
+# The words of Training's "Edit Widget" setting, in every language the app speaks.
+node --no-warnings --experimental-strip-types scripts/mac-widget-strings.mjs "$APPEX/Contents/Resources"
 # An extension's version matches the app that carries it.
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$APPEX/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$VERSION" "$APPEX/Contents/Info.plist"

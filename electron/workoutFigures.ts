@@ -392,6 +392,11 @@ const WEIGHING_SPEED: Record<string, number> = {
   bouldering: 1000 / 720
 };
 
+/** The steady speed a step is weighed at, in m/s: never a figure shown, only a step's share. */
+export function weighingSpeed(sport: string): number {
+  return WEIGHING_SPEED[sport] ?? WEIGHING_SPEED.run;
+}
+
 /**
  * How much of a session the steps short of each figure are, weighed in the
  * unit they are exact in: the distance's in time (the timed steps it cannot
@@ -402,7 +407,7 @@ const WEIGHING_SPEED: Record<string, number> = {
  * target, or one still waiting for the account, at its sport's speed.
  */
 function unknownShares(sum: StepTally, coros: WorkoutFigures, sport: string): { distance: number; duration: number } {
-  const steady = WEIGHING_SPEED[sport] ?? WEIGHING_SPEED.run;
+  const steady = weighingSpeed(sport);
   const convertedDistanceStepsTime = coros.durationSeconds !== undefined
     ? Math.max(0, coros.durationSeconds - sum.timedSeconds)
     : sum.convertedSeconds + sum.awaitingMeters / steady;

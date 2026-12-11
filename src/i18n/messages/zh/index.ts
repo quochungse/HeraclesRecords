@@ -27,6 +27,7 @@ import records from "./records.ts";
 import chat from "./chat.ts";
 import main from "./main.ts";
 import share from "./share.ts";
+import widget from "./widget.ts";
 
 /** 简体中文. Written by scripts/i18n-index.mjs. */
 export default {
@@ -58,4 +59,5 @@ export default {
   ...chat,
   ...main,
   ...share,
+  ...widget,
 } satisfies Record<keyof typeof en, string>;

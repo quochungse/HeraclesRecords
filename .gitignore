@@ -28,3 +28,4 @@ electron/sync/googleClientCredentials.ts
 
 # Built by scripts/build-mac-widget.sh (the macOS widget probe).
 dist-widget/
+dist-widget-preview/

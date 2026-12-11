@@ -1,9 +1,8 @@
-name: macOS widget probe
+name: macOS widget build
 
-# A throwaway build, never a release: the app with the minimal WidgetKit widget
-# of native/macos-widget inside, signed with the project's self-signed
-# certificate exactly as release.yml signs a release, to find out on a real Mac
-# whether macOS loads a widget from an app signed that way. Run by hand only.
+# A build to try, never a release: the app with the WidgetKit widgets of
+# native/macos-widget inside, signed with the project's self-signed certificate
+# exactly as release.yml signs a release. Run by hand only.
 on:
   workflow_dispatch:
 

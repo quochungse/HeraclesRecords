@@ -46,6 +46,7 @@ import {
   climbPerDistanceUnit,
   summariseRuns,
   surfacesPresent,
+  totalsPaceSecondsPerKm,
   type RunZoneScale
 } from "./runMetrics";
 import {
@@ -418,10 +419,7 @@ export function RunningView({
     );
   }
 
-  const averagePace =
-    totals.distance > 0 && totals.duration > 0
-      ? totals.duration / (totals.distance / 1000)
-      : undefined;
+  const averagePace = totalsPaceSecondsPerKm(totals);
   const climbPerKm =
     totals.distance > 0 ? totals.elevationGain / (totals.distance / 1000) : undefined;
 

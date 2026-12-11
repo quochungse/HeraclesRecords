@@ -1,29 +1,24 @@
-// The macOS widget probe's app side: hands the widget a snapshot and asks
-// WidgetKit to redraw it, logging every step to <userData>/widget-probe.log so
-// a run on someone else's Mac can be read afterwards. Does nothing unless the
-// app carries the widget (scripts/build-mac-widget.sh). Notes in
-// native/macos-widget/CLAUDE.md.
+// The macOS widget's app side: writes the snapshot the renderer built
+// (macWidgetSnapshot.ts) into the widget's container and asks WidgetKit to
+// redraw it. Does nothing unless the app carries the widget
+// (scripts/build-mac-widget.sh). Notes in native/macos-widget/CLAUDE.md.
 import fs from "node:fs";
 import path from "node:path";
+import {
+  MAC_WIDGET_MAX_BYTES,
+  MAC_WIDGET_SNAPSHOT_VERSION,
+  type MacWidgetPublishResult,
+  type MacWidgetSnapshot,
+  type MacWidgetSnapshotFile
+} from "./macWidgetSnapshot";
 
 export const MAC_WIDGET_BUNDLE_ID = "app.heraclesrecords.widget";
-const SNAPSHOT_FILE = "heracles-widget.json";
-const HEARTBEAT_FILE = "widget-heartbeat.json";
+export const MAC_WIDGET_SNAPSHOT_FILE = "heracles-widget.json";
 /** Contents/Resources/heracles-widget.node: WidgetCenter, which is Swift-only. */
 const WIDGET_CENTER_ADDON = "heracles-widget.node";
-/** Window focus fires in bursts; one write per this long is plenty for a probe. */
-const FOCUS_INTERVAL_MS = 10_000;
 const WIDGETKIT_TIMEOUT_MS = 5_000;
-
-export type MacWidgetPublishReason = "launch" | "focus";
-
-export type MacWidgetPublishResult =
-  | "not-mac"
-  | "no-widget"
-  | "throttled"
-  | "no-container"
-  | "write-failed"
-  | "published";
+/** The log is kept to about this, the older half moved aside. */
+const MAX_LOG_BYTES = 128 * 1024;
 
 /** What WidgetKit says about the app's widgets: on the desktop, or why not. */
 export interface WidgetCenterAnswer {
@@ -40,20 +35,25 @@ export interface WidgetCenterAddon {
   currentConfigurations(): Promise<WidgetCenterAnswer>;
 }
 
-export interface MacWidgetProbeDeps {
+export interface MacWidgetDeps {
   platform: NodeJS.Platform;
   /** `app.getPath("exe")`: …/Heracles Records.app/Contents/MacOS/Heracles Records */
   exePath: string;
   homeDir: string;
+  /** `<userData>/widget.log`. */
   logPath: string;
-  version: string;
+  /**
+   * Development only: every snapshot is also written here, whether or not this Electron
+   * carries the widget, for `npm run mac-widget:preview` to draw from real data.
+   */
+  previewPath?: string;
   now(): number;
   loadWidgetCenter(file: string): WidgetCenterAddon;
   widgetKitTimeoutMs: number;
 }
 
-export interface MacWidgetProbe {
-  publish(reason: MacWidgetPublishReason): Promise<MacWidgetPublishResult>;
+export interface MacWidget {
+  publish(snapshot: unknown): Promise<MacWidgetPublishResult>;
 }
 
 function loadWidgetCenterAddon(file: string): WidgetCenterAddon {
@@ -68,11 +68,22 @@ function describeError(error: unknown): string {
   return code ? `${code} ${message}` : message;
 }
 
-export function createMacWidgetProbe(
-  options: Pick<MacWidgetProbeDeps, "exePath" | "homeDir" | "logPath" | "version"> &
-    Partial<MacWidgetProbeDeps>
-): MacWidgetProbe {
-  const deps: MacWidgetProbeDeps = {
+/** The renderer's snapshot, or undefined for anything that is not one. */
+export function readMacWidgetSnapshot(value: unknown): MacWidgetSnapshot | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const snapshot = value as Partial<MacWidgetSnapshot>;
+  if (snapshot.version !== MAC_WIDGET_SNAPSHOT_VERSION) return undefined;
+  if (typeof snapshot.locale !== "string" || typeof snapshot.signedIn !== "boolean") return undefined;
+  if (!snapshot.labels || typeof snapshot.labels !== "object") return undefined;
+  if (!snapshot.sportColors || typeof snapshot.sportColors !== "object") return undefined;
+  if (snapshot.comingUp !== undefined && !Array.isArray(snapshot.comingUp)) return undefined;
+  return snapshot as MacWidgetSnapshot;
+}
+
+export function createMacWidget(
+  options: Pick<MacWidgetDeps, "exePath" | "homeDir" | "logPath"> & Partial<MacWidgetDeps>
+): MacWidget {
+  const deps: MacWidgetDeps = {
     platform: process.platform,
     now: Date.now,
     loadWidgetCenter: loadWidgetCenterAddon,
@@ -83,16 +94,19 @@ export function createMacWidgetProbe(
   const appex = path.join(contents, "PlugIns", "HeraclesWidget.appex");
   const addonFile = path.join(contents, "Resources", WIDGET_CENTER_ADDON);
   const container = path.join(deps.homeDir, "Library", "Containers", MAC_WIDGET_BUNDLE_ID);
-  const containerData = path.join(container, "Data");
-  let writes = 0;
-  let lastWriteAt = Number.NEGATIVE_INFINITY;
+  const target = path.join(container, "Data", MAC_WIDGET_SNAPSHOT_FILE);
+  /** What was last written, without its stamp: the same again is not written. */
+  let lastWritten: string | undefined;
   let widgetCenter: WidgetCenterAddon | undefined;
 
   function log(line: string): void {
     try {
+      if (fs.existsSync(deps.logPath) && fs.statSync(deps.logPath).size > MAX_LOG_BYTES) {
+        fs.renameSync(deps.logPath, `${deps.logPath}.old`);
+      }
       fs.appendFileSync(deps.logPath, `${new Date(deps.now()).toISOString()} ${line}\n`);
     } catch (error) {
-      console.warn("[macWidget] could not write the probe log", error);
+      console.warn("[macWidget] could not write the widget log", error);
     }
   }
 
@@ -117,53 +131,51 @@ export function createMacWidgetProbe(
     }
   }
 
+  function writePreview(value: unknown): void {
+    const snapshot = deps.previewPath ? readMacWidgetSnapshot(value) : undefined;
+    if (!deps.previewPath || !snapshot) return;
+    try {
+      const file: MacWidgetSnapshotFile = { ...snapshot, updatedAt: deps.now() };
+      fs.writeFileSync(deps.previewPath, JSON.stringify(file, null, 2));
+    } catch (error) {
+      console.warn("[macWidget] could not write the preview snapshot", error);
+    }
+  }
+
   return {
-    async publish(reason) {
+    async publish(value) {
       if (deps.platform !== "darwin") return "not-mac";
+      writePreview(value);
       if (!fs.existsSync(appex)) return "no-widget";
 
-      const now = deps.now();
-      if (reason === "focus" && now - lastWriteAt < FOCUS_INTERVAL_MS) return "throttled";
-      lastWriteAt = now;
+      const snapshot = readMacWidgetSnapshot(value);
+      const text = snapshot ? JSON.stringify(snapshot) : undefined;
+      if (!snapshot || !text || Buffer.byteLength(text) > MAC_WIDGET_MAX_BYTES) {
+        log("publish: not a widget snapshot");
+        return "invalid";
+      }
+      if (text === lastWritten) return "unchanged";
 
-      // The system makes the container when the widget is registered or first
-      // runs. Making it here instead would leave containermanagerd a folder it
-      // did not create.
+      // The system makes the container when the widget is first added. Making
+      // it here instead would leave containermanagerd a folder it did not make.
       if (!fs.existsSync(container)) {
-        log(`${reason}: no container at ${container} yet — add the widget once`);
+        log(`publish: no container at ${container} yet — the widget was never added`);
         return "no-container";
       }
 
-      writes += 1;
-      const snapshot = {
-        updatedAt: now,
-        headline: `Write #${writes}`,
-        detail: `v${deps.version} · ${reason}`
-      };
-      let result: MacWidgetPublishResult = "published";
+      const file: MacWidgetSnapshotFile = { ...snapshot, updatedAt: deps.now() };
       try {
-        const target = path.join(containerData, SNAPSHOT_FILE);
         const temporary = `${target}.tmp`;
-        fs.writeFileSync(temporary, JSON.stringify(snapshot));
+        fs.writeFileSync(temporary, JSON.stringify(file));
         fs.renameSync(temporary, target);
-        log(`${reason}: wrote ${snapshot.headline} to ${target}`);
       } catch (error) {
         // EPERM here is macOS refusing access to another app's data.
-        log(`${reason}: write failed: ${describeError(error)}`);
-        result = "write-failed";
+        log(`publish: write failed: ${describeError(error)}`);
+        return "write-failed";
       }
-
-      try {
-        const heartbeat = fs.readFileSync(path.join(containerData, HEARTBEAT_FILE), "utf8");
-        log(`${reason}: widget heartbeat ${heartbeat.trim()}`);
-      } catch (error) {
-        log(`${reason}: no widget heartbeat: ${describeError(error)}`);
-      }
-
-      // Asked even after a failed write: what WidgetKit says about the app's
-      // widgets is worth having either way.
-      log(`${reason}: reload ${await reloadWidgets()}`);
-      return result;
+      lastWritten = text;
+      log(`publish: wrote ${Buffer.byteLength(text)} bytes; reload ${await reloadWidgets()}`);
+      return "published";
     }
   };
 }

@@ -3,20 +3,20 @@ import {
   formatHappenDayLabel,
   formatSignedDelta
 } from "../formatters";
-import { mergeTrainingDayLists } from "../parsers";
 import {
   buildVo2Trend,
   formatHappenDayNumeric,
   formatPlateauDuration,
   formatTrendSpan,
-  type Vo2Reading,
+  plateauStrength,
+  vo2Readings,
   type Vo2Trend
 } from "../vo2Trend";
 import type { TrainingHubSnapshot } from "../types";
-import { messageRecord, t } from "../../i18n/core";
+import { t } from "../../i18n/core";
 import { ageOnDay, athleteSex } from "../../records/fitnessStandards";
 import { useTodayKey } from "../useTodayKey";
-import { VO2_LEVELS, vo2DialPosition, vo2LevelEdges, vo2LevelOf, type Vo2Level } from "../vo2Level";
+import { VO2_LEVEL_NAMES, VO2_LEVELS, vo2DialPosition, vo2LevelEdges, vo2LevelOf } from "../vo2Level";
 import { SegmentedDial } from "./SegmentedDial";
 
 interface Vo2MaxWidgetProps {
@@ -24,14 +24,6 @@ interface Vo2MaxWidgetProps {
   /** Whose ratings: VO2max is rated for age and sex. */
   profile: { birthday?: number; sex?: number } | null;
 }
-
-const VO2_LEVEL_NAMES = messageRecord<Vo2Level>({
-  poor: "activity.vo2.poor",
-  fair: "activity.vo2.fair",
-  good: "activity.vo2.good",
-  excellent: "activity.vo2.excellent",
-  superior: "activity.vo2.superior"
-});
 
 /** Five equal parts, one per rating (`vo2DialPosition`). */
 const VO2_DIAL_WEIGHTS = VO2_LEVELS.map(() => 1);
@@ -43,9 +35,6 @@ const VO2_DIAL_WEIGHTS = VO2_LEVELS.map(() => 1);
  */
 const PLATEAU_LABEL_MIN_SHARE = 0.14;
 
-/** Tone share for the lowest level on the bar, so it stays legible. */
-const PLATEAU_DIM = 0.32;
-
 /**
  * A tooltip is centred on its segment, except near the ends of the bar: the
  * panel clips its overflow, so one centred on a segment whose middle sits
@@ -55,21 +44,6 @@ const PLATEAU_DIM = 0.32;
  */
 const PLATEAU_TIP_EDGE = 0.28;
 
-function latestVo2Readings(snapshot: TrainingHubSnapshot | null): Vo2Reading[] {
-  return mergeTrainingDayLists(
-    snapshot?.dailyMetrics ?? null,
-    snapshot?.analytics ?? null
-  )
-    .map((day) => ({
-      happenDay: day.happenDay,
-      value: day.vo2max
-    }))
-    .filter(
-      (reading): reading is Vo2Reading =>
-        Number.isFinite(reading.value) && reading.value !== undefined
-    );
-}
-
 /**
  * The bar is a picture of duration, not of magnitude: a segment's width is the
  * days the level held, so a long plateau reads as a long block. Height carries
@@ -77,11 +51,6 @@ function latestVo2Readings(snapshot: TrainingHubSnapshot | null): Vo2Reading[] {
  * value observed, full at the highest -- rather than by a second axis.
  */
 function Vo2PlateauBar({ trend }: { trend: Vo2Trend }) {
-  const values = trend.plateaus.map((plateau) => plateau.value);
-  const lowest = Math.min(...values);
-  const highest = Math.max(...values);
-  const span = highest - lowest;
-
   return (
     <div className="vo2-plateaus">
       <div className="vo2-plateaus-head">
@@ -95,10 +64,7 @@ function Vo2PlateauBar({ trend }: { trend: Vo2Trend }) {
 
       <div className="vo2-plateaus-bar">
         {trend.plateaus.map((plateau, index) => {
-          const strength =
-            span > 0
-              ? PLATEAU_DIM + ((plateau.value - lowest) / span) * (1 - PLATEAU_DIM)
-              : 1;
+          const strength = plateauStrength(trend, plateau.value);
           // Running centre of this segment across the bar, 0..1.
           const centre =
             trend.plateaus
@@ -153,7 +119,7 @@ function Vo2PlateauBar({ trend }: { trend: Vo2Trend }) {
 
 export function Vo2MaxWidget({ snapshot, profile }: Vo2MaxWidgetProps) {
   const today = useTodayKey();
-  const readings = latestVo2Readings(snapshot);
+  const readings = vo2Readings(snapshot);
   const latest = readings.at(-1);
   const trend = buildVo2Trend(readings, today);
   const displayValue = latest?.value;

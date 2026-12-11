@@ -32,7 +32,7 @@ export interface ActivityFact {
  * Foot sports where a seconds-per-kilometre pace is the natural reading — a
  * run or a walk; not a ride, a swim, a hike (km/h) or a gym session.
  */
-function isPacedSport(sportType: number | undefined): boolean {
+export function isPacedSport(sportType: number | undefined): boolean {
   return activityReading(sportType) === "pace";
 }
 

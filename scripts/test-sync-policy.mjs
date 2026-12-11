@@ -106,7 +106,9 @@ const NOT_SETTINGS_KEYS = new Set([
   "response.created",
   // Watchface template internals.
   "rule.name",
-  "p.xxxx"
+  "p.xxxx",
+  // The macOS widget's bundle id (electron/macWidget.ts), whose container the app writes.
+  "app.heraclesrecords.widget"
 ]);
 
 // Filenames and hostnames share the dotted shape but are never settings keys.

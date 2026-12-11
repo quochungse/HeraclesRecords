@@ -18,7 +18,7 @@ import { formatDurationSpan } from "../formatters";
 import { combineMarks, markFigure, sessionSumMarks, type FigureMark } from "../../../electron/workoutFigures";
 import { happenDayToDate, mergeTrainingDayLists } from "../parsers";
 import { SPORT_COLOR_LABELS } from "../sportColors";
-import { enrichDayListWithActivityTotals, getCalendarWeekDateKeys } from "../weeklyActivity";
+import { enrichDayListWithActivityTotals } from "../weeklyActivity";
 import type { TrainingHubSnapshot } from "../types";
 import { useUnitSystem } from "../../units/UnitSystemProvider";
 import { formatDistanceValue, metersToDisplayDistance } from "../../units/units";
@@ -42,7 +42,8 @@ import {
   type WeekBlock,
   type WeekChart,
   type WeekColumn,
-  type WeekMeasure
+  type WeekMeasure,
+  weekDates
 } from "./todayModel";
 
 const WEEK_MEASURE = defineSelectionPreference<WeekMeasure>({
@@ -59,20 +60,6 @@ function blockIcon(block: WeekBlock): LucideIcon {
     return Mountain;
   }
   return block.sport ? workoutSportView(block.sport).icon : Activity;
-}
-
-/** The week's own dates, "Oct 19 – 25", with the month said once. */
-function weekDates(now: Date): string {
-  const keys = getCalendarWeekDateKeys(now);
-  const start = happenDayToDate(keys[0]);
-  const end = happenDayToDate(keys[6]);
-  if (!start || !end) {
-    return "";
-  }
-  return new Intl.DateTimeFormat(getIntlLocale(), { month: "short", day: "numeric" }).formatRange(
-    start,
-    end
-  );
 }
 
 function figure(value: number): string {

@@ -17,6 +17,8 @@ import { sportColorCategory, type SportColorCategory } from "../sportColors";
 import { scheduledSportCategory, scheduledWorkoutSport } from "../workoutSport";
 import { activityWorkoutSport } from "../askCoachAbout";
 import { happenDayFromTimestamp } from "../formatters";
+import { happenDayToDate } from "../parsers";
+import { getIntlLocale } from "../../i18n/core";
 import { pairTodayPlan } from "./comingUpModel";
 import { displayDistanceToMeters, metersToDisplayDistance } from "../../units/units";
 import { combineMarks, sessionSumMarks, type FigureMark } from "../../../electron/workoutFigures";
@@ -146,6 +148,17 @@ export function latestTrainingLoad(
  * light in it whatever it took out of the legs.
  */
 export type WeekMeasure = "time" | "distance" | "load";
+
+/** The week's own dates, "Oct 19 – 25", with the month said once. */
+export function weekDates(now: Date): string {
+  const keys = getCalendarWeekDateKeys(now);
+  const start = happenDayToDate(keys[0]);
+  const end = happenDayToDate(keys[6]);
+  if (!start || !end) {
+    return "";
+  }
+  return new Intl.DateTimeFormat(getIntlLocale(), { month: "short", day: "numeric" }).formatRange(start, end);
+}
 
 export interface WeekLoadReading {
   /**
