@@ -26,6 +26,7 @@ import records from "./records.ts";
 import chat from "./chat.ts";
 import main from "./main.ts";
 import share from "./share.ts";
+import widget from "./widget.ts";
 
 /**
  * English, the source every other language is translated from. A key added
@@ -62,6 +63,7 @@ const en = {
   ...chat,
   ...main,
   ...share,
+  ...widget,
 };
 
 export default en;

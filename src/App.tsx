@@ -51,6 +51,7 @@ import { applySyncedLocalStorageOps } from "./settings/syncLocalStorage";
 import { startLocalStoragePublisher } from "./settings/localStoragePublisher";
 import { showToast } from "./toast";
 import { Toaster, useToaster } from "./components/Toaster";
+import { MacWidgetPublisher } from "./widget/MacWidgetPublisher";
 import { isMcpFailure } from "./mcp/mcpNotice";
 import {
   UpdateAvailablePrompt,
@@ -2581,6 +2582,17 @@ export default function App() {
         />
       ) : null}
       <Toaster toasts={toasts} onDismiss={dismissToast} frameRef={contentRef} />
+      <MacWidgetPublisher
+        api={api}
+        status={trainingHubStatus}
+        snapshotStatus={trainingHubSnapshotStatus}
+        activitiesStatus={trainingHubActivitiesStatus}
+        upcomingWorkouts={trainingHubUpcomingWorkouts}
+        activities={trainingHubActivities}
+        snapshot={trainingHubSnapshot}
+        hall={hallOfRecords}
+        athlete={athleteIdentity}
+      />
       {recordsNotices.celebration ? (
         <LabourCelebration
           labour={recordsNotices.celebration.labour}

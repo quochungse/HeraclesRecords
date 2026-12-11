@@ -17,6 +17,7 @@ import type {
   DiagnosticsSnapshot,
   RendererDiagnosticError
 } from "./diagnosticsTypes";
+import type { MacWidgetPublishResult, MacWidgetSnapshot } from "./macWidgetSnapshot";
 import type {
   ActivityDetailSummary,
   ActivityDetailSummarySync,
@@ -162,6 +163,8 @@ const api = {
     ipcRenderer.invoke("records:remember", entries),
   notifyRendererReady: (): Promise<void> =>
     ipcRenderer.invoke("app:rendererReady"),
+  publishMacWidget: (snapshot: MacWidgetSnapshot): Promise<MacWidgetPublishResult> =>
+    ipcRenderer.invoke("macWidget:publish", snapshot),
   setLanguage: (locale: string): Promise<void> =>
     ipcRenderer.invoke("app:setLanguage", locale),
   getSampleData: (): Promise<SampleDataState> =>

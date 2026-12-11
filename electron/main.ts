@@ -188,6 +188,7 @@ import { normalizeUnitSystem } from "./unitSystem.js";
 import { reverseGeocodeLocation } from "./reverseGeocodeService";
 import { openableExternalUrl } from "./externalLinks";
 import { buildManualTcx } from "./tcxBuilder";
+import { createMacWidget, type MacWidget } from "./macWidget";
 import {
   markShareRendered,
   renderShareImage,
@@ -782,7 +783,9 @@ async function removeRetiredFeatureStorage(): Promise<void> {
     "ytmusicapi-browser.json",
     path.join("Partitions", "heraclesrecords-youtube"),
     path.join("Partitions", "heraclesrecords-ytmusic"),
-    path.join("Partitions", "heraclesrecords-apple")
+    path.join("Partitions", "heraclesrecords-apple"),
+    // The widget probe's log; the widget logs to widget.log.
+    "widget-probe.log"
   ];
   for (const name of retired) {
     const target = path.join(app.getPath("userData"), name);
@@ -794,6 +797,19 @@ async function removeRetiredFeatureStorage(): Promise<void> {
       console.warn(`[cleanup] could not remove ${name}`, error);
     }
   }
+}
+
+let macWidget: MacWidget | undefined;
+
+/** The macOS widget's writer: a no-op unless the app carries the widget (macWidget.ts). */
+function getMacWidget(): MacWidget {
+  macWidget ??= createMacWidget({
+    exePath: app.getPath("exe"),
+    homeDir: os.homedir(),
+    logPath: path.join(app.getPath("userData"), "widget.log"),
+    previewPath: app.isPackaged ? undefined : path.join(app.getPath("userData"), "widget-preview.json")
+  });
+  return macWidget;
 }
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
@@ -2799,6 +2815,10 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle("app:getInfo", () => getAppInfo());
+
+  // What the macOS widget draws, built by the renderer in the app's language
+  // (src/widget/); "not-mac" and "no-widget" tell it to stop sending.
+  ipcMain.handle("macWidget:publish", (_event, snapshot: unknown) => getMacWidget().publish(snapshot));
 
   // ----- Sync -----
   //

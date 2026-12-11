@@ -64,7 +64,7 @@ const ride: RideMessages = {
   "ride.power.workTitle": "Năng lượng truyền vào pedal — gần bằng lượng calo buổi đạp đã đốt",
   "ride.power.peak": "Công suất đỉnh",
   "ride.power.peakTitle": "Trung bình {window} tốt nhất trong buổi đạp này",
-  "ride.power.zonesTitle": "Thời gian trong các vùng công suất",
+  "ride.power.zonesTitle": "Thời gian theo vùng công suất",
   "ride.power.zone": "Vùng",
   "ride.power.watts": "Watt",
   "ride.power.ftpNote": "Cường độ và TSS được tính theo FTP {ftp} W mà COROS đang lưu hôm nay, không phải FTP vào ngày đó. ",

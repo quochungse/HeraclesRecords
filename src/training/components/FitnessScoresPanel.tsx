@@ -3,9 +3,15 @@ import type {
   TrainingHubDashboard,
   TrainingHubRacePredictor
 } from "../../../electron/types";
-import { buildRunningFitnessPaceLabels, formatOptionalNumber } from "../formatters";
+import { formatOptionalNumber } from "../formatters";
 import { useUnitSystem } from "../../units/UnitSystemProvider";
 import { t } from "../../i18n/core";
+import {
+  FITNESS_LEVEL_BOUNDS,
+  hasFitnessValue as hasValue,
+  runningFitnessAbilities,
+  type RunningFitnessAbility as AbilityItem
+} from "../runningFitness";
 import { SegmentedDial } from "./SegmentedDial";
 
 interface FitnessScoresPanelProps {
@@ -13,27 +19,11 @@ interface FitnessScoresPanelProps {
   racePredictor: TrainingHubRacePredictor | null;
 }
 
-interface AbilityItem {
-  label: string;
-  value?: number;
-  paceLabel?: string;
-}
-
-/**
- * COROS's six Running Fitness levels, as the upper bound of each — its
- * Training Hub's `RunningAbility` card cuts both the dial and the bars at
- * [0, 40, 60, 75, 85, 95, 100], each part as long as its range.
- */
-const FITNESS_LEVEL_BOUNDS = [40, 60, 75, 85, 95, 100];
 const FITNESS_LEVELS = FITNESS_LEVEL_BOUNDS.map((to, index) => ({
   from: index === 0 ? 0 : FITNESS_LEVEL_BOUNDS[index - 1],
   to
 }));
 const FITNESS_LEVEL_WEIGHTS = FITNESS_LEVELS.map((level) => level.to - level.from);
-
-function hasValue(value?: number): value is number {
-  return value !== undefined && Number.isFinite(value);
-}
 
 function clampScore(value: number): number {
   return Math.max(0, Math.min(100, value));
@@ -81,32 +71,7 @@ export function FitnessScoresPanel({
 }: FitnessScoresPanelProps) {
   const { unitSystem } = useUnitSystem();
   const predictor = racePredictor ?? dashboard?.racePredictor ?? null;
-  const paceLabels = buildRunningFitnessPaceLabels(
-    dashboard?.ltspZonesDefault ?? [],
-    unitSystem
-  );
-  const abilities: AbilityItem[] = [
-    {
-      label: t("activity.scores.endurance"),
-      value: predictor?.aerobicEnduranceScore,
-      paceLabel: paceLabels.Endurance
-    },
-    {
-      label: t("activity.scores.threshold"),
-      value: predictor?.lactateThresholdCapacityScore,
-      paceLabel: paceLabels.Threshold
-    },
-    {
-      label: t("activity.scores.speed"),
-      value: predictor?.anaerobicEnduranceScore,
-      paceLabel: paceLabels.Speed
-    },
-    {
-      label: t("activity.scores.sprint"),
-      value: predictor?.anaerobicCapacityScore,
-      paceLabel: paceLabels.Sprint
-    }
-  ].filter((ability) => hasValue(ability.value));
+  const abilities: AbilityItem[] = runningFitnessAbilities(predictor, dashboard, unitSystem);
   // COROS's Running Fitness score is `staminaLevel`; it sends no other total.
   const total = predictor?.staminaLevel;
   const loaded = Boolean(dashboard || predictor);

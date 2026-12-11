@@ -253,6 +253,7 @@ in". The COROS API notes are in `electron/CLAUDE.md`.
 | Base maps | `src/mapBase/` | `src/mapBase/CLAUDE.md` |
 | Hall of Records | `src/records/` | `src/records/CLAUDE.md` |
 | Share image (the dialog, the card, the offscreen render) | `src/share/`, `electron/shareImage.ts` | `src/share/CLAUDE.md` |
+| macOS widgets (releases carry none yet) | `native/macos-widget/`, `electron/macWidget*.ts`, `src/widget/` | `native/macos-widget/CLAUDE.md` |
 | Website | `site/` | `site/CLAUDE.md` |
 
 A nested `CLAUDE.md` loads only when you read files under its directory. **Before changing

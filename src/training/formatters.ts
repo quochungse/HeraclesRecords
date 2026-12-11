@@ -216,17 +216,18 @@ export function formatSleepDurationMinutes(minutes?: number): string {
   }
 
   if (minutes <= 0) {
-    return "0m";
+    return t("units.duration.m", { m: 0 });
   }
 
   const hours = Math.floor(minutes / 60);
   const remainder = Math.round(minutes % 60);
 
   if (hours <= 0) {
-    return `${remainder}m`;
+    return t("units.duration.m", { m: remainder });
   }
 
-  return `${hours}h ${String(remainder).padStart(2, "0")}m`;
+  // The minutes padded as COROS writes a night ("4h 06m"), in the language's own units.
+  return t("units.duration.hm", { h: hours, m: String(remainder).padStart(2, "0") });
 }
 
 /** A stage share, as COROS writes it: "18%", "5.5%", "–" when unknown. */

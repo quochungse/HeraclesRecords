@@ -4,6 +4,7 @@
 //
 // Node-free, so `npm run test:vo2-level` reaches it.
 
+import { messageRecord } from "../i18n/core";
 import {
   vo2FairThreshold,
   vo2RatingThreshold,
@@ -13,6 +14,14 @@ import {
 export type Vo2Level = "poor" | "fair" | "good" | "excellent" | "superior";
 
 export const VO2_LEVELS: readonly Vo2Level[] = ["poor", "fair", "good", "excellent", "superior"];
+
+export const VO2_LEVEL_NAMES = messageRecord<Vo2Level>({
+  poor: "activity.vo2.poor",
+  fair: "activity.vo2.fair",
+  good: "activity.vo2.good",
+  excellent: "activity.vo2.excellent",
+  superior: "activity.vo2.superior"
+});
 
 /**
  * Six edges for the five ratings: the four the table states, and an open end

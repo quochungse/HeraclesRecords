@@ -147,6 +147,7 @@ import type {
   ActivityDetailSummary,
   ActivityDetailSummarySync
 } from "../electron/types";
+import type { MacWidgetPublishResult, MacWidgetSnapshot } from "../electron/macWidgetSnapshot";
 export interface HeraclesRecordsApi {
   platform: string;
   /** Coordinates → a place name, for "Where you've been". */
@@ -169,6 +170,11 @@ export interface HeraclesRecordsApi {
    * arrives, and dropped forever if it never does.
    */
   notifyRendererReady: () => Promise<void>;
+  /**
+   * What the macOS widget draws (src/widget/). Main writes it only where the
+   * app carries the widget; "not-mac" and "no-widget" mean stop sending.
+   */
+  publishMacWidget: (snapshot: MacWidgetSnapshot) => Promise<MacWidgetPublishResult>;
   /** The language on screen, for the text the main process writes itself. */
   setLanguage: (locale: string) => Promise<void>;
   /** Development builds only: the simulated rides, hikes and trail runs. */

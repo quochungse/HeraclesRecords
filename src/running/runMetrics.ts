@@ -164,6 +164,11 @@ export interface RunTotals {
   elevationGain: number;
 }
 
+/** Seconds per kilometre over every run of a total, or nothing without both distance and time. */
+export function totalsPaceSecondsPerKm(totals: RunTotals): number | undefined {
+  return totals.distance > 0 && totals.duration > 0 ? totals.duration / (totals.distance / METERS_PER_KM) : undefined;
+}
+
 export interface RunWeek extends RunTotals {
   weekStartMs: number;
   label: string;

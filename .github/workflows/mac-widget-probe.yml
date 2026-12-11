@@ -1,0 +1,83 @@
+name: macOS widget build
+
+# A build to try, never a release: the app with the WidgetKit widgets of
+# native/macos-widget inside, signed with the project's self-signed certificate
+# exactly as release.yml signs a release. Run by hand only.
+on:
+  workflow_dispatch:
+
+jobs:
+  macos:
+    name: macOS app with widget
+    runs-on: macos-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Rebuild native modules
+        run: npm run rebuild
+
+      - name: Import self-signed certificate
+        uses: apple-actions/import-codesign-certs@v3
+        with:
+          p12-file-base64: ${{ secrets.MAC_SELF_SIGN_P12_BASE64 }}
+          p12-password: ${{ secrets.MAC_SELF_SIGN_P12_PASSWORD }}
+
+      - name: Build the widget
+        run: |
+          xcodebuild -version
+          npm run build:mac-widget
+
+      - name: Build the app
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HERACLES_GOOGLE_OAUTH_ID: ${{ secrets.HERACLES_GOOGLE_OAUTH_ID }}
+          HERACLES_GOOGLE_OAUTH_KEY: ${{ secrets.HERACLES_GOOGLE_OAUTH_KEY }}
+        run: |
+          HERACLES_MAC_SIGN_IDENTITY="$(security find-identity -p codesigning \
+            | awk '/"Heracles Records Self-Signed"/ { print $2; exit }')"
+          if [ -z "$HERACLES_MAC_SIGN_IDENTITY" ]; then
+            echo "::error::The self-signed certificate is not in the keychain."
+            exit 1
+          fi
+          export HERACLES_MAC_SIGN_IDENTITY
+          CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:mac -- \
+            -c.mac.identity=- -c.mac.notarize=false -c.mac.sign=scripts/mac-sign.cjs
+
+      # What the Mac will be judged on, in the log: the app's seal holds with the
+      # widget inside, and the widget is sandboxed and signed by the certificate.
+      - name: Check the signatures
+        run: |
+          for app in release/mac*/"Heracles Records.app"; do
+            echo "== $app"
+            codesign --verify --deep --strict --verbose=2 "$app"
+            codesign -d -r- "$app" 2>&1 | tail -1
+            appex="$app/Contents/PlugIns/HeraclesWidget.appex"
+            codesign -dv --verbose=2 "$appex" 2>&1 \
+              | grep -E "^(Identifier|Authority|TeamIdentifier|CodeDirectory)"
+            codesign -d -r- "$appex" 2>&1 | tail -1
+            codesign -d --entitlements - "$appex" 2>&1 | grep -q "com.apple.security.app-sandbox" || {
+              echo "::error::The widget in $app is not sandboxed."
+              exit 1
+            }
+            lipo -archs "$appex/Contents/MacOS/HeraclesWidget"
+            addon="$app/Contents/Resources/heracles-widget.node"
+            lipo -archs "$addon"
+            codesign -dv --verbose=2 "$addon" 2>&1 | grep -E "^Authority"
+          done
+
+      - name: Upload the probe build
+        uses: actions/upload-artifact@v4
+        with:
+          name: heracles-macos-widget-probe
+          path: |
+            release/*.dmg

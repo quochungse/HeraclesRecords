@@ -62,7 +62,7 @@ const records: RecordsMessages = {
   "records.labourComplete": "Hoàn thành kỳ công",
   "records.labourStage": "Kỳ công chặng {stage}/III",
   "records.new": "Mới",
-  "records.apotheosis": "Thăng thiên",
+  "records.apotheosis": "Đường lên Olympus",
   "records.apotheosisCount": "/{total} chặng · {complete}/12 kỳ công hoàn thành",
   "records.apotheosisNote": "Hoàn thành cả mười hai và Heracles sẽ có chỗ trên đỉnh Olympus.",
   "records.pipsAria": "Số chặng đã đạt, theo từng kỳ công",

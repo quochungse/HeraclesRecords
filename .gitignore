@@ -25,3 +25,7 @@ client_secret*.json
 # Generated before every compile by scripts/prepare-google-client.mjs. Holds the
 # app's Google OAuth client, so it must never be committed to a public repo.
 electron/sync/googleClientCredentials.ts
+
+# Built by scripts/build-mac-widget.sh (the macOS widget probe).
+dist-widget/
+dist-widget-preview/

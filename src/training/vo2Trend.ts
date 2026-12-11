@@ -1,4 +1,6 @@
 import { t } from "../i18n/core";
+import type { TrainingHubSnapshot } from "./types";
+import { mergeTrainingDayLists } from "./parsers";
 
 /**
  * VO2max readings collapsed into the plateaus they actually form.
@@ -16,6 +18,27 @@ export interface Vo2Reading {
   /** COROS `happenDay`, `yyyyMMdd`. */
   happenDay: string;
   value: number;
+}
+
+/** Tone share for the lowest level on the bar, so it stays legible. */
+export const PLATEAU_DIM = 0.32;
+
+/**
+ * A plateau's light on the bar: the level is told by opacity -- dimmest at the lowest value
+ * observed, full at the highest -- since a segment's width is the days it held.
+ */
+export function plateauStrength(trend: Vo2Trend, value: number): number {
+  const values = trend.plateaus.map((plateau) => plateau.value);
+  const lowest = Math.min(...values);
+  const span = Math.max(...values) - lowest;
+  return span > 0 ? PLATEAU_DIM + ((value - lowest) / span) * (1 - PLATEAU_DIM) : 1;
+}
+
+/** Every day COROS stated a VO2 max, oldest first. */
+export function vo2Readings(snapshot: TrainingHubSnapshot | null): Vo2Reading[] {
+  return mergeTrainingDayLists(snapshot?.dailyMetrics ?? null, snapshot?.analytics ?? null)
+    .map((day) => ({ happenDay: day.happenDay, value: day.vo2max }))
+    .filter((reading): reading is Vo2Reading => Number.isFinite(reading.value));
 }
 
 export interface Vo2Plateau {

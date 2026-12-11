@@ -3,6 +3,7 @@ import { ArrowUpRight, Loader2 } from "lucide-react";
 import type { TrainingHubSleepRecord, TrainingHubSleepSummary } from "../../../electron/types";
 import { isNapOnlyRecord, isSleepDayRecord, totalSleepMinutes } from "../../../electron/sleepMetrics";
 import { pickLastNightSleep } from "../../sleep/sleepFreshness";
+import { formatSleepNightDates } from "../../sleep/sleepNightDates";
 import { sleepScoreLabel, sleepScoreTone } from "../../sleep/sleepScore";
 import { drawableStages } from "../../sleep/sleepStages";
 import { MCP_SLEEP_SUBJECT, mcpTextOr } from "../../mcp/mcpNotice";
@@ -12,47 +13,15 @@ import {
   formatSleepNightLabel,
   getLocalHappenDayKey
 } from "../formatters";
-import { happenDayToDate } from "../parsers";
 import { buildSleepWeekTotals, SLEEP_WEEK_DAYS } from "../sleepWeekTotals";
 import type { TrainingTrendPoint } from "../types";
-import { getIntlLocale, t } from "../../i18n/core";
+import { t } from "../../i18n/core";
 import { useI18n } from "../../i18n/useI18n";
 
 const NO_POINTS: TrainingTrendPoint[] = [];
 
 /** Deep first, as a night is read; the ring and the list go round the same way. */
 const STAGE_ORDER = ["deep", "light", "rem", "awake"];
-
-function previousDay(day: Date): Date {
-  const before = new Date(day);
-  before.setDate(day.getDate() - 1);
-  return before;
-}
-
-/**
- * The night as the two days it spans — "Oct 23 → 24" — in the app's language.
- * `formatRange` folds the shared month into one, and its dash between the two
- * days becomes the arrow a night is read with.
- */
-function nightDates(record: TrainingHubSleepRecord): string {
-  const end = happenDayToDate(record.happenDay);
-  if (!end) {
-    return formatSleepNightLabel(record);
-  }
-  const start = (record.sleepStartDay && happenDayToDate(record.sleepStartDay)) || previousDay(end);
-  const format = new Intl.DateTimeFormat(getIntlLocale(), { month: "short", day: "numeric" });
-  if (start.getTime() >= end.getTime()) {
-    return format.format(end);
-  }
-  return format
-    .formatRangeToParts(start, end)
-    .map((part) =>
-      part.source === "shared" && part.type === "literal" && /[–—~～-]/.test(part.value)
-        ? " → "
-        : part.value
-    )
-    .join("");
-}
 
 function formatWholeMinutes(minutes: number | undefined): string {
   return minutes !== undefined && minutes > 0 ? formatSleepDurationMinutes(minutes) : "–";
@@ -196,7 +165,7 @@ export function TodaySleep({
     <>
       <div className="overview-today-cell overview-today-head is-sleep">
         <p className="eyebrow">{t("nav.sleep")}</p>
-        {night ? <span className="overview-today-date">{nightDates(night)}</span> : null}
+        {night ? <span className="overview-today-date">{formatSleepNightDates(night)}</span> : null}
         {onOpenDetails ? (
           <button
             type="button"
