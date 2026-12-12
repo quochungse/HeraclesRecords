@@ -3,7 +3,7 @@ import type { Translation } from "../../types.ts";
 /** The Heart rate screen. */
 const heart = {
   "heart.title": "Heart rate",
-  "heart.connectBody": "Heart rate comes from your COROS account. Signing in lives on Overview; connect there and your days load here.",
+  "heart.connectBody": "Heart rate comes from your COROS account. Sign in on Overview, and your days load here.",
   "heart.refreshing": "Refreshing heart rate",
   "heart.refresh": "Refresh heart rate",
   "heart.list.meta": "Avg {avg} · resting {resting}",
@@ -32,8 +32,8 @@ const heart = {
   "heart.sessions.avgMax": "avg {avg} · max {max} bpm",
   "heart.sessions.avg": "avg {avg} bpm",
   "heart.sessions.loading": "Reading this session's heart rate…",
-  "heart.sessions.noZones": "COROS kept no heart-rate zones for this session.",
-  "heart.sessions.zonesAria": "Time in each heart-rate zone, {name}",
+  "heart.sessions.noZones": "COROS recorded no heart rate zones for this session.",
+  "heart.sessions.zonesAria": "Time in each heart rate zone, {name}",
   "heart.tip.range": "HR",
   "heart.tip.average": "Average",
   "heart.tip.highest": "Highest",
@@ -50,7 +50,7 @@ const heart = {
   "heart.exercise.easyNote": "of the time, in your easy zones",
   "heart.exercise.hard": "Hard",
   "heart.exercise.hardNote": "of the time, in your hard zones",
-  "heart.exercise.none": "No session in this period has heart-rate zones.",
+  "heart.exercise.none": "No sessions in this period have heart rate zones.",
 };
 
 export default heart;

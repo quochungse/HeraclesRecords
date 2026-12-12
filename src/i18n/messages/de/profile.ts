@@ -2,10 +2,10 @@ import type { ProfileMessages } from "../en/profile.ts";
 
 const profile: ProfileMessages = {
   "profile.eyebrow": "COROS-Konto",
-  "profile.subtitle": "Die Identität, Körperwerte und Trainingsschwellen, die COROS für dein Konto speichert — und die Zonen, die daraus berechnet werden.",
+  "profile.subtitle": "Konto, Körperwerte und Trainingsschwellen, wie COROS sie für dich speichert – und die Zonen, die COROS daraus berechnet.",
   "profile.updated": "COROS-Profil aktualisiert.",
   "profile.updatedAt": "Aktualisiert {time}",
-  "profile.connectBody": "Dein Profil wird aus der Training-Hub-Sitzung gelesen. Melde dich zuerst an, damit dieser Bildschirm etwas zeigen kann.",
+  "profile.connectBody": "Dein Profil kommt aus der Training-Hub-Sitzung. Melde dich zuerst an, damit hier etwas erscheint.",
   "profile.loadFailed": "Dein Profil konnte nicht geladen werden",
   "profile.reading": "Dein COROS-Profil wird gelesen…",
   "profile.athlete": "COROS-Athlet",
@@ -48,7 +48,7 @@ const profile: ProfileMessages = {
   "profile.temperature": "Temperatur",
   "profile.celsius": "Celsius",
   "profile.fahrenheit": "Fahrenheit",
-  "profile.unitsNote": "Beides sind Einstellungen deines COROS-Kontos und gelten auch für Heracles Records — eine Änderung hier stellt jede Distanz, Pace, Höhe, jedes Gewicht und jede Temperatur in der App, auf deiner Uhr und in den COROS-Apps um.",
+  "profile.unitsNote": "Beides sind Einstellungen deines COROS-Kontos, die auch Heracles Records übernimmt. Änderst du sie hier, ändern sich alle Distanzen, Pace-Werte, Höhen, Gewichte und Temperaturen – in der App, auf deiner Uhr und in den COROS-Apps.",
   "profile.save": "In COROS speichern",
   "profile.zoneTab.maxHr": "Max. HF",
   "profile.zoneTab.reserve": "HF-Reserve",

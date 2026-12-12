@@ -6,7 +6,7 @@ const profile = {
   "profile.subtitle": "The identity, body metrics and training thresholds COROS holds for your account — and the zones it derives from them.",
   "profile.updated": "COROS profile updated.",
   "profile.updatedAt": "Updated {time}",
-  "profile.connectBody": "Your profile is read from the Training Hub session, so sign in before this screen has anything to show.",
+  "profile.connectBody": "Your profile is read from your Training Hub session. Sign in to see it here.",
   "profile.loadFailed": "Could not load your profile",
   "profile.reading": "Reading your COROS profile…",
   "profile.athlete": "COROS athlete",
@@ -35,7 +35,7 @@ const profile = {
   "profile.maxHrField": "Max heart rate (bpm)",
   "profile.restingHrField": "Resting heart rate (bpm)",
   "profile.lthrField": "Lactate threshold heart rate (bpm)",
-  "profile.zoneModelNote": "Switching the zone model makes COROS rebuild your heart-rate zones around that model's anchor — max and resting heart rate, or LTHR for lactate threshold. Threshold pace and FTP stay COROS-calculated and are not editable here.",
+  "profile.zoneModelNote": "Switching the zone model makes COROS rebuild your heart rate zones around that model's anchor — max and resting heart rate, or LTHR for lactate threshold. Threshold pace and FTP are calculated by COROS and cannot be edited here.",
   "profile.maxHr": "Max HR",
   "profile.restingHr": "Resting HR",
   "profile.thresholdPace": "Threshold pace",
@@ -49,7 +49,7 @@ const profile = {
   "profile.temperature": "Temperature",
   "profile.celsius": "Celsius",
   "profile.fahrenheit": "Fahrenheit",
-  "profile.unitsNote": "Both are your COROS account settings, and both are what Heracles Records shows too — changing them here turns over every distance, pace, elevation, weight and temperature in the app, on your watch and in the COROS apps.",
+  "profile.unitsNote": "Both are COROS account settings, and Heracles Records follows them too — changing them here switches every distance, pace, elevation, weight and temperature in this app, on your watch and in the COROS apps.",
   "profile.save": "Save to COROS",
   "profile.zoneTab.maxHr": "Max HR",
   "profile.zoneTab.reserve": "HR reserve",
@@ -64,8 +64,8 @@ const profile = {
   "profile.zones.zone": "Zone",
   "profile.zones.share": "Share",
   "profile.zones.boundary": "Boundary",
-  "profile.zones.dotted": "Dotted tab is the model your zones are built from: {model}.",
-  "profile.zones.noModel": "COROS has not set a heart-rate zone model for this account.",
+  "profile.zones.dotted": "The dotted tab is the model your zones are built from: {model}.",
+  "profile.zones.noModel": "COROS has not set a heart rate zone model for this account.",
 };
 
 export default profile;

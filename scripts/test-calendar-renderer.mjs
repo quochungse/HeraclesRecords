@@ -732,7 +732,7 @@ async function main() {
     assert.equal(draft.name, "Easy run, relaxed");
     assert.deepEqual(draft.nodes, occurrence.draft.nodes, "the untouched step goes back as it was read");
     assert.ok(
-      (await harness("calls", "prop:onMessage")).some((call) => call.args[0] === "Updated scheduled occurrence in COROS."),
+      (await harness("calls", "prop:onMessage")).some((call) => call.args[0] === "Scheduled workout updated in COROS."),
       "the update is reported"
     );
     assert.equal(await harness("exists", ".calendar-modal-builder"), false, "and the builder closes");

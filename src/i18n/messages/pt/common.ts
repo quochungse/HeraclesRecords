@@ -25,7 +25,7 @@ const common: CommonMessages = {
   "sport.strength": "Força",
   "sport.other": "Outros",
   "common.connectFirst.title": "Conecte o COROS primeiro",
-  "common.connectFirst.body": "O login no COROS fica na Visão geral. Conecte lá e suas atividades e os detalhes delas carregam aqui.",
+  "common.connectFirst.body": "O login no COROS fica na Visão geral. Entre por lá e suas atividades, com todos os detalhes, aparecem aqui.",
   "common.openOverview": "Abrir Visão geral",
   "common.loading": "Carregando…",
   "common.showMore": "Ver mais",

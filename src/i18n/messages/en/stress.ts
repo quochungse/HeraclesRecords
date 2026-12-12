@@ -3,7 +3,7 @@ import type { Translation } from "../../types.ts";
 /** The Stress level screen, and the day list and words Heart rate shares with it. */
 const stress = {
   "stress.title": "Stress level",
-  "stress.connectBody": "Stress comes from your COROS account. Signing in lives on Overview; connect there and your days load here.",
+  "stress.connectBody": "Stress comes from your COROS account. Sign in on Overview, and your days load here.",
   "stress.loadingDays": "Loading days…",
   "stress.noDays": "No days on file",
   "stress.daysOnFile_one": "{count} day on file since {since}",
@@ -12,7 +12,7 @@ const stress = {
   "stress.updatedAt": "updated {time}",
   "stress.refreshing": "Refreshing stress",
   "stress.refresh": "Refresh stress",
-  "stress.corosError": "COROS did not answer: {error}. Showing what is already on this machine.",
+  "stress.corosError": "COROS did not answer: {error}. Showing what is already on this computer.",
   "stress.recent": "Recent days",
   "stress.today": "Today",
   "stress.level.relaxed": "Relaxed",
@@ -56,7 +56,7 @@ const stress = {
   "stress.trend.avgStress": "Avg stress",
   "stress.trend.avgStressAll": "Avg stress, all time",
   "stress.trend.average": "Average stress",
-  "stress.trend.highPerDay": "High a day",
+  "stress.trend.highPerDay": "High per day",
   "stress.trend.highNote": "76 and above",
   "stress.trend.ofMeasured": "of measured time",
   "stress.trend.noEarlier": "no earlier period on file",

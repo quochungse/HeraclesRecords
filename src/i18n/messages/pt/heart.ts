@@ -2,7 +2,7 @@ import type { HeartMessages } from "../en/heart.ts";
 
 const heart: HeartMessages = {
   "heart.title": "Frequência cardíaca",
-  "heart.connectBody": "A frequência cardíaca vem da sua conta COROS. O login fica na Visão geral; conecte-se lá e seus dias aparecem aqui.",
+  "heart.connectBody": "A frequência cardíaca vem da sua conta COROS. Entre pela Visão geral e seus dias aparecem aqui.",
   "heart.refreshing": "Atualizando a frequência cardíaca",
   "heart.refresh": "Atualizar a frequência cardíaca",
   "heart.list.meta": "Média {avg} · repouso {resting}",

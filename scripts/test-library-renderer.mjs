@@ -1297,7 +1297,7 @@ async function main() {
 
     assert.deepEqual(
       await textOf(".plan-calendar-summary small"),
-      ["sessions to add", "Week 1 starts", "day already holds a workout"],
+      ["sessions to add", "Week 1 starts", "day already has a workout"],
       "what goes on, from which Monday, and how many days it shares"
     );
     assert.deepEqual(await textOf(".plan-calendar-summary strong").then((values) => [values[0], values[2]]), ["2", "1"]);

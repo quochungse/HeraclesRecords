@@ -15,7 +15,7 @@ const common: CommonMessages = {
   "common.details": "Detalles",
   "common.hide": "Ocultar",
   "common.beta": "Beta",
-  "common.newCount": "{count} nuevos",
+  "common.newCount": "{count} sin ver",
 
   "sport.run": "Carrera",
   "sport.bike": "Ciclismo",
@@ -25,7 +25,7 @@ const common: CommonMessages = {
   "sport.strength": "Fuerza",
   "sport.other": "Otros",
   "common.connectFirst.title": "Conecta COROS primero",
-  "common.connectFirst.body": "El inicio de sesión de COROS está en Resumen. Conéctate allí y tus actividades y su detalle se cargarán aquí.",
+  "common.connectFirst.body": "Inicia sesión en COROS desde Resumen y tus actividades aparecerán aquí con todo su detalle.",
   "common.openOverview": "Abrir Resumen",
   "common.loading": "Cargando…",
   "common.showMore": "Ver más",

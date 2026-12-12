@@ -28,12 +28,12 @@ const nav: NavMessages = {
   "nav.settings": "Paramètres",
 
   "nav.primary": "Navigation principale",
-  "nav.coachResponding": "Le Mentor est en train de répondre",
+  "nav.coachResponding": "Mentor est en train de répondre",
   "nav.collapse": "Réduire la barre latérale",
   "nav.expand": "Développer la barre latérale",
   "nav.closeNavigation": "Fermer la navigation",
   "nav.startupSet": "Au prochain lancement, l’app s’ouvrira sur {view}.",
-  "nav.update.downloading": "Téléchargement de la mise à jour {percent} %",
+  "nav.update.downloading": "Téléchargement de la mise à jour : {percent} %",
   "nav.update.installing": "Installation de la mise à jour",
   "nav.update.ready": "Mise à jour prête : redémarrez pour l’installer",
 };

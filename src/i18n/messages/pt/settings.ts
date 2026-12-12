@@ -1,7 +1,7 @@
 import type { SettingsMessages } from "../en/settings.ts";
 
 const settings: SettingsMessages = {
-  "settings.about.tagline": "Companheiro não oficial do COROS para analisar seus treinos.",
+  "settings.about.tagline": "App não oficial para analisar seus treinos do COROS.",
   "settings.about.website": "Site",
   "settings.about.reportIssue": "Relatar um problema",
   "settings.about.coffee": "Me pague um café",
@@ -12,10 +12,10 @@ const settings: SettingsMessages = {
 
   "settings.navigation.title": "Navegação",
   "settings.navigation.description": "Onde o app abre e quais esportes aparecem na barra lateral.",
-  "settings.opensOn.title": "Abrir em",
-  "settings.opensOn.detail": "A tela mostrada sempre que o app é iniciado.",
+  "settings.opensOn.title": "Tela inicial",
+  "settings.opensOn.detail": "A tela que aparece sempre que você abre o app.",
   "settings.sportScreens.title": "Telas de esporte",
-  "settings.sportScreens.detail": "Cada uma aparece com seu primeiro treino desse esporte. O que você ativar ou desativar aqui fica como escolheu.",
+  "settings.sportScreens.detail": "Cada uma aparece com seu primeiro treino do esporte. O que você ativar ou desativar aqui fica do jeito que você deixou.",
   "settings.sportScreens.hevy": "Os treinos do Hevy só aparecem em Força.",
 
   "settings.appearance.title": "Aparência",
@@ -33,7 +33,7 @@ const settings: SettingsMessages = {
   "settings.activityColors.colorFor": "Cor de {sport}",
 
   "settings.connections.title": "Conexões",
-  "settings.connections.description": "Contas e serviços com que o Heracles Records se conecta por você.",
+  "settings.connections.description": "Contas e serviços que o Heracles Records usa em seu nome.",
   "settings.coros.title": "Conta COROS",
   "settings.coros.notConnectedAs": "Não conectado. Entre como {email} para sincronizar atividades e treinos.",
   "settings.coros.notConnected": "Não conectado. Entre para sincronizar atividades e treinos.",
@@ -52,16 +52,16 @@ const settings: SettingsMessages = {
   "palette.gold.label": "Ouro de Hércules",
   "palette.gold.description": "Ouro polido, conquistado um trabalho de cada vez.",
   "palette.teal.label": "Verde-azulado original",
-  "palette.teal.description": "Água funda e calma para os quilômetros constantes.",
+  "palette.teal.description": "Água funda e calma para os quilômetros tranquilos.",
   "palette.indigo.label": "Índigo",
-  "palette.indigo.description": "O azul das corridas noturnas, suave para os olhos no escuro.",
+  "palette.indigo.description": "O azul das corridas noturnas, suave para os olhos.",
   "palette.rose.label": "Rosa",
-  "palette.rose.description": "O rubor quente de um esforço pesado.",
+  "palette.rose.description": "O calor de um esforço intenso.",
   "palette.sky.label": "Céu",
-  "palette.sky.description": "Um céu limpo de manhã, nítido no modo claro.",
+  "palette.sky.description": "Céu limpo de manhã, nítido no modo claro.",
 
   "report.title": "Relatar um problema",
-  "report.body": "Os problemas são relatados no GitHub. Se algo falhou, copie primeiro o registro de erros e cole no relato. Ele traz os erros recentes e dados do app, sem credenciais, endereços de e-mail ou caminhos locais, e não sai deste computador até você colar.",
+  "report.body": "Os relatos ficam no GitHub. Se algo deu errado, copie antes o registro de erros e cole no relato. Ele traz os erros recentes e dados do app, sem credenciais, e-mails nem caminhos locais, e não sai deste computador até você colar.",
   "report.none": "Nenhum erro registrado nos últimos 7 dias.",
   "report.count_one": "{count} erro registrado nos últimos 7 dias.",
   "report.count_other": "{count} erros registrados nos últimos 7 dias.",
@@ -70,7 +70,7 @@ const settings: SettingsMessages = {
   "report.copyFailed": "Não foi possível copiar o registro de erros. Tente de novo.",
   "report.copy": "Copiar registro de erros",
   "report.copied": "Copiado",
-  "report.notPersistent": "Não foi possível salvar o registro no disco, então ele só tem esta sessão.",
+  "report.notPersistent": "Não foi possível salvar o registro no disco; ele só guarda o que aconteceu desde que o app abriu.",
   "report.open": "Relatar no GitHub",
 
   "update.button": "Atualizações",

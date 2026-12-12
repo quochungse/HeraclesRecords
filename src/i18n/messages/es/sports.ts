@@ -52,7 +52,7 @@ const sports: SportsMessages = {
   "sports.code.905": "Pilates",
   "sports.code.906": "Boxeo",
   "sports.code.1000": "Bádminton",
-  "sports.code.1001": "Pimpón",
+  "sports.code.1001": "Tenis de mesa",
   "sports.code.1002": "Baloncesto",
   "sports.code.1003": "Fútbol",
   "sports.code.1004": "Pickleball",

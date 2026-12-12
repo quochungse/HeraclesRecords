@@ -2,7 +2,7 @@ import type { NavMessages } from "../en/nav.ts";
 
 const nav: NavMessages = {
   "nav.section.health": "Saúde",
-  "nav.section.plan": "Planejar",
+  "nav.section.plan": "Planejamento",
   "nav.section.history": "Diário de treino",
   "nav.section.journey": "Sua jornada",
 
@@ -32,7 +32,7 @@ const nav: NavMessages = {
   "nav.collapse": "Recolher barra lateral",
   "nav.expand": "Expandir barra lateral",
   "nav.closeNavigation": "Fechar navegação",
-  "nav.startupSet": "Na próxima vez, o app vai abrir em {view}.",
+  "nav.startupSet": "Da próxima vez, o app abre em {view}.",
   "nav.update.downloading": "Baixando atualização {percent}%",
   "nav.update.installing": "Instalando atualização",
   "nav.update.ready": "Atualização pronta — reinicie para instalar",

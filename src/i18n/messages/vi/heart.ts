@@ -2,7 +2,7 @@ import type { HeartMessages } from "../en/heart.ts";
 
 const heart: HeartMessages = {
   "heart.title": "Nhịp tim",
-  "heart.connectBody": "Nhịp tim lấy từ tài khoản COROS của bạn. Việc đăng nhập nằm ở Tổng quan; kết nối ở đó rồi các ngày sẽ hiện ở đây.",
+  "heart.connectBody": "Nhịp tim lấy từ tài khoản COROS. Đăng nhập ở mục Tổng quan, các ngày sẽ hiện ở đây.",
   "heart.refreshing": "Đang làm mới nhịp tim",
   "heart.refresh": "Làm mới nhịp tim",
   "heart.list.meta": "TB {avg} · nghỉ {resting}",
@@ -31,8 +31,8 @@ const heart: HeartMessages = {
   "heart.sessions.avgMax": "TB {avg} · tối đa {max} bpm",
   "heart.sessions.avg": "TB {avg} bpm",
   "heart.sessions.loading": "Đang đọc nhịp tim của buổi tập…",
-  "heart.sessions.noZones": "COROS không lưu zone nhịp tim cho buổi tập này.",
-  "heart.sessions.zonesAria": "Thời gian ở từng zone nhịp tim, {name}",
+  "heart.sessions.noZones": "COROS không ghi vùng nhịp tim cho buổi tập này.",
+  "heart.sessions.zonesAria": "Thời gian ở từng vùng nhịp tim, {name}",
   "heart.tip.range": "HR",
   "heart.tip.average": "Trung bình",
   "heart.tip.highest": "Cao nhất",
@@ -46,10 +46,10 @@ const heart: HeartMessages = {
   "heart.exercise.sessions_one": "{count} buổi tập",
   "heart.exercise.sessions_other": "{count} buổi tập",
   "heart.exercise.easy": "Nhẹ",
-  "heart.exercise.easyNote": "thời gian ở các zone nhẹ của bạn",
+  "heart.exercise.easyNote": "thời gian, ở các vùng nhẹ",
   "heart.exercise.hard": "Nặng",
-  "heart.exercise.hardNote": "thời gian ở các zone nặng của bạn",
-  "heart.exercise.none": "Không buổi tập nào trong giai đoạn này có zone nhịp tim.",
+  "heart.exercise.hardNote": "thời gian, ở các vùng nặng",
+  "heart.exercise.none": "Không buổi tập nào trong khoảng này có vùng nhịp tim.",
 };
 
 export default heart;

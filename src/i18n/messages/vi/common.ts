@@ -25,7 +25,7 @@ const common: CommonMessages = {
   "sport.strength": "Sức mạnh",
   "sport.other": "Khác",
   "common.connectFirst.title": "Hãy kết nối COROS trước",
-  "common.connectFirst.body": "Đăng nhập COROS nằm ở trang Tổng quan. Kết nối ở đó, rồi các hoạt động và chi tiết của chúng sẽ tải ở đây.",
+  "common.connectFirst.body": "Bạn đăng nhập COROS ở mục Tổng quan. Kết nối xong, hoạt động và chi tiết sẽ hiện ở đây.",
   "common.openOverview": "Mở Tổng quan",
   "common.loading": "Đang tải…",
   "common.showMore": "Xem thêm",

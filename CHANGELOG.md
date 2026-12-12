@@ -9,8 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### What's new
 - **Dots for what is new** - a new session puts a dot on its sport's screen in the sidebar (on Activities when its sport has no screen there), a new personal record on Personal Records, and a new place on Where you've been. Opening the screen clears it, and opening Activities clears every session's.
+- **A step's note, in full** - the Calendar, the plan reader, the Training Library and the workout view show each step's note under its figures. A strength exercise or HYROX station with a note of its own shows it in the COROS app too.
+
+### Changed
+- Every language reads as its own sports apps write it, not word for word from the English: shorter labels, plainer sentences, one word for one thing throughout.
+- The sign-in screen names the app Heracles Records for COROS, with its new line: "From labour to legend."
+- The watch shows only a step's name, so Mentor puts the one cue that matters during a step into the name, and adds a note to a movement it names in its own words.
 
 ### Fixed
+- A COROS strength movement is named as COROS's own app names it: Decline Weighted Crunch no longer reads "Lower Oblique Load Roll" in the exercise picker, and a search for it finds it. The lying glute bridge counts in Heracles Training Load like a bridge instead of being left out as a stretch.
 - What you have seen on the Timeline or the Twelve Labours on one computer is no longer still new on the other: the other computer clears it as soon as sync brings it, rather than at its next start, and closing the app right after looking no longer keeps it from going out.
 
 ## [1.6.2] - 2026-12-04

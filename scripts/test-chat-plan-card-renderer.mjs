@@ -1247,7 +1247,7 @@ async function main() {
   await waitFor(async () => !(await harness("exists", ".chat-step-trail")), "the trail goes with the turn");
   await waitFor(() => harness("exists", ".chat-creation-card[data-draft-id='brief-2-v1'], .chat-creation-card"), "the plan's card lands");
   await waitFor(
-    async () => /sessions are written to this outline/.test((await harness("text", ".chat-outline-card")) ?? ""),
+    async () => /sessions are written from this outline/.test((await harness("text", ".chat-outline-card")) ?? ""),
     "the outline hands over to the plan"
   );
   assert.equal(

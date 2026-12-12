@@ -368,7 +368,7 @@ for (const sport of ["run", "bike", "swim", "strength", "hyrox"]) {
   );
   assert.equal(
     builderRowValidationMessage({ ...bench, sets: "5" }, "strength", [], true, "metric"),
-    "Wait for the COROS exercise catalog to finish loading.",
+    "Wait for the COROS exercise library to finish loading.",
     "a changed one is checked as Create workout checks it"
   );
 }

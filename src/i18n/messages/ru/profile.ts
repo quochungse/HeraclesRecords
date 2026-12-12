@@ -2,12 +2,12 @@ import type { ProfileMessages } from "../en/profile.ts";
 
 const profile: ProfileMessages = {
   "profile.eyebrow": "Аккаунт COROS",
-  "profile.subtitle": "Личные данные, параметры тела и тренировочные пороги, которые COROS хранит в вашем аккаунте, — и зоны, рассчитанные по ним.",
+  "profile.subtitle": "Личные данные, параметры тела и тренировочные пороги из аккаунта COROS — и зоны, рассчитанные по ним.",
   "profile.updated": "Профиль COROS обновлён.",
   "profile.updatedAt": "Обновлено {time}",
-  "profile.connectBody": "Профиль читается из сессии Training Hub, поэтому сначала войдите — иначе здесь нечего показать.",
+  "profile.connectBody": "Профиль загружается из COROS Training Hub. Войдите, чтобы он появился здесь.",
   "profile.loadFailed": "Не удалось загрузить профиль",
-  "profile.reading": "Чтение профиля COROS…",
+  "profile.reading": "Загрузка профиля COROS…",
   "profile.athlete": "Спортсмен COROS",
   "profile.noEmail": "Почта не указана",
   "profile.id": "ID {id}",
@@ -38,7 +38,7 @@ const profile: ProfileMessages = {
   "profile.maxHrField": "Максимальный пульс (уд/мин)",
   "profile.restingHrField": "Пульс в покое (уд/мин)",
   "profile.lthrField": "Пульс на лактатном пороге (уд/мин)",
-  "profile.zoneModelNote": "При смене модели зон COROS заново строит ваши пульсовые зоны от опорной точки этой модели — максимального пульса и пульса в покое или ПАНО для лактатного порога. Пороговый темп и FTP рассчитывает COROS, здесь их изменить нельзя.",
+  "profile.zoneModelNote": "При смене модели COROS пересчитает пульсовые зоны от её опорных значений: максимального пульса и пульса в покое или пульса на лактатном пороге. Пороговый темп и FTP рассчитывает COROS, здесь их не изменить.",
   "profile.maxHr": "Макс. пульс",
   "profile.restingHr": "Пульс в покое",
   "profile.thresholdPace": "Пороговый темп",
@@ -52,7 +52,7 @@ const profile: ProfileMessages = {
   "profile.temperature": "Температура",
   "profile.celsius": "Цельсий",
   "profile.fahrenheit": "Фаренгейт",
-  "profile.unitsNote": "Это настройки вашего аккаунта COROS, и Heracles Records показывает данные так же: если изменить их здесь, поменяются все дистанции, темп, высоты, вес и температура в приложении, на часах и в приложениях COROS.",
+  "profile.unitsNote": "Это настройки аккаунта COROS, и Heracles Records следует им. Если изменить их здесь, дистанция, темп, высота, вес и температура поменяются везде: в приложении, на часах и в приложениях COROS.",
   "profile.save": "Сохранить в COROS",
   "profile.zoneTab.maxHr": "Макс. пульс",
   "profile.zoneTab.reserve": "Резерв пульса",
@@ -68,7 +68,7 @@ const profile: ProfileMessages = {
   "profile.zones.share": "Доля",
   "profile.zones.boundary": "Граница",
   "profile.zones.dotted": "Вкладка с точкой — модель, по которой построены ваши зоны: {model}.",
-  "profile.zones.noModel": "COROS не задал для этого аккаунта модель пульсовых зон.",
+  "profile.zones.noModel": "В аккаунте COROS не выбрана модель пульсовых зон.",
 };
 
 export default profile;

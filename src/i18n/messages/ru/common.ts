@@ -25,7 +25,7 @@ const common: CommonMessages = {
   "sport.strength": "Силовые",
   "sport.other": "Другое",
   "common.connectFirst.title": "Сначала подключите COROS",
-  "common.connectFirst.body": "Вход в COROS находится в разделе «Обзор». Подключитесь там, и ваши активности с подробностями загрузятся здесь.",
+  "common.connectFirst.body": "Вход в COROS — в разделе «Обзор». Подключитесь там, и здесь появятся активности с подробностями.",
   "common.openOverview": "Открыть «Обзор»",
   "common.loading": "Загрузка…",
   "common.showMore": "Показать ещё",

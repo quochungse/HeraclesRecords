@@ -8,7 +8,7 @@ const sports: SportsMessages = {
   "sports.code.103": "トラックラン",
   "sports.code.104": "ハイキング",
   "sports.code.105": "登山",
-  "sports.code.106": "クライム",
+  "sports.code.106": "クライミング",
   "sports.code.200": "バイク",
   "sports.code.201": "室内バイク",
   "sports.code.202": "ロード E バイク",

@@ -79,7 +79,7 @@ const sports: SportsMessages = {
   "sports.code.10001": "多项运动",
   "sports.code.10002": "滑雪登山",
   "sports.code.10003": "多段攀登",
-  "sports.code.65535": "所有运动",
+  "sports.code.65535": "全部运动",
 };
 
 export default sports;

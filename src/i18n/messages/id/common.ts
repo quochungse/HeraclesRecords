@@ -25,7 +25,7 @@ const common: CommonMessages = {
   "sport.strength": "Latihan beban",
   "sport.other": "Lainnya",
   "common.connectFirst.title": "Hubungkan COROS dulu",
-  "common.connectFirst.body": "Masuk ke COROS ada di Ringkasan. Hubungkan di sana, lalu aktivitas Anda beserta detailnya dimuat di sini.",
+  "common.connectFirst.body": "Masuk ke COROS dilakukan dari Ringkasan. Hubungkan di sana, lalu aktivitas Anda beserta detailnya akan muncul di sini.",
   "common.openOverview": "Buka Ringkasan",
   "common.loading": "Memuat…",
   "common.showMore": "Tampilkan lebih banyak",

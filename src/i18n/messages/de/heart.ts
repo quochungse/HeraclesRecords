@@ -2,7 +2,7 @@ import type { HeartMessages } from "../en/heart.ts";
 
 const heart: HeartMessages = {
   "heart.title": "Herzfrequenz",
-  "heart.connectBody": "Die Herzfrequenz kommt aus deinem COROS-Konto. Die Anmeldung findest du unter Übersicht; verbinde dich dort, dann erscheinen deine Tage hier.",
+  "heart.connectBody": "Die Herzfrequenz kommt aus deinem COROS-Konto. Die Anmeldung findest du in der Übersicht. Verbinde dich dort, dann erscheinen hier deine Tage.",
   "heart.refreshing": "Herzfrequenz wird aktualisiert",
   "heart.refresh": "Herzfrequenz aktualisieren",
   "heart.list.meta": "Ø {avg} · Ruhe {resting}",
@@ -38,7 +38,7 @@ const heart: HeartMessages = {
   "heart.tip.highest": "Höchste",
   "heart.tip.time": "Zeit",
   "heart.trend.title": "Tagesherzfrequenz",
-  "heart.trend.wholeDay": "Einheiten eingeschlossen",
+  "heart.trend.wholeDay": "inkl. Einheiten",
   "heart.trend.lowest": "Niedrigste",
   "heart.trend.range": "Niedrigste bis höchste",
   "heart.exercise.title": "Herzfrequenz beim Training",

@@ -636,7 +636,7 @@ async function main() {
       "a pause that happened while the window was closed still has to show"
     );
     assert.match(banner, /Every analysis is paused/);
-    assert.match(banner, /login code/, "and say what has to happen");
+    assert.match(banner, /verification code/, "and say what has to happen");
 
     await harness("clickText", ".coach-analysis-banner button", "Resume");
     await waitFor(
@@ -864,7 +864,7 @@ async function main() {
     assert.match(banner, /token budget ran out/);
     assert.doesNotMatch(
       banner,
-      /login code/,
+      /verification code/,
       "and must not offer the 2FA advice for a problem that is not 2FA"
     );
     await assertQuietConsole("the budget banner");

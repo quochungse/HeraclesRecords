@@ -2,7 +2,7 @@ import type { StressMessages } from "../en/stress.ts";
 
 const stress: StressMessages = {
   "stress.title": "Niveau de stress",
-  "stress.connectBody": "Le stress provient de votre compte COROS. La connexion se fait depuis Vue d’ensemble ; connectez-vous-y et vos journées s’afficheront ici.",
+  "stress.connectBody": "Vos données de stress viennent de votre compte COROS. Connectez-vous depuis la Vue d’ensemble, et vos journées s’afficheront ici.",
   "stress.loadingDays": "Chargement des journées…",
   "stress.noDays": "Aucune journée enregistrée",
   "stress.daysOnFile_one": "{count} journée enregistrée depuis le {since}",
@@ -20,7 +20,7 @@ const stress: StressMessages = {
   "stress.level.high": "Élevé",
   "stress.list.aria": "Journées",
   "stress.list.meta": "{measured} mesuré · élevé {high}",
-  "stress.list.metaToday": "Dernière {time} · {measured} jusqu’ici",
+  "stress.list.metaToday": "Dernière mesure {time} · {measured} jusqu’ici",
   "stress.list.metaTodayNone": "Pas encore de mesure",
   "stress.list.noReadings": "Aucune mesure",
   "stress.list.noneShort": "Aucune journée à afficher.",
@@ -34,7 +34,7 @@ const stress: StressMessages = {
   "stress.detail.measuredSoFar": "Mesuré {duration} jusqu’ici",
   "stress.detail.readings_one": "{count} mesure, une toutes les 5 min",
   "stress.detail.readings_other": "{count} mesures, une toutes les 5 min",
-  "stress.detail.nothingMeasured": "Aucun stress n’a été mesuré ce jour-là.",
+  "stress.detail.nothingMeasured": "Aucune mesure de stress ce jour-là.",
   "stress.detail.note": "COROS ne mesure le stress que lorsque vous êtes immobile. Les pointillés correspondent à vos séances et aux heures où la montre n’était pas à votre poignet.",
   "stress.figure.peak": "Pic",
   "stress.figure.peakAt": "à {time}",

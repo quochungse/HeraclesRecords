@@ -20,16 +20,16 @@ const units: UnitsMessages = {
   "units.category.speed": "Tốc độ",
   "units.weekly.unattributed": "Chưa phân loại",
   "units.weekly.distanceUnit": "Quãng đường ({unit})",
-  "units.exercises_one": "{count} bài",
-  "units.exercises_other": "{count} bài",
+  "units.exercises_one": "{count} động tác",
+  "units.exercises_other": "{count} động tác",
   "units.load.pair": "Heracles TL {heracles} · COROS TL {coros}",
   "units.load.estimate": "Ước lượng: không đọc được từng hiệp",
   "units.load.pending": "Chưa tính: đang tải các hiệp của buổi tập",
-  "units.load.planned": "Ước lượng từ các hiệp trong kế hoạch",
-  "units.load.plannedFromLength": "Ước lượng từ thời lượng kế hoạch: kế hoạch không ghi hiệp nào",
+  "units.load.planned": "Ước lượng theo các hiệp dự kiến",
+  "units.load.plannedFromLength": "Ước lượng theo thời lượng dự kiến: bài tập không ghi hiệp nào",
   "units.load.pairFigure": "Heracles {heracles} · COROS {coros}",
   "units.load.rangePair": "Mức đề xuất: Heracles {heracles} · COROS {coros}",
-  "units.load.fitnessPartial": "Ước tính: một số buổi sức mạnh vẫn đang tải dữ liệu hiệp",
+  "units.load.fitnessPartial": "Ước tính: một số buổi sức mạnh vẫn đang tải các hiệp",
 };
 
 export default units;

@@ -2,7 +2,7 @@ import type { SleepMessages } from "../en/sleep.ts";
 
 const sleep: SleepMessages = {
   "sleep.title": "Sommeil",
-  "sleep.connectBody": "Le sommeil provient de votre compte COROS. La connexion se fait depuis Vue d’ensemble ; connectez-vous-y et vos nuits s’afficheront ici.",
+  "sleep.connectBody": "Vos données de sommeil viennent de votre compte COROS. Connectez-vous depuis la Vue d’ensemble, et vos nuits s’afficheront ici.",
   "sleep.loadingNights": "Chargement des nuits…",
   "sleep.noNights": "Aucune nuit enregistrée",
   "sleep.nightsOnFile_one": "{count} nuit enregistrée",
@@ -69,8 +69,8 @@ const sleep: SleepMessages = {
   "sleep.donut.total": "Temps total",
   "sleep.trend.reading": "Lecture de vos nuits…",
   "sleep.trend.noneShort": "Pas assez de nuits pour une tendance.",
-  "sleep.trend.none": "Une tendance demande plus d’une nuit. Continuez à synchroniser, elle se remplira ici.",
-  "sleep.trend.asleep": "Endormi",
+  "sleep.trend.none": "Il faut plus d’une nuit pour une tendance. Elle se construira au fil des synchronisations.",
+  "sleep.trend.asleep": "Sommeil",
   "sleep.trend.score": "Score",
   "sleep.trend.caption": "Cliquez sur une barre pour ouvrir cette nuit",
   "sleep.trend.showing": "affichage du {day}",

@@ -15,7 +15,7 @@ const common: CommonMessages = {
   "common.details": "Détails",
   "common.hide": "Masquer",
   "common.beta": "Bêta",
-  "common.newCount": "{count} nouveau(x)",
+  "common.newCount": "Nouveautés : {count}",
 
   "sport.run": "Course à pied",
   "sport.bike": "Vélo",
@@ -25,7 +25,7 @@ const common: CommonMessages = {
   "sport.strength": "Musculation",
   "sport.other": "Autres",
   "common.connectFirst.title": "Connectez d’abord COROS",
-  "common.connectFirst.body": "La connexion à COROS se fait depuis la Vue d’ensemble. Connectez-vous-y et vos activités et leur détail se chargeront ici.",
+  "common.connectFirst.body": "La connexion à COROS se fait depuis la Vue d’ensemble. Une fois connecté, vos activités et leur détail s’afficheront ici.",
   "common.openOverview": "Ouvrir la Vue d’ensemble",
   "common.loading": "Chargement…",
   "common.showMore": "Afficher plus",

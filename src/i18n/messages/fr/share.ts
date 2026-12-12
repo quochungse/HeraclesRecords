@@ -38,7 +38,7 @@ const share: ShareMessages = {
   "share.color.sky": "Ciel",
   "share.plain.any": "Toute couleur…",
   "share.plain.gradient": "Dégradé",
-  "share.plain.gradientHint": "Plus clair en haut, plus profond en bas",
+  "share.plain.gradientHint": "Plus clair en haut, plus foncé en bas",
   "share.section.route": "Tracé",
   "share.route.show": "Afficher le tracé",
   "share.route.style": "Couleur du tracé",
@@ -97,16 +97,16 @@ const share: ShareMessages = {
   "share.drag.route": "Faites glisser le tracé pour le déplacer",
   "share.copy": "Copier l’image",
   "share.save": "Enregistrer en JPG…",
-  "share.copied": "Image copiée. Collez-la là où vous partagez.",
+  "share.copied": "Image copiée. Collez-la où vous voulez la partager.",
   "share.saved": "Image enregistrée dans {path}.",
   "share.failed": "Impossible de créer l’image.",
-  "share.footNote": "Les textes et les unités suivent les Réglages.",
+  "share.footNote": "Les textes et les unités suivent les Paramètres.",
   "share.drag.figure": "Faites glisser la carte musculaire pour la déplacer",
   "share.place.reset": "Réinitialiser",
   "share.discard.title": "Abandonner cette image ?",
   "share.discard.body": "Vous ne l’avez ni copiée ni enregistrée. Vos choix sont retenus, mais pas la photo, le nom saisi ni le tracé ou la carte musculaire déplacés.",
   "share.discard.confirm": "Abandonner",
-  "share.discard.keep": "Continuer"
+  "share.discard.keep": "Continuer à modifier"
 };
 
 export default share;

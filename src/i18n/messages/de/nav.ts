@@ -28,7 +28,7 @@ const nav: NavMessages = {
   "nav.settings": "Einstellungen",
 
   "nav.primary": "Hauptnavigation",
-  "nav.coachResponding": "Der Mentor antwortet gerade",
+  "nav.coachResponding": "Mentor antwortet gerade",
   "nav.collapse": "Seitenleiste einklappen",
   "nav.expand": "Seitenleiste ausklappen",
   "nav.closeNavigation": "Navigation schließen",

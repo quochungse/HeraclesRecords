@@ -855,8 +855,8 @@ async function main() {
     };
     const askedHere = await failureFor(here);
     assert.match(askedHere, /didn't answer this/, "asked here: nothing is answering it");
-    assert.doesNotMatch(askedHere, /another device/);
-    assert.match(await failureFor(there), /answering on another device/, "asked there, a minute ago: it may be");
+    assert.doesNotMatch(askedHere, /another computer/);
+    assert.match(await failureFor(there), /answering on another computer/, "asked there, a minute ago: it may be");
   }
 
   console.log("chat transcript race tests passed");

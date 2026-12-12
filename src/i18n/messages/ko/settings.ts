@@ -1,17 +1,17 @@
 import type { SettingsMessages } from "../en/settings.ts";
 
 const settings: SettingsMessages = {
-  "settings.about.tagline": "훈련 분석을 위한 비공식 COROS 동반 앱.",
+  "settings.about.tagline": "COROS 비공식 훈련 분석 앱.",
   "settings.about.website": "웹사이트",
   "settings.about.reportIssue": "문제 신고",
   "settings.about.coffee": "커피 한 잔 사주기",
   "settings.about.upToDate": "최신 버전",
   "settings.about.readyToInstall": "설치 준비 완료",
   "settings.about.loadFailed": "앱 정보를 불러오지 못했습니다.",
-  "settings.footer": "Heracles Records {version} · 만든 사람 quochungse",
+  "settings.footer": "Heracles Records {version} · quochungse 제작",
 
-  "settings.navigation.title": "탐색",
-  "settings.navigation.description": "앱을 열 때 보일 화면과, 사이드바에 표시할 종목 화면.",
+  "settings.navigation.title": "화면 구성",
+  "settings.navigation.description": "앱을 열 때 보일 화면과 사이드바에 표시할 종목 화면.",
   "settings.opensOn.title": "시작 화면",
   "settings.opensOn.detail": "앱을 실행할 때마다 보이는 화면입니다.",
   "settings.sportScreens.title": "종목 화면",
@@ -21,7 +21,7 @@ const settings: SettingsMessages = {
   "settings.appearance.title": "화면 스타일",
   "settings.appearance.description": "언어, 색상 모드, 강조 색상, 종목별 색상.",
   "settings.language.title": "언어",
-  "settings.language.detail": "앱에 표시되는 언어입니다. 멘토는 사용자가 쓴 언어로 답합니다.",
+  "settings.language.detail": "앱에 표시되는 언어입니다. 멘토는 입력한 언어로 답합니다.",
   "settings.colorMode.title": "색상 모드",
   "settings.colorMode.detail": "다크 또는 라이트. 앱 전체에 적용됩니다.",
   "settings.colorMode.dark": "다크",
@@ -33,7 +33,7 @@ const settings: SettingsMessages = {
   "settings.activityColors.colorFor": "{sport} 색상",
 
   "settings.connections.title": "연결",
-  "settings.connections.description": "Heracles Records가 사용자를 대신해 연결하는 계정과 서비스.",
+  "settings.connections.description": "Heracles Records와 연결된 계정과 서비스.",
   "settings.coros.title": "COROS 계정",
   "settings.coros.notConnectedAs": "연결되지 않았습니다. {email}(으)로 로그인하면 활동과 운동을 동기화합니다.",
   "settings.coros.notConnected": "연결되지 않았습니다. 로그인하면 활동과 운동을 동기화합니다.",
@@ -47,7 +47,7 @@ const settings: SettingsMessages = {
   "settings.mcp.tools_one": "멘토가 쓸 수 있는 <b>도구 {count}개</b>.",
   "settings.mcp.tools_other": "멘토가 쓸 수 있는 <b>도구 {count}개</b>.",
   "settings.coachModels.title": "AI 모델 제공업체",
-  "settings.coachModels.none": "아직 연결된 것이 없습니다. 계정이나 API 키를 추가하면 코칭을 시작할 수 있습니다.",
+  "settings.coachModels.none": "아직 연결된 항목이 없습니다. 계정이나 API 키를 추가하면 멘토를 쓸 수 있습니다.",
 
   "palette.gold.label": "헤라클레스 골드",
   "palette.gold.description": "과업을 하나씩 이뤄 얻은, 윤이 나는 금빛.",
@@ -61,7 +61,7 @@ const settings: SettingsMessages = {
   "palette.sky.description": "맑은 아침 하늘. 라이트 모드에서 산뜻합니다.",
 
   "report.title": "문제 신고",
-  "report.body": "문제는 GitHub에서 신고받습니다. 무언가 실패했다면 먼저 오류 로그를 복사해 신고 내용에 붙여 넣어 주세요. 로그에는 최근 오류와 앱 정보가 담기며, 인증 정보와 이메일 주소, 로컬 경로는 제거되어 있습니다. 붙여 넣기 전까지는 이 컴퓨터 밖으로 나가지 않습니다.",
+  "report.body": "문제는 GitHub에서 신고받습니다. 오류가 났다면 먼저 오류 로그를 복사해 신고 내용에 붙여 넣어 주세요. 로그에는 최근 오류와 앱 정보가 담기며, 인증 정보와 이메일 주소, 로컬 경로는 제거되어 있습니다. 붙여 넣기 전까지는 이 컴퓨터 밖으로 나가지 않습니다.",
   "report.none": "최근 7일 동안 기록된 오류가 없습니다.",
   "report.count_one": "최근 7일 동안 오류 {count}건이 기록되었습니다.",
   "report.count_other": "최근 7일 동안 오류 {count}건이 기록되었습니다.",
@@ -70,7 +70,7 @@ const settings: SettingsMessages = {
   "report.copyFailed": "오류 로그를 복사하지 못했습니다. 다시 시도해 주세요.",
   "report.copy": "오류 로그 복사",
   "report.copied": "복사됨",
-  "report.notPersistent": "로그를 디스크에 저장하지 못해 이번 세션의 내용만 담겨 있습니다.",
+  "report.notPersistent": "로그를 디스크에 저장하지 못해 이번 실행 중의 기록만 담겨 있습니다.",
   "report.open": "GitHub에서 신고하기",
 
   "update.button": "업데이트",

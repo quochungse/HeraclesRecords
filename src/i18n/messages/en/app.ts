@@ -47,7 +47,7 @@ const app = {
   "app.coachModels.intro": "Connect the accounts and keys Mentor can run on. The provider it actually uses is picked in Mentor, from whatever is connected here.",
   "app.mcpServers.title": "MCP servers",
   "app.mcpServers.close": "Close MCP servers",
-  "app.mcpServers.intro": "Connect additional Model Context Protocol servers so Mentor can call their tools. Their tools appear alongside COROS, namespaced per server. Only add servers you trust, because tool descriptions and returned data are shared with the selected coach provider.",
+  "app.mcpServers.intro": "Connect more Model Context Protocol servers so Mentor can use their tools. They appear alongside COROS, grouped by server. Only add servers you trust: tool descriptions and returned data are shared with Mentor’s AI provider.",
   "app.map.street.label": "Street",
   "app.map.street.description": "Standard OpenStreetMap",
   "app.map.outdoors.label": "Outdoors",

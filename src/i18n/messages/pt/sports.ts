@@ -4,7 +4,7 @@ const sports: SportsMessages = {
   "sports.code.98": "Esporte personalizado",
   "sports.code.100": "Corrida",
   "sports.code.101": "Corrida indoor",
-  "sports.code.102": "Trail run",
+  "sports.code.102": "Corrida de trilha",
   "sports.code.103": "Corrida na pista",
   "sports.code.104": "Trilha",
   "sports.code.105": "Montanhismo",
@@ -28,7 +28,7 @@ const sports: SportsMessages = {
   "sports.code.600": "Luta",
   "sports.code.700": "Remo",
   "sports.code.701": "Remo indoor",
-  "sports.code.702": "Águas brancas",
+  "sports.code.702": "Águas bravas",
   "sports.code.704": "Águas calmas",
   "sports.code.705": "Windsurfe",
   "sports.code.706": "Speedsurf",
@@ -78,7 +78,7 @@ const sports: SportsMessages = {
   "sports.code.10000": "Triatlo",
   "sports.code.10001": "Multiesporte",
   "sports.code.10002": "Esqui de travessia",
-  "sports.code.10003": "Escalada de várias enfiadas",
+  "sports.code.10003": "Escalada multipitch",
   "sports.code.65535": "Todos os esportes",
 };
 

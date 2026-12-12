@@ -39,7 +39,7 @@ const share = {
   "share.color.sky": "Sky",
   "share.plain.any": "Any colour…",
   "share.plain.gradient": "Gradient",
-  "share.plain.gradientHint": "Lighter at the top, deeper at the foot",
+  "share.plain.gradientHint": "Lighter at the top, darker at the bottom",
   "share.section.route": "Route",
   "share.route.show": "Show route",
   "share.route.style": "Route colour",

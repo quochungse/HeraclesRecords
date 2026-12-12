@@ -6,7 +6,7 @@ const widget: WidgetMessages = {
   "widget.openApp": "Heracles Records を開いて更新してください。",
   "widget.recovery.fullIn": "完全回復まで {time}",
   "widget.sleep.noneYet": "昨夜のデータはまだ同期されていません。",
-  "widget.sleep.description": "昨夜の睡眠をステージごとに。",
+  "widget.sleep.description": "昨夜の睡眠を段階ごとに。",
   "widget.week.description": "今週のトレーニングと強度トレンド。",
   "widget.labours.description": "十二の功業の進み具合。",
   "widget.labours.complete": "{complete}/12 達成",
@@ -21,10 +21,10 @@ const widget: WidgetMessages = {
   "widget.training.none": "この期間のセッションはありません。",
   "widget.training.period": "期間",
   "widget.training.sportDescription": "このスポーツのセッション、距離、時間、負荷の合計。",
-  "widget.runningFitness.description": "COROSによるランニングフィットネスと、それを支える4つの能力。",
-  "widget.runningFitness.none": "COROSはまだランニングフィットネスを算出していません。",
-  "widget.runningEngine.description": "VO2max、年齢に対する評価、そしてその推移。",
-  "widget.runningEngine.none": "COROSにはまだVO2maxがありません。",
+  "widget.runningFitness.description": "COROS が算出したランニングフィットネスと、その内訳となる 4 つの能力。",
+  "widget.runningFitness.none": "COROS はまだランニングフィットネスを算出していません。",
+  "widget.runningEngine.description": "VO2max と年齢別の評価、その推移。",
+  "widget.runningEngine.none": "COROS ではまだ VO2max が算出されていません。",
 };
 
 export default widget;

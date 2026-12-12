@@ -27,8 +27,8 @@ const widget = {
   "widget.training.sportDescription": "Sessions, distance, time and load in this sport, added up.",
   "widget.runningFitness.description": "Your running fitness from COROS, and the four abilities behind it.",
   "widget.runningFitness.none": "COROS has not scored your running fitness yet.",
-  "widget.runningEngine.description": "Your VO2 max, how it rates for your age, and how it has moved.",
-  "widget.runningEngine.none": "COROS has not stated a VO2 max for you yet.",
+  "widget.runningEngine.description": "Your VO2max, how it rates for your age, and how it has moved.",
+  "widget.runningEngine.none": "COROS has not given you a VO2max yet.",
 };
 
 export default widget;

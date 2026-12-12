@@ -4,7 +4,7 @@ const nav: NavMessages = {
   "nav.section.health": "健康",
   "nav.section.plan": "计划",
   "nav.section.history": "训练日志",
-  "nav.section.journey": "你的旅程",
+  "nav.section.journey": "旅程",
 
   "nav.overview": "概览",
   "nav.sleep": "睡眠",
@@ -32,7 +32,7 @@ const nav: NavMessages = {
   "nav.collapse": "收起侧边栏",
   "nav.expand": "展开侧边栏",
   "nav.closeNavigation": "关闭导航",
-  "nav.startupSet": "下次启动时将打开「{view}」。",
+  "nav.startupSet": "已设为启动页，下次启动时打开“{view}”。",
   "nav.update.downloading": "正在下载更新 {percent}%",
   "nav.update.installing": "正在安装更新",
   "nav.update.ready": "更新已就绪，重启即可安装",

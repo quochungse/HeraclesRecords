@@ -2,10 +2,10 @@ import type { ProfileMessages } from "../en/profile.ts";
 
 const profile: ProfileMessages = {
   "profile.eyebrow": "Tài khoản COROS",
-  "profile.subtitle": "Thông tin cá nhân, chỉ số cơ thể và ngưỡng tập luyện COROS lưu cho tài khoản của bạn — cùng các vùng được tính từ đó.",
+  "profile.subtitle": "Thông tin cá nhân, chỉ số cơ thể và các ngưỡng tập luyện COROS lưu cho tài khoản của bạn — cùng các vùng tính từ đó.",
   "profile.updated": "Đã cập nhật hồ sơ COROS.",
   "profile.updatedAt": "Cập nhật lúc {time}",
-  "profile.connectBody": "Hồ sơ được đọc từ phiên Training Hub, nên hãy đăng nhập trước để màn hình này có dữ liệu.",
+  "profile.connectBody": "Hồ sơ đọc từ phiên Training Hub, nên hãy đăng nhập thì màn hình này mới có dữ liệu.",
   "profile.loadFailed": "Không tải được hồ sơ của bạn",
   "profile.reading": "Đang đọc hồ sơ COROS của bạn…",
   "profile.athlete": "Vận động viên COROS",
@@ -34,7 +34,7 @@ const profile: ProfileMessages = {
   "profile.maxHrField": "Nhịp tim tối đa (bpm)",
   "profile.restingHrField": "Nhịp tim nghỉ (bpm)",
   "profile.lthrField": "Nhịp tim ngưỡng lactate (bpm)",
-  "profile.zoneModelNote": "Đổi mô hình vùng sẽ khiến COROS dựng lại các vùng nhịp tim theo mốc của mô hình đó — nhịp tim tối đa và nghỉ, hoặc LTHR với ngưỡng lactate. Pace ngưỡng và FTP do COROS tính và không sửa được ở đây.",
+  "profile.zoneModelNote": "Đổi mô hình vùng thì COROS sẽ dựng lại các vùng nhịp tim theo mốc của mô hình đó — nhịp tim tối đa và nhịp tim nghỉ, hoặc LTHR cho ngưỡng lactate. Pace ngưỡng và FTP do COROS tính, không sửa được ở đây.",
   "profile.maxHr": "Nhịp tim tối đa",
   "profile.restingHr": "Nhịp tim nghỉ",
   "profile.thresholdPace": "Pace ngưỡng",
@@ -48,7 +48,7 @@ const profile: ProfileMessages = {
   "profile.temperature": "Nhiệt độ",
   "profile.celsius": "Độ C",
   "profile.fahrenheit": "Độ F",
-  "profile.unitsNote": "Cả hai đều là cài đặt tài khoản COROS của bạn và cũng là đơn vị Heracles Records hiển thị — đổi ở đây sẽ đổi mọi quãng đường, pace, độ cao, cân nặng và nhiệt độ trong ứng dụng, trên đồng hồ và trong các ứng dụng COROS.",
+  "profile.unitsNote": "Cả hai đều là cài đặt tài khoản COROS của bạn, và Heracles Records cũng hiển thị theo đó — đổi ở đây sẽ đổi mọi quãng đường, pace, độ cao, cân nặng và nhiệt độ trong ứng dụng, trên đồng hồ và trong các ứng dụng COROS.",
   "profile.save": "Lưu lên COROS",
   "profile.zoneTab.maxHr": "Nhịp tối đa",
   "profile.zoneTab.reserve": "Nhịp dự trữ",
@@ -63,7 +63,7 @@ const profile: ProfileMessages = {
   "profile.zones.zone": "Vùng",
   "profile.zones.share": "Tỷ lệ",
   "profile.zones.boundary": "Mốc",
-  "profile.zones.dotted": "Thẻ có chấm là mô hình dùng để dựng các vùng của bạn: {model}.",
+  "profile.zones.dotted": "Thẻ có chấm là mô hình đang dùng để dựng vùng của bạn: {model}.",
   "profile.zones.noModel": "COROS chưa đặt mô hình vùng nhịp tim cho tài khoản này.",
 };
 

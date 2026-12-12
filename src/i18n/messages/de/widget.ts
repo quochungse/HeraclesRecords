@@ -3,7 +3,7 @@ import type { WidgetMessages } from "../en/widget.ts";
 const widget: WidgetMessages = {
   "widget.readiness.description": "Erholung und Schlaf der letzten Nacht.",
   "widget.comingUp.description": "Die heutige Einheit und die Tage danach.",
-  "widget.openApp": "Öffne Heracles Records, um das zu aktualisieren.",
+  "widget.openApp": "Öffne Heracles Records, um die Daten zu aktualisieren.",
   "widget.recovery.fullIn": "Vollständig erholt in {time}",
   "widget.sleep.noneYet": "Die letzte Nacht ist noch nicht synchronisiert.",
   "widget.sleep.description": "Der Schlaf der letzten Nacht, Phase für Phase.",
@@ -15,16 +15,16 @@ const widget: WidgetMessages = {
   "widget.lastSession.title": "Letzte Einheit",
   "widget.lastSession.description": "Deine letzte Einheit: Strecke, Werte und Herzfrequenzzonen.",
   "widget.training.title": "Training",
-  "widget.training.description": "Deine Einheiten, Zeit, Distanz und Belastung, zusammengezählt.",
+  "widget.training.description": "Einheiten, Zeit, Distanz und Trainingslast in der Summe.",
   "widget.training.d30": "Letzte 30 Tage",
   "widget.training.d365": "Letzte 365 Tage",
-  "widget.training.none": "Keine Einheiten in diesen Tagen.",
+  "widget.training.none": "Keine Einheiten in diesem Zeitraum.",
   "widget.training.period": "Zeitraum",
-  "widget.training.sportDescription": "Einheiten, Strecke, Zeit und Belastung dieser Sportart, zusammengezählt.",
+  "widget.training.sportDescription": "Einheiten, Distanz, Zeit und Trainingslast dieser Sportart in der Summe.",
   "widget.runningFitness.description": "Deine Lauffitness von COROS und die vier Fähigkeiten dahinter.",
   "widget.runningFitness.none": "COROS hat deine Lauffitness noch nicht bewertet.",
-  "widget.runningEngine.description": "Deine VO2max, wie sie für dein Alter abschneidet und wie sie sich entwickelt hat.",
-  "widget.runningEngine.none": "COROS hat noch keine VO2max für dich angegeben.",
+  "widget.runningEngine.description": "Deine VO2max, ihre Einstufung für dein Alter und ihr Verlauf.",
+  "widget.runningEngine.none": "COROS hat noch keine VO2max für dich ermittelt.",
 };
 
 export default widget;

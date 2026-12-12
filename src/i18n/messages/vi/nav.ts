@@ -23,7 +23,7 @@ const nav: NavMessages = {
   "nav.timeline": "Dòng thời gian",
   "nav.personalRecords": "Kỷ lục cá nhân",
   "nav.labours": "Mười hai kỳ công",
-  "nav.places": "Những nơi bạn đã qua",
+  "nav.places": "Nơi bạn đã đến",
   "nav.profile": "Cá nhân",
   "nav.settings": "Cài đặt",
 
@@ -32,7 +32,7 @@ const nav: NavMessages = {
   "nav.collapse": "Thu gọn thanh bên",
   "nav.expand": "Mở rộng thanh bên",
   "nav.closeNavigation": "Đóng thanh điều hướng",
-  "nav.startupSet": "Từ lần mở sau, ứng dụng sẽ khởi động ở {view}.",
+  "nav.startupSet": "Từ lần sau, ứng dụng sẽ mở ở {view}.",
   "nav.update.downloading": "Đang tải bản cập nhật {percent}%",
   "nav.update.installing": "Đang cài đặt bản cập nhật",
   "nav.update.ready": "Bản cập nhật đã sẵn sàng — khởi động lại để cài",

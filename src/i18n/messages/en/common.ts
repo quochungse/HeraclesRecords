@@ -25,7 +25,7 @@ const common = {
   "sport.strength": "Strength",
   "sport.other": "Other",
   "common.connectFirst.title": "Connect COROS first",
-  "common.connectFirst.body": "Signing in to COROS lives on Overview. Connect there and your activities and their detail load here.",
+  "common.connectFirst.body": "You sign in to COROS on Overview. Connect there, and your activities and their details load here.",
   "common.openOverview": "Open Overview",
   "common.loading": "Loading…",
   "common.showMore": "Show more",

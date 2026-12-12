@@ -24,12 +24,12 @@ const units: UnitsMessages = {
   "units.exercises_other": "{count} exercices",
   "units.load.pair": "Heracles TL {heracles} · COROS TL {coros}",
   "units.load.estimate": "Estimée : les séries n’ont pas pu être lues",
-  "units.load.pending": "Pas encore calculée : les séries de la séance sont en cours de chargement",
+  "units.load.pending": "Pas encore calculée : les séries de la séance se chargent",
   "units.load.planned": "Estimée d’après les séries du plan",
-  "units.load.plannedFromLength": "Estimée d’après la durée du plan : il n’indique aucune série",
+  "units.load.plannedFromLength": "Estimée d’après la durée prévue : le plan n’indique aucune série",
   "units.load.pairFigure": "Heracles {heracles} · COROS {coros}",
   "units.load.rangePair": "Plage recommandée : Heracles {heracles} · COROS {coros}",
-  "units.load.fitnessPartial": "Approximatif : les séries de certaines séances de musculation sont encore en cours de chargement",
+  "units.load.fitnessPartial": "Approximatif : les séries de certaines séances de musculation se chargent encore",
 };
 
 export default units;

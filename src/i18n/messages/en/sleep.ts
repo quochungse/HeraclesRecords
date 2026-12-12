@@ -3,7 +3,7 @@ import type { Translation } from "../../types.ts";
 /** The Sleep screen, and the score and stage words Overview's card shares with it. */
 const sleep = {
   "sleep.title": "Sleep",
-  "sleep.connectBody": "Sleep comes from your COROS account. Signing in lives on Overview; connect there and your nights load here.",
+  "sleep.connectBody": "Sleep comes from your COROS account. Sign in on Overview, and your nights load here.",
   "sleep.loadingNights": "Loading nights…",
   "sleep.noNights": "No nights on file",
   "sleep.nightsOnFile_one": "{count} night on file",
@@ -12,7 +12,7 @@ const sleep = {
   "sleep.updatedAt": "updated {time}",
   "sleep.refreshing": "Refreshing sleep data",
   "sleep.refresh": "Refresh sleep data",
-  "sleep.corosError": "COROS did not answer: {error}. Showing what is already on this machine.",
+  "sleep.corosError": "COROS did not answer: {error}. Showing what is already on this computer.",
   "sleep.recent": "Recent sleeps",
   "sleep.trendTitle": "Sleep length and score",
   "sleep.noData": "No data",
@@ -40,7 +40,7 @@ const sleep = {
   "sleep.curve.normal": "normal {low}–{high} ms",
   "sleep.curve.hrvAxis": "HRV (ms)",
   "sleep.curve.note": "COROS sends only how long each stage lasted, not when it happened.",
-  "sleep.detail.pick": "Pick a night on the left to see how it broke down.",
+  "sleep.detail.pick": "Pick a night on the left to see its breakdown.",
   "sleep.detail.noNightsShort": "No nights to show.",
   "sleep.detail.noNights": "Once a night syncs from your watch it shows up here.",
   "sleep.detail.loading": "Loading your nights…",

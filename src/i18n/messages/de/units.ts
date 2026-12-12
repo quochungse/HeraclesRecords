@@ -5,7 +5,7 @@ const units: UnitsMessages = {
   "units.duration.h": "{h} h",
   "units.duration.m": "{m} min",
   "units.duration.s": "{s} s",
-  "units.min": "{m} Min.",
+  "units.min": "{m} min",
   "units.unknown": "Unbekannt",
   "units.today": "Heute",
   "units.notRecorded": "Nicht erfasst",
@@ -23,13 +23,13 @@ const units: UnitsMessages = {
   "units.exercises_one": "{count} Übung",
   "units.exercises_other": "{count} Übungen",
   "units.load.pair": "Heracles TL {heracles} · COROS TL {coros}",
-  "units.load.estimate": "Geschätzt: die Sätze ließen sich nicht lesen",
-  "units.load.pending": "Noch nicht berechnet: die Sätze der Einheit werden noch geladen",
+  "units.load.estimate": "Geschätzt: Die Sätze ließen sich nicht lesen",
+  "units.load.pending": "Noch nicht berechnet: Die Sätze der Einheit werden noch geladen",
   "units.load.planned": "Geschätzt aus den Sätzen des Plans",
-  "units.load.plannedFromLength": "Geschätzt aus der Dauer des Plans: er nennt keine Sätze",
+  "units.load.plannedFromLength": "Geschätzt aus der Dauer: Der Plan nennt keine Sätze",
   "units.load.pairFigure": "Heracles {heracles} · COROS {coros}",
   "units.load.rangePair": "Empfohlener Bereich: Heracles {heracles} · COROS {coros}",
-  "units.load.fitnessPartial": "Ungefähr: Bei einigen Krafteinheiten werden die Sätze noch geladen",
+  "units.load.fitnessPartial": "Ungefähr: Von einigen Krafteinheiten werden die Sätze noch geladen",
 };
 
 export default units;

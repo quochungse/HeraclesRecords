@@ -1188,7 +1188,7 @@ async function main() {
     );
     assert.equal(await hasText("Intensity mix"), false, "nor an intensity split");
     assert.equal(
-      await harness("count", '[aria-label="Loading your heart-rate zones"]'),
+      await harness("count", '[aria-label="Loading your heart rate zones"]'),
       2,
       "both zone-sorted blocks hold their place"
     );
