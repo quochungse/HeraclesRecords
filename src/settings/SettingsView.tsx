@@ -454,6 +454,77 @@ export function SettingsView({
         </div>
       </div>
 
+      <div className="panel settings-pref-panel">
+        <div className="settings-section-head">
+          <span className="settings-section-icon" aria-hidden="true">
+            <Link2 size={18} strokeWidth={1.9} />
+          </span>
+          <div>
+            <h2>{t("settings.connections.title")}</h2>
+            <p>{t("settings.connections.description")}</p>
+          </div>
+        </div>
+
+        <div className="settings-pref-list">
+          {trainingStatus?.authenticated ? (
+            <CorosConnectionRow
+              status={trainingStatus}
+              busy={trainingBusy}
+              onRefresh={onTrainingRefresh}
+              onLogout={onTrainingLogout}
+            />
+          ) : (
+            <SettingsPrefRow
+              title={t("settings.coros.title")}
+              detail={
+                trainingStatus?.rememberCredentials && trainingStatus?.email
+                  ? t("settings.coros.notConnectedAs", { email: trainingStatus.email })
+                  : t("settings.coros.notConnected")
+              }
+            >
+              <button
+                className="settings-row-button is-primary"
+                type="button"
+                onClick={onTrainingSignIn}
+              >
+                <LogIn size={15} aria-hidden="true" />
+                {t("common.signIn")}
+              </button>
+            </SettingsPrefRow>
+          )}
+
+          <SettingsPrefRow
+            title={t("settings.mcp.title")}
+            detail={mcpSummaryDetail(mcpSummary)}
+            tone={mcpSummary && mcpSummary.connected > 0 ? "success" : undefined}
+          >
+            <button
+              className="settings-row-button"
+              type="button"
+              onClick={() => setMcpModalOpen(true)}
+            >
+              <Server size={15} aria-hidden="true" />
+              {t("common.manage")}
+            </button>
+          </SettingsPrefRow>
+
+          <SettingsPrefRow
+            title={t("settings.coachModels.title")}
+            detail={<CoachProviderSummary summary={coachModels} />}
+            tone={coachModels && coachModels.connected > 0 ? "success" : undefined}
+          >
+            <button
+              className="settings-row-button"
+              type="button"
+              onClick={() => setCoachModelsOpen(true)}
+            >
+              <BrainCircuit size={15} aria-hidden="true" />
+              {t("common.manage")}
+            </button>
+          </SettingsPrefRow>
+        </div>
+      </div>
+
       {/* Where the app opens and which sport screens the rail lists: both are
           how the app is arranged, so they share a card. The sport screens are
           not a facet of Activity colors in Appearance — a sport keeps its
@@ -693,77 +764,6 @@ export function SettingsView({
                 );
               })}
             </ul>
-          </SettingsPrefRow>
-        </div>
-      </div>
-
-      <div className="panel settings-pref-panel">
-        <div className="settings-section-head">
-          <span className="settings-section-icon" aria-hidden="true">
-            <Link2 size={18} strokeWidth={1.9} />
-          </span>
-          <div>
-            <h2>{t("settings.connections.title")}</h2>
-            <p>{t("settings.connections.description")}</p>
-          </div>
-        </div>
-
-        <div className="settings-pref-list">
-          {trainingStatus?.authenticated ? (
-            <CorosConnectionRow
-              status={trainingStatus}
-              busy={trainingBusy}
-              onRefresh={onTrainingRefresh}
-              onLogout={onTrainingLogout}
-            />
-          ) : (
-            <SettingsPrefRow
-              title={t("settings.coros.title")}
-              detail={
-                trainingStatus?.rememberCredentials && trainingStatus?.email
-                  ? t("settings.coros.notConnectedAs", { email: trainingStatus.email })
-                  : t("settings.coros.notConnected")
-              }
-            >
-              <button
-                className="settings-row-button is-primary"
-                type="button"
-                onClick={onTrainingSignIn}
-              >
-                <LogIn size={15} aria-hidden="true" />
-                {t("common.signIn")}
-              </button>
-            </SettingsPrefRow>
-          )}
-
-          <SettingsPrefRow
-            title={t("settings.mcp.title")}
-            detail={mcpSummaryDetail(mcpSummary)}
-            tone={mcpSummary && mcpSummary.connected > 0 ? "success" : undefined}
-          >
-            <button
-              className="settings-row-button"
-              type="button"
-              onClick={() => setMcpModalOpen(true)}
-            >
-              <Server size={15} aria-hidden="true" />
-              {t("common.manage")}
-            </button>
-          </SettingsPrefRow>
-
-          <SettingsPrefRow
-            title={t("settings.coachModels.title")}
-            detail={<CoachProviderSummary summary={coachModels} />}
-            tone={coachModels && coachModels.connected > 0 ? "success" : undefined}
-          >
-            <button
-              className="settings-row-button"
-              type="button"
-              onClick={() => setCoachModelsOpen(true)}
-            >
-              <BrainCircuit size={15} aria-hidden="true" />
-              {t("common.manage")}
-            </button>
           </SettingsPrefRow>
         </div>
       </div>
