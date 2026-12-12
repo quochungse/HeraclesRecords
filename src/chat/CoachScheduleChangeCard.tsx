@@ -142,7 +142,7 @@ export function CoachScheduleChangeCard({
       )}
 
       {since?.dropped.length ? (
-        <section className="chat-change-group chat-change-dropped" aria-label={t("chat.change.prev.dropped")}>
+        <section className="chat-change-group" aria-label={t("chat.change.prev.dropped")}>
           <span className="chat-creation-kicker">{t("chat.change.prev.dropped")}</span>
           <ul className="chat-change-lines">
             {since.dropped.map((line) => (

@@ -36,7 +36,10 @@ const { app, BrowserWindow } = require("electron");
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-app.commandLine.appendSwitch("no-sandbox");
+// No `no-sandbox`: the window is offscreen (see `main`), and an offscreen
+// window under `no-sandbox` dies at start-up on Linux. Offscreen keeps its own
+// frame clock: with hardware acceleration off, a hidden window on Linux gets no
+// frame at all, so the tiles' IntersectionObserver never fired.
 app.disableHardwareAcceleration();
 
 let win;
@@ -532,7 +535,7 @@ async function main() {
     show: false,
     width: 1400,
     height: 900,
-    webPreferences: { backgroundThrottling: false }
+    webPreferences: { backgroundThrottling: false, offscreen: true }
   });
   win.webContents.session.webRequest.onBeforeRequest((details, callback) => {
     callback({ cancel: /^(https?|wss?):/.test(details.url) });
@@ -2173,7 +2176,9 @@ async function main() {
      * Nothing has been clicked. `activeId` defaults to the first workout, so
      * that one would draw a shape either way — the other rows are the test.
      */
-    const combs = await waitForCount(".tl-row-shape[role='img']", MANY_WORKOUTS.length);
+    // Eight batches of three, one after the other, each on the offscreen
+    // window's software frame clock: longer than the usual 1.6 s of patience.
+    const combs = await waitForCount(".tl-row-shape[role='img']", MANY_WORKOUTS.length, 150);
     assert.equal(
       combs,
       MANY_WORKOUTS.length,

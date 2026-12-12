@@ -909,12 +909,17 @@ async function main() {
     // `.option-chips button[aria-pressed="true"]`, so what has to be read is
     // what the chip paints, not what its `style` attribute spells: an inline
     // `borderColor` is what the hand-written chips used to set, and reading
-    // that again would pass for as long as the property merely exists.
+    // that again would pass for as long as the property merely exists. The
+    // border eases in over --dur-fast, and a harness window without frames
+    // holds that transition at its start, so it is finished before reading.
     const chipColours = await win.webContents.executeJavaScript(
-      `[...document.querySelectorAll(".activity-chart-chips button[aria-pressed=true]")].map((chip) => ({
-        declared: chip.style.getPropertyValue("--option-chip-color").trim(),
-        painted: getComputedStyle(chip).borderTopColor
-      }))`,
+      `[...document.querySelectorAll(".activity-chart-chips button[aria-pressed=true]")].map((chip) => {
+        chip.getAnimations().forEach((animation) => animation.finish());
+        return {
+          declared: chip.style.getPropertyValue("--option-chip-color").trim(),
+          painted: getComputedStyle(chip).borderTopColor
+        };
+      })`,
       true
     );
     assert.equal(chipColours.length, 2);
@@ -1022,8 +1027,8 @@ async function main() {
     );
     assert.deepEqual(
       sweeps[0].args[2],
-      { requireIntensity: true, requirePerformance: true, requireSwim: false },
-      "and asks for the labels its rows wear and the performance curves the road and track runs need, and no swim's lengths"
+      { requireIntensity: true, requirePerformance: true, requireSwim: false, requireClimb: false, requireHeartRate: false },
+      "and asks for the labels its rows wear and the performance curves the road and track runs need, and no swim's lengths, climbs or heart rate"
     );
 
     // The year the performance scale is read over is a read of its own, after
@@ -1035,7 +1040,7 @@ async function main() {
       call.args[2].requireIntensity === false && call.args[0].length === RUNS.length;
     assert.deepEqual(
       sweeps.find(yearSweep)?.args[2],
-      { requireIntensity: false, requirePerformance: true, requireSwim: false },
+      { requireIntensity: false, requirePerformance: true, requireSwim: false, requireClimb: false, requireHeartRate: false },
       "the scale's year is swept for its performance curves"
     );
     assert.ok(sweeps.findIndex(yearSweep) > 0, "once the screen's own sweep has been asked for, not racing it");
