@@ -123,7 +123,7 @@ function fixture({
   for (const value of [null, [], "text", snapshot({ version: 2 }), snapshot({ labels: undefined }), snapshot({ comingUp: {} })]) {
     assert.equal(await f.widget.publish(value), "invalid");
   }
-  assert.equal(await f.widget.publish(snapshot({ labels: { big: "x".repeat(300_000) } })), "invalid");
+  assert.equal(await f.widget.publish(snapshot({ labels: { big: "x".repeat(400_000) } })), "invalid");
   assert.equal(f.exists(), false);
   assert.match(f.log(), /publish: not a widget snapshot/);
   f.cleanup();

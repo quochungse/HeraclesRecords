@@ -1,7 +1,7 @@
-// Running fitness and Running engine: Personal's two running cards. COROS's
+// Running fitness and VO2 max (Personal's Running engine): Personal's two running cards. COROS's
 // score on its six levels with the four abilities behind it, and VO2 max on
-// five ratings for the athlete's age and sex, with how it has moved. Small,
-// medium and large each.
+// five ratings for the athlete's age and sex, with how it has moved. Small
+// and medium each.
 import SwiftUI
 import WidgetKit
 
@@ -147,11 +147,7 @@ struct RunningFitnessWidgetView: View {
       if fitness.score == nil && fitness.abilities.isEmpty {
         NoneYet(title: labels.runningFitness, text: labels.runningFitnessNone)
       } else {
-        switch family {
-        case .systemSmall: small(fitness)
-        case .systemLarge: large(fitness)
-        default: medium(fitness)
-        }
+        if family == .systemSmall { small(fitness) } else { medium(fitness) }
       }
     } else {
       WidgetMessage(title: labels.runningFitness, entry: entry)
@@ -188,7 +184,7 @@ struct RunningFitnessWidgetView: View {
         dial(fitness, size: 26).frame(width: 128)
         VStack(alignment: .leading, spacing: 5) {
           ForEach(Array(fitness.abilities.enumerated()), id: \.offset) { _, ability in
-            AbilityRow(ability: ability, levels: fitness.levels, showsPace: false)
+            AbilityRow(ability: ability, levels: fitness.levels)
           }
         }
       }
@@ -197,48 +193,29 @@ struct RunningFitnessWidgetView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 
-  private func large(_ fitness: WidgetSnapshot.RunningFitness) -> some View {
-    let palette = Palette.of(scheme)
-    return VStack(alignment: .leading, spacing: 10) {
-      WidgetHeader(title: entry.labels.runningFitness)
-      dial(fitness, size: 40).frame(width: 220).frame(maxWidth: .infinity)
-      Rectangle().fill(palette.line).frame(height: 1)
-      VStack(alignment: .leading, spacing: 10) {
-        ForEach(Array(fitness.abilities.enumerated()), id: \.offset) { _, ability in
-          AbilityRow(ability: ability, levels: fitness.levels, showsPace: true)
-        }
-      }
-      Spacer(minLength: 0)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-  }
 }
 
-/// "Endurance 82" over its six levels; on a large widget the pace it trains at under them.
+/// "Endurance 82" over its six levels.
 private struct AbilityRow: View {
   let ability: WidgetSnapshot.RunningFitness.Ability
   let levels: [Double]
-  let showsPace: Bool
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
     let palette = Palette.of(scheme)
-    VStack(alignment: .leading, spacing: showsPace ? 4 : 2) {
+    VStack(alignment: .leading, spacing: 2) {
       HStack(alignment: .firstTextBaseline) {
-        Text(ability.name).font(.system(size: showsPace ? 12 : 11)).foregroundStyle(palette.sub)
+        Text(ability.name).font(.system(size: 11)).foregroundStyle(palette.sub)
         Spacer(minLength: 4)
-        Text(ability.text).font(.figure(showsPace ? 15 : 12)).foregroundStyle(palette.ink)
+        Text(ability.text).font(.figure(12)).foregroundStyle(palette.ink)
       }
       .lineLimit(1)
-      FitnessLevelBar(score: ability.score, levels: levels, height: showsPace ? 5 : 4)
-      if showsPace, let pace = ability.pace {
-        Text(pace).font(.figure(10)).foregroundStyle(palette.mute).lineLimit(1)
-      }
+      FitnessLevelBar(score: ability.score, levels: levels, height: 4)
     }
   }
 }
 
-// MARK: - Running engine
+// MARK: - VO2 max (Personal's Running engine)
 
 struct RunningEngineWidgetView: View {
   let entry: HeraclesEntry
@@ -250,11 +227,7 @@ struct RunningEngineWidgetView: View {
     if entry.snapshot?.signedIn != true {
       WidgetMessage(title: labels.runningEngine, entry: entry)
     } else if let engine = entry.runningEngine {
-      switch family {
-      case .systemSmall: small(engine)
-      case .systemLarge: large(engine)
-      default: medium(engine)
-      }
+      if family == .systemSmall { small(engine) } else { medium(engine) }
     } else if entry.snapshot?.runningEngine?.isEmpty == true {
       NoneYet(title: labels.runningEngine, text: labels.runningEngineNone)
     } else {
@@ -294,7 +267,7 @@ struct RunningEngineWidgetView: View {
   private func medium(_ engine: WidgetSnapshot.RunningEngine) -> some View {
     let labels = entry.labels
     return VStack(alignment: .leading, spacing: 8) {
-      WidgetHeader(title: labels.runningEngine) { Eyebrow(text: "VO2 Max") }
+      WidgetHeader(title: labels.runningEngine)
       HStack(alignment: .center, spacing: 16) {
         VStack(spacing: 6) {
           dial(engine, size: 26)
@@ -307,7 +280,7 @@ struct RunningEngineWidgetView: View {
           }
           FigureCell(label: labels.vo2Updated, value: engine.updated, size: 13)
           if let trend = engine.trend {
-            PlateauBar(trend: trend, level: engine.level, captions: false)
+            PlateauBar(trend: trend, level: engine.level)
           }
         }
       }
@@ -315,41 +288,13 @@ struct RunningEngineWidgetView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
-
-  private func large(_ engine: WidgetSnapshot.RunningEngine) -> some View {
-    let labels = entry.labels
-    let palette = Palette.of(scheme)
-    return VStack(alignment: .leading, spacing: 0) {
-      WidgetHeader(title: labels.runningEngine) { Eyebrow(text: "VO2 Max") }
-      Spacer(minLength: 8)
-      VStack(spacing: 6) {
-        dial(engine, size: 44)
-        levelName(engine, size: 14)
-      }
-      .frame(width: 250)
-      .frame(maxWidth: .infinity)
-      Spacer(minLength: 10)
-      Rectangle().fill(palette.line).frame(height: 1)
-      HStack(alignment: .top, spacing: 12) {
-        FigureCell(label: labels.vo2LastStep, value: engine.lastStep ?? "–", size: 14)
-        FigureCell(label: labels.vo2Updated, value: engine.updated, size: 14)
-      }
-      .padding(.top, 10)
-      Spacer(minLength: 10)
-      if let trend = engine.trend {
-        PlateauBar(trend: trend, level: engine.level, captions: true)
-      }
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-  }
 }
 
 /// Personal's plateau bar: "Last 6 months +3", each level as long as it held, lit by how high it
-/// stood, in the rating's colour; captions "47 · 33d" under those wide enough.
+/// stood, in the rating's colour.
 private struct PlateauBar: View {
   let trend: WidgetSnapshot.RunningEngine.Trend
   let level: Int
-  let captions: Bool
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
@@ -366,32 +311,18 @@ private struct PlateauBar: View {
       .lineLimit(1)
       GeometryReader { geometry in
         let widths = widths(geometry.size.width)
-        VStack(alignment: .leading, spacing: 4) {
-          HStack(spacing: gap) {
-            ForEach(Array(trend.plateaus.enumerated()), id: \.offset) { index, plateau in
-              RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(tone.opacity(plateau.strength))
-                .frame(width: widths[index])
-                .shadow(
-                  color: index == trend.plateaus.count - 1 && palette.dark ? tone.opacity(0.45) : .clear,
-                  radius: 5)
-            }
-          }
-          .frame(height: captions ? 10 : 8)
-          if captions {
-            HStack(spacing: gap) {
-              ForEach(Array(trend.plateaus.enumerated()), id: \.offset) { index, plateau in
-                Text(plateau.caption ?? "")
-                  .font(.figure(10))
-                  .foregroundStyle(palette.sub)
-                  .lineLimit(1)
-                  .frame(width: widths[index], alignment: .leading)
-              }
-            }
+        HStack(spacing: gap) {
+          ForEach(Array(trend.plateaus.enumerated()), id: \.offset) { index, plateau in
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+              .fill(tone.opacity(plateau.strength))
+              .frame(width: widths[index])
+              .shadow(
+                color: index == trend.plateaus.count - 1 && palette.dark ? tone.opacity(0.45) : .clear,
+                radius: 5)
           }
         }
       }
-      .frame(height: captions ? 26 : 8)
+      .frame(height: 8)
     }
   }
 

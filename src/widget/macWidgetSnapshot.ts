@@ -9,14 +9,22 @@ import type {
   UnitSystem
 } from "../../electron/types";
 import {
+  MAC_WIDGET_EXERCISES,
+  MAC_WIDGET_ONE_SPORTS,
   MAC_WIDGET_SNAPSHOT_VERSION,
   MAC_WIDGET_TRAINING_DAYS,
+  MAC_WIDGET_TRAINING_METRICS,
   MAC_WIDGET_TRAINING_SPORTS,
+  MAC_WIDGET_WORKED,
+  type MacWidgetAheadDay,
   type MacWidgetComingUpDay,
   type MacWidgetLabels,
   type MacWidgetLabours,
   type MacWidgetLastSession,
-  type MacWidgetMilestone,
+  type MacWidgetExercise,
+  type MacWidgetMuscleRow,
+  type MacWidgetMuscles,
+  type MacWidgetOneSport,
   type MacWidgetWeek,
   type MacWidgetReadiness,
   type MacWidgetRunningEngine,
@@ -27,17 +35,19 @@ import {
   type MacWidgetStepKind,
   type MacWidgetTrainingDay,
   type MacWidgetTrainingDays,
+  type MacWidgetTrainingMetric,
   type MacWidgetTrainingPeriod,
   type MacWidgetTrainingSport
 } from "../../electron/macWidgetSnapshot";
 import { markFigure, weighingSpeed } from "../../electron/workoutFigures";
+import { encodeRoute } from "./polyline";
 import { fitnessInLoadSource } from "../../electron/heraclesFitness";
 import { isNapOnlyRecord } from "../../electron/sleepMetrics";
 import { buildScheduledWorkoutView, type ScheduledStepView } from "../calendar/scheduledStructure";
 import { formatCount, formatDecimal, getIntlLocale, plural, t, weekdayNames } from "../i18n/core";
-import { STAGE_NUMERALS, type LabourState } from "../records/labours";
+import type { LabourState } from "../records/labours";
 import { labourShort } from "../records/labourWords";
-import type { Milestone, WithinReach } from "../records/milestones";
+import type { WithinReach } from "../records/milestones";
 import { pickLastNightSleep } from "../sleep/sleepFreshness";
 import { formatSleepNightDates } from "../sleep/sleepNightDates";
 import { sleepScoreLabel, sleepScoreTone } from "../sleep/sleepScore";
@@ -114,8 +124,6 @@ const ROUTE_POINTS = 160;
 export interface MacWidgetHall {
   labours: readonly LabourState[];
   withinReach: readonly WithinReach[];
-  /** Oldest first. */
-  milestones: readonly Milestone[];
 }
 
 export interface MacWidgetInput {
@@ -130,12 +138,34 @@ export interface MacWidgetInput {
   /** When COROS's dashboard, which carries the recovery reading, was read. */
   dashboardReadAt?: number;
   hall?: MacWidgetHall;
-  /** The latest session's detail, once read: its route, zones and training effect. */
-  lastDetail?: { activityId: string; detail: TrainingHubActivityDetail };
+  /**
+   * The latest sessions' details by activity id, once read (`macWidgetLatestActivities`): their
+   * routes, zones and training effect.
+   */
+  lastDetails?: Readonly<Record<string, TrainingHubActivityDetail>>;
   /** Stored summaries by activity id: a session's zone seconds before its detail is read. */
   summaries?: ReadonlyMap<string, ActivityDetailSummary>;
   /** COROS's profile, once read: VO2 max is rated for age and sex. */
   athlete?: { birthday?: number; sex?: number };
+  /** The Strength screen's sessions, once read (`macWidgetStrength.ts`). */
+  strength?: MacWidgetStrengthReader;
+}
+
+/** What the strength sessions say, as the Strength screen reads them. */
+export interface MacWidgetStrengthReader {
+  /**
+   * A session by activity id: its muscles (its busiest the hottest) and its movements as its
+   * exercise table states them, in the order logged. None for a session not read.
+   */
+  session(
+    activityId: string,
+    unitSystem: UnitSystem
+  ): { muscles?: MacWidgetMuscles; exercises: MacWidgetExercise[] } | undefined;
+  /**
+   * The sessions started from `from` until `to` (milliseconds), over a window of `days`: its
+   * muscles (its busiest the hottest) and those worked, most sets first. None without a session.
+   */
+  window(from: number, to: number, days: number): { muscles?: MacWidgetMuscles; worked: MacWidgetMuscleRow[] } | undefined;
 }
 
 function labels(): MacWidgetLabels {
@@ -176,15 +206,16 @@ function labels(): MacWidgetLabels {
     laboursDescription: t("widget.labours.description"),
     withinReach: t("records.withinReach"),
     complete: t("records.complete"),
-    milestone: t("widget.milestone.title"),
-    milestoneDescription: t("widget.milestone.description"),
-    milestoneNone: t("records.empty.title"),
     lastSession: t("widget.lastSession.title"),
     lastSessionDescription: t("widget.lastSession.description"),
     lastSessionNone: t("activity.list.none"),
+    lastSessionNoneSport: t("widget.lastSession.noneSport"),
     timeInZones: t("activity.zones.timeIn"),
+    exercises: t("strength.exercises.title"),
+    muscles: t("library.x.muscles"),
     training: t("widget.training.title"),
     trainingDescription: t("widget.training.description"),
+    last7Days: t("widget.training.d7"),
     last30Days: t("widget.training.d30"),
     last365Days: t("widget.training.d365"),
     trainingNone: t("widget.training.none"),
@@ -195,11 +226,10 @@ function labels(): MacWidgetLabels {
     sportStrength: t("sport.strength"),
     sportBike: t("sport.bike"),
     sportSwim: t("sport.swim"),
-    sportTrainingDescription: t("widget.training.sportDescription"),
     runningFitness: t("activity.scores.running"),
     runningFitnessDescription: t("widget.runningFitness.description"),
     runningFitnessNone: t("widget.runningFitness.none"),
-    runningEngine: t("activity.vo2.title"),
+    runningEngine: t("widget.runningEngine.title"),
     runningEngineDescription: t("widget.runningEngine.description"),
     runningEngineNone: t("widget.runningEngine.none"),
     vo2LastStep: t("activity.vo2.lastStep"),
@@ -455,6 +485,35 @@ function doneSession(
   };
 }
 
+/** Rows of the days after today a Coming up widget is handed: as many as a large one shows. */
+const LATER_ROWS = 5;
+/** Marks a day of the week ahead shows; a day of more sessions shows its first this many. */
+const AHEAD_MARKS = 3;
+
+/** This day and the six after it: today's sessions done and still to do, then each day's plans. */
+function aheadDays(
+  now: Date,
+  scheduled: readonly TrainingHubUpcomingWorkout[],
+  items: ReturnType<typeof todayItems>
+): MacWidgetAheadDay[] {
+  return Array.from({ length: 7 }, (_, offset) => {
+    const date = offset === 0 ? now : new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12);
+    const key = getLocalHappenDayKey(date);
+    const sessions =
+      offset === 0
+        ? items.map((item) =>
+            item.kind === "planned"
+              ? { sport: scheduledSportCategory(item.workout.sportType) ?? "other", done: false }
+              : { sport: sportColorCategory(item.activity.sportType), done: true }
+          )
+        : scheduled
+            .filter((workout) => workout.happenDay === key)
+            .map((workout) => ({ sport: scheduledSportCategory(workout.sportType) ?? "other", done: false }));
+    const { weekday, dayOfMonth } = dayWords(key, now);
+    return { day: key, weekday, dayOfMonth, sessions: sessions.slice(0, AHEAD_MARKS) };
+  });
+}
+
 /** Coming up as it reads on `now`'s day: Overview's own model, day by day. */
 function comingUpDay(now: Date, input: MacWidgetInput): MacWidgetComingUpDay {
   const { loadSource, unitSystem } = input;
@@ -473,7 +532,9 @@ function comingUpDay(now: Date, input: MacWidgetInput): MacWidgetComingUpDay {
         ? plannedSession(item.workout, now, input, index === leadIndex)
         : doneSession(item.activity, item.workout, day, now, input)
     ),
-    later: nextDays(scheduled, now).map((workout) => plannedSession(workout, now, input, false))
+    // The first of them carries its figures and steps too, for a large widget with room to spare.
+    later: nextDays(scheduled, now, LATER_ROWS).map((workout, index) => plannedSession(workout, now, input, index === 0)),
+    days: aheadDays(now, scheduled, items)
   };
 }
 
@@ -585,37 +646,11 @@ function labours(hall: MacWidgetHall): MacWidgetLabours {
   };
 }
 
-/** The Timeline's newest milestone. */
-function milestone(hall: MacWidgetHall): MacWidgetMilestone | undefined {
-  const newest = hall.milestones.at(-1);
-  if (!newest) return undefined;
-  const date = happenDayToDate(newest.day);
-  const labour = newest.labour
-    ? hall.labours.find((state) => state.definition.id === newest.labour?.id)
-    : undefined;
-  return {
-    id: newest.id,
-    date: date ? new Intl.DateTimeFormat(getIntlLocale(), { month: "short", day: "numeric" }).format(date) : "",
-    title: newest.title,
-    ...(newest.detail ? { detail: newest.detail } : {}),
-    category: newest.category,
-    ...(newest.labour
-      ? {
-          labour: {
-            id: newest.labour.id,
-            stage: `${labourShort(newest.labour.id)} · ${STAGE_NUMERALS[newest.labour.stage]}`,
-            // This milestone finished it: every stage reached by its day.
-            complete: Boolean(
-              labour?.complete && labour.stages.every((stage) => stage.reached && stage.reached.day <= newest.day)
-            )
-          }
-        }
-      : {})
-  };
-}
-
-/** A route as points in a unit square, y down, its shape kept and centred. */
-function routeShape(detail: TrainingHubActivityDetail | undefined): Array<[number, number]> | undefined {
+/**
+ * A session's route as at most `ROUTE_POINTS` of its points, polyline-encoded: where it ran, so
+ * the widget can lay it on a map. None without two located points or with no extent.
+ */
+function routeTrack(detail: TrainingHubActivityDetail | undefined): string | undefined {
   const source = detail?.track?.route?.length ? detail.track.route : detail?.track?.points;
   const points = (source ?? []).filter(
     (point): point is typeof point & { lat: number; lon: number } =>
@@ -626,19 +661,8 @@ function routeShape(detail: TrainingHubActivityDetail | undefined): Array<[numbe
   const kept = points.filter((_, index) => index % step === 0 || index === points.length - 1);
   const lats = kept.map((point) => point.lat);
   const lons = kept.map((point) => point.lon);
-  const north = Math.max(...lats);
-  const south = Math.min(...lats);
-  const west = Math.min(...lons);
-  const squeeze = Math.cos((((north + south) / 2) * Math.PI) / 180);
-  const width = (Math.max(...lons) - west) * squeeze;
-  const height = north - south;
-  const side = Math.max(width, height);
-  if (!(side > 0)) return undefined;
-  const round = (value: number) => Math.round(value * 1000) / 1000;
-  return kept.map((point) => [
-    round(((point.lon - west) * squeeze + (side - width) / 2) / side),
-    round((north - point.lat + (side - height) / 2) / side)
-  ]);
+  if (Math.max(...lats) === Math.min(...lats) && Math.max(...lons) === Math.min(...lons)) return undefined;
+  return encodeRoute(kept.map((point) => [point.lat, point.lon] as const));
 }
 
 /** No summary read yet: a swim's pace is then over its whole time. */
@@ -675,10 +699,44 @@ export function newestActivity(activities: readonly TrainingHubActivity[]): Trai
   return newest;
 }
 
-/** The newest session, as its pane reads it: figures, time in zones, training effect, route. */
-function lastSession(input: MacWidgetInput): MacWidgetLastSession | undefined {
-  const latest = newestActivity(input.activities);
-  if (!latest) return undefined;
+/**
+ * The newest session of any sport, and of each sport a Latest session widget may be set to
+ * (filtered by `sportColorCategory`, as Training adds a sport up); none of a sport not done.
+ */
+function newestBySport(
+  activities: readonly TrainingHubActivity[]
+): { all?: TrainingHubActivity } & Partial<Record<MacWidgetOneSport, TrainingHubActivity>> {
+  const sports = new Set<string>(MAC_WIDGET_ONE_SPORTS);
+  const groups = new Map<MacWidgetOneSport, TrainingHubActivity[]>();
+  for (const activity of activities) {
+    const sport = sportColorCategory(activity.sportType);
+    if (!sports.has(sport)) continue;
+    const group = groups.get(sport as MacWidgetOneSport) ?? [];
+    group.push(activity);
+    groups.set(sport as MacWidgetOneSport, group);
+  }
+  const newest: { all?: TrainingHubActivity } & Partial<Record<MacWidgetOneSport, TrainingHubActivity>> = {
+    all: newestActivity(activities)
+  };
+  for (const [sport, group] of groups) newest[sport] = newestActivity(group);
+  return newest;
+}
+
+/**
+ * The sessions whose detail the widget draws: the newest of any sport and of each sport a Latest
+ * session widget may be set to, each once.
+ */
+export function macWidgetLatestActivities(activities: readonly TrainingHubActivity[]): TrainingHubActivity[] {
+  const newest = newestBySport(activities);
+  const seen = new Set<string>();
+  return [newest.all, ...MAC_WIDGET_ONE_SPORTS.map((sport) => newest[sport])].filter(
+    (activity): activity is TrainingHubActivity =>
+      activity !== undefined && !seen.has(activity.activityId) && Boolean(seen.add(activity.activityId))
+  );
+}
+
+/** A session, as its pane reads it: figures, time in zones, training effect, route; a strength session's muscles and movements. */
+function lastSession(input: MacWidgetInput, latest: TrainingHubActivity): MacWidgetLastSession {
   const { unitSystem, loadSource } = input;
   const { sportType, distance = 0, duration = 0, avgHr = 0, maxHr = 0 } = latest;
   const sport = sportColorCategory(sportType);
@@ -703,7 +761,7 @@ function lastSession(input: MacWidgetInput): MacWidgetLastSession | undefined {
     if (stat.brief && (brief += 1) > 4) stat.brief = false;
   }
 
-  const detail = input.lastDetail?.activityId === latest.activityId ? input.lastDetail.detail : undefined;
+  const detail = input.lastDetails?.[latest.activityId];
   const buckets = detail?.hrZones?.length
     ? detail.hrZones.map((zone, index) => ({ bucket: zone.index ?? index, seconds: zone.seconds ?? 0 }))
     : (input.summaries?.get(latest.activityId)?.zoneSeconds ?? []).map((seconds, bucket) => ({ bucket, seconds }));
@@ -718,7 +776,8 @@ function lastSession(input: MacWidgetInput): MacWidgetLastSession | undefined {
   ]
     .filter(Boolean)
     .join(" · ");
-  const route = routeShape(detail);
+  const track = routeTrack(detail);
+  const strength = sport === "strength" ? input.strength?.session(latest.activityId, unitSystem) : undefined;
   const when = new Intl.DateTimeFormat(getIntlLocale(), {
     month: "short",
     day: "numeric",
@@ -733,7 +792,9 @@ function lastSession(input: MacWidgetInput): MacWidgetLastSession | undefined {
     stats,
     ...(zones ? { zones } : {}),
     ...(effect ? { effect } : {}),
-    ...(route ? { route } : {})
+    ...(track ? { track } : {}),
+    ...(strength?.muscles ? { muscles: strength.muscles } : {}),
+    ...(strength?.exercises.length ? { exercises: strength.exercises.slice(0, MAC_WIDGET_EXERCISES) } : {})
   };
 }
 
@@ -810,6 +871,9 @@ function trainingPeriod(
     days === 365 ? { month: "short", year: "numeric" } : { month: "short", day: "numeric" }
   ).formatRange(first, day);
   const pace = sport === "all" ? undefined : periodAverage(sport, sessions, input);
+  const columns = sport === "all" || days === 7 ? undefined : periodColumns(chosen, last, days, loadSource);
+  const tomorrow = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
+  const strength = sport === "strength" ? input.strength?.window(first.getTime(), tomorrow, days) : undefined;
   return {
     days,
     sport,
@@ -823,55 +887,111 @@ function trainingPeriod(
     ...(load ? { load } : {}),
     daysTrained: totals.activeDays,
     ...(pace ? { pace } : {}),
-    ...(sport === "all" ? {} : { bars: periodBars(chosen, last, days, sport) }),
+    ...(columns ? { columns } : {}),
+    ...(strength?.muscles ? { muscles: strength.muscles } : {}),
+    ...(strength?.worked.length ? { worked: strength.worked.slice(0, MAC_WIDGET_WORKED) } : {}),
     sports: sport === "all" ? sportShares(chosen, totals.sports, unitSystem) : []
   };
 }
 
-/** Every sport's share of a stretch, most time first, each with its own distance. */
+/**
+ * Every sport's share of a stretch, most time first, each with its own distance, load (the
+ * chosen one, as `summariseActivities` adds it) and ascent, and every figure as a number for the
+ * widget to weigh the sports by the one it focuses on.
+ */
 function sportShares(
   chosen: readonly DatedActivity[],
   sports: ReturnType<typeof summariseActivities>["sports"],
   unitSystem: UnitSystem
 ): MacWidgetTrainingPeriod["sports"] {
-  const distances = new Map<SportColorCategory, number>();
+  const covered = new Map<SportColorCategory, { distance: number; ascent: number }>();
   for (const { activity, sport } of chosen) {
-    distances.set(sport, (distances.get(sport) ?? 0) + (activity.distance ?? 0));
+    const sum = covered.get(sport) ?? { distance: 0, ascent: 0 };
+    sum.distance += activity.distance ?? 0;
+    sum.ascent += activity.elevationGain ?? 0;
+    covered.set(sport, sum);
   }
   return sports.map((total) => {
-    const distance = distances.get(total.category) ?? 0;
+    const { distance, ascent } = covered.get(total.category) ?? { distance: 0, ascent: 0 };
+    const load = loadCount(total.trainingLoad);
     return {
       sport: total.category,
       name: SPORT_COLOR_LABELS[total.category],
       seconds: Math.round(total.duration),
       sessions: plural("activity.sessions", total.count),
       time: formatDurationSpan(total.duration),
-      ...(distance > 0 ? { distance: formatDistanceMeters(distance, unitSystem, total.category === "swim") } : {})
+      ...(distance > 0 ? { distance: formatDistanceMeters(distance, unitSystem, total.category === "swim") } : {}),
+      ...(load ? { load } : {}),
+      ...(ascent > 0 ? { ascent: formatElevationMeters(ascent, unitSystem) } : {}),
+      amounts: {
+        time: Math.round(total.duration),
+        distance: Math.round(distance),
+        sessions: total.count,
+        load: Math.round(activityLoadTotal(total.trainingLoad)),
+        ascent: Math.round(ascent)
+      }
     };
   });
+}
+
+/** A summed load as a number to weigh by; nothing recorded is none. */
+function activityLoadTotal(load: number | undefined): number {
+  return Number.isFinite(load) && (load ?? 0) > 0 ? (load as number) : 0;
 }
 
 /** Weekly columns over a year: 52 weeks, the oldest taking the day left over. */
 const YEAR_COLUMNS = 52;
 
+/** A session's share of each figure a column may be drawn in, in the chosen load. */
+function sessionAmounts(activity: TrainingHubActivity, loadSource: StrengthLoadSource): Record<MacWidgetTrainingMetric, number> {
+  return {
+    time: activity.duration ?? 0,
+    distance: activity.distance ?? 0,
+    sessions: 1,
+    load: activityLoadTotal(activityLoad(activity, loadSource)),
+    ascent: activity.elevationGain ?? 0
+  };
+}
+
 /**
- * One sport's stretch in columns, oldest first: 30 days one a day; 365 one a week, the newest
- * ending on the last day. Metres where the sport covers ground, seconds for strength.
+ * The tallest column's height: one base-36 digit a column, "0" to "z". A column with anything
+ * in it is at least 1.
  */
-function periodBars(
+const COLUMN_TOP = 35;
+
+/**
+ * One sport's stretch in columns, oldest first, in every figure it holds any of: 30 days one a
+ * day; 365 one a week, the newest ending on the last day (a week has none: its figures take their
+ * room). Each figure's columns are heights of its tallest, all the widget draws, written one digit
+ * a column ("0z05…"): a year of them, read on each of a week of days in five figures for four
+ * sports, is most of a snapshot. A figure all zero is left out.
+ */
+function periodColumns(
   chosen: readonly DatedActivity[],
   last: number,
   days: MacWidgetTrainingDays,
-  sport: MacWidgetTrainingSport
-): number[] {
+  loadSource: StrengthLoadSource
+): MacWidgetTrainingPeriod["columns"] {
   const weekly = days === 365;
-  const bars = new Array<number>(weekly ? YEAR_COLUMNS : days).fill(0);
+  const count = weekly ? YEAR_COLUMNS : days;
+  const sums = Object.fromEntries(
+    MAC_WIDGET_TRAINING_METRICS.map((metric) => [metric, new Array<number>(count).fill(0)])
+  ) as Record<MacWidgetTrainingMetric, number[]>;
   for (const { activity, day } of chosen) {
     const back = last - day;
     const index = weekly ? Math.max(0, YEAR_COLUMNS - 1 - Math.floor(back / 7)) : days - 1 - back;
-    bars[index] += sport === "strength" ? (activity.duration ?? 0) : (activity.distance ?? 0);
+    const amounts = sessionAmounts(activity, loadSource);
+    for (const metric of MAC_WIDGET_TRAINING_METRICS) sums[metric][index] += amounts[metric];
   }
-  return bars.map((value) => Math.round(value));
+  const columns: MacWidgetTrainingPeriod["columns"] = {};
+  for (const metric of MAC_WIDGET_TRAINING_METRICS) {
+    const top = Math.max(...sums[metric]);
+    if (!(top > 0)) continue;
+    columns[metric] = sums[metric]
+      .map((value) => (value > 0 ? Math.max(1, Math.round((value / top) * COLUMN_TOP)) : 0).toString(36))
+      .join("");
+  }
+  return columns;
 }
 
 /** Personal's Running fitness, once COROS's dashboard has been read. */
@@ -886,14 +1006,16 @@ function runningFitness(input: MacWidgetInput): MacWidgetRunningFitness | undefi
     abilities: runningFitnessAbilities(predictor, dashboard, input.unitSystem).map((ability) => ({
       name: ability.label,
       score: ability.value as number,
-      text: formatOptionalNumber(ability.value),
-      ...(ability.paceLabel ? { pace: ability.paceLabel } : {})
+      text: formatOptionalNumber(ability.value)
     }))
   };
 }
 
-/** Narrowest plateau, of the widget's bar, that still holds "47 · 33d" under it. */
-const WIDGET_PLATEAU_CAPTION_SHARE = 0.2;
+/** `value` to `places` decimal places. */
+function roundTo(value: number, places: number): number {
+  const scale = 10 ** places;
+  return Math.round(value * scale) / scale;
+}
 
 /** Personal's Running engine as it reads on one day; none before COROS has stated a VO2 max. */
 function runningEngine(day: Date, input: MacWidgetInput, readings: readonly Vo2Reading[]): MacWidgetRunningEngine | undefined {
@@ -924,13 +1046,12 @@ function runningEngine(day: Date, input: MacWidgetInput, readings: readonly Vo2R
             span: t("activity.vo2.last", { span: formatTrendSpan(trend.spanDays) }),
             delta: formatSignedDelta(trend.delta),
             direction: Math.sign(trend.delta),
+            // Four places are a hundredth of a point on the bar; a float's eighteen were most of a
+            // long history's snapshot.
             plateaus: trend.plateaus.map((plateau) => ({
               value: plateau.value,
-              share: plateau.share,
-              strength: plateauStrength(trend, plateau.value),
-              ...(plateau.share >= WIDGET_PLATEAU_CAPTION_SHARE
-                ? { caption: `${plateau.value} · ${formatPlateauDuration(plateau.days)}` }
-                : {})
+              share: roundTo(plateau.share, 4),
+              strength: roundTo(plateauStrength(trend, plateau.value), 4)
             }))
           }
         }
@@ -962,8 +1083,20 @@ export function buildMacWidgetSnapshot(input: MacWidgetInput): MacWidgetSnapshot
   };
   if (!input.signedIn) return base;
   const { now } = input;
-  const newest = input.hall ? milestone(input.hall) : undefined;
-  const latest = lastSession(input);
+  const newestOf = newestBySport(input.activities);
+  // The newest of any sport is also the newest of its own: read once.
+  const read = new Map<string, MacWidgetLastSession | undefined>();
+  const readSession = (activity: TrainingHubActivity | undefined) => {
+    if (!activity) return undefined;
+    if (!read.has(activity.activityId)) read.set(activity.activityId, lastSession(input, activity));
+    return read.get(activity.activityId);
+  };
+  const latest = readSession(newestOf.all);
+  const latestOfSports: MacWidgetSnapshot["lastSessions"] = {};
+  for (const sport of MAC_WIDGET_ONE_SPORTS) {
+    const session = readSession(newestOf[sport]);
+    if (session) latestOfSports[sport] = session;
+  }
   // From today, a week of days; noon, so a day that gains or loses an hour is still that day.
   const days = Array.from({ length: MAC_WIDGET_DAYS }, (_, offset) =>
     offset === 0 ? now : new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12)
@@ -990,8 +1123,8 @@ export function buildMacWidgetSnapshot(input: MacWidgetInput): MacWidgetSnapshot
     // Each day's own week: a plan left undone drops off its day, and Monday starts the next.
     week: days.map((day) => week(day, input, weekSource)),
     ...(input.hall ? { labours: labours(input.hall) } : {}),
-    ...(newest ? { milestone: newest } : {}),
     ...(latest ? { lastSession: latest } : {}),
+    lastSessions: latestOfSports,
     training,
     ...(fitness ? { runningFitness: fitness } : {}),
     // Read, with no VO2 max from COROS: an empty list, which the widget says as such.

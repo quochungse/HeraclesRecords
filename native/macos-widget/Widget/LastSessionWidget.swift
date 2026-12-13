@@ -1,14 +1,17 @@
-// The latest session as its pane reads it: the route in the sport's colour, the figures, the
-// time in each heart rate zone (as a bar, no minutes) and the training effect. Medium and large.
+// The latest session as its pane reads it: the route in the sport's colour on its map (a strength
+// session's muscles on the body figure, and on the large its movements), the figures, the time in
+// each heart rate zone (as a bar, no minutes) and the training effect. Of any sport, or of the one
+// "Edit Widget" sets (WidgetSettings.swift). Medium and large.
 import SwiftUI
 import WidgetKit
 
 struct LastSessionWidgetView: View {
   let entry: HeraclesEntry
   let family: WidgetFamily
+  var sport: WidgetSport = .all
 
   var body: some View {
-    if entry.snapshot?.signedIn == true, let session = entry.snapshot?.lastSession {
+    if entry.snapshot?.signedIn == true, let session = entry.lastSession(sport: sport.key) {
       if family == .systemLarge {
         LastSessionLargeView(entry: entry, session: session)
       } else {
@@ -16,24 +19,37 @@ struct LastSessionWidgetView: View {
       }
     } else if entry.snapshot?.signedIn == true {
       // The app sends nothing before the list is read: none here is none at all.
-      NoneYet(title: entry.labels.lastSession, text: entry.labels.lastSessionNone)
+      if sport == .all {
+        NoneYet(title: entry.labels.lastSession, text: entry.labels.lastSessionNone)
+      } else {
+        NoneYet(
+          title: "\(entry.labels.lastSession) · \(TrainingWidgetView.title(sport, entry.labels))",
+          text: entry.labels.lastSessionNoneSport)
+      }
     } else {
       WidgetMessage(title: entry.labels.lastSession, entry: entry)
     }
   }
 }
 
-/// The route fitted to its box, north up and its shape kept, from a dot at the start.
+/// The route fitted to its box, north up and its shape kept, from a dot at the start, on the map
+/// of its streets where one was drawn.
 struct RouteDrawing: View {
-  let points: [[Double]]
+  let track: String
   let color: Color
+  var backdrop: MapBackdrop?
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
     let palette = Palette.of(scheme)
+    let points = decodedRoute(track)
     GeometryReader { geometry in
-      let placed = fitted(in: geometry.size, inset: 10)
+      let frame = MapArea(points: points).map { MapFrame($0, in: geometry.size, inset: 12) }
+      let placed = frame.map { frame in points.map { frame.place(lat: $0.lat, lon: $0.lon) } } ?? []
       ZStack {
+        if let frame {
+          MapBackdropLayer(backdrop: backdrop, frame: frame)
+        }
         line(placed).stroke(palette.background.opacity(0.9), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
         line(placed).stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
         if let start = placed.first {
@@ -63,22 +79,6 @@ struct RouteDrawing: View {
       for point in placed.dropFirst() { path.addLine(to: point) }
     }
     return path
-  }
-
-  /// The points' own bounds scaled to fill the box, centred.
-  private func fitted(in size: CGSize, inset: CGFloat) -> [CGPoint] {
-    let xs = points.compactMap { $0.first }
-    let ys = points.compactMap { $0.count > 1 ? $0[1] : nil }
-    guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max() else { return [] }
-    let width = max(maxX - minX, 0.0001)
-    let height = max(maxY - minY, 0.0001)
-    let scale = min((size.width - inset * 2) / width, (size.height - inset * 2) / height)
-    let offsetX = (size.width - width * scale) / 2
-    let offsetY = (size.height - height * scale) / 2
-    return points.compactMap { point in
-      guard point.count > 1 else { return nil }
-      return CGPoint(x: offsetX + (point[0] - minX) * scale, y: offsetY + (point[1] - minY) * scale)
-    }
   }
 }
 
@@ -111,7 +111,7 @@ struct SportPlate: View {
   }
 }
 
-/// The route where there is one, else the sport's plate.
+/// The route where there is one, a strength session's muscles, else the sport's plate.
 private struct SessionPicture: View {
   let entry: HeraclesEntry
   let session: WidgetSnapshot.LastSession
@@ -119,8 +119,10 @@ private struct SessionPicture: View {
 
   var body: some View {
     let color = Palette.of(scheme).sport(session.sport, in: entry.snapshot)
-    if let route = session.route, route.count > 1 {
-      RouteDrawing(points: route, color: color)
+    if let track = session.track, !track.isEmpty {
+      RouteDrawing(track: track, color: color, backdrop: entry.backdrop)
+    } else if let muscles = session.muscles, !muscles.isEmpty, BodyArt.shared != nil {
+      BodyFigure(muscles: muscles)
     } else {
       SportPlate(sport: session.sport, color: color)
     }
@@ -162,23 +164,14 @@ struct LastSessionMediumView: View {
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
-    let brief = session.stats.filter(\.brief)
+    let brief = session.stats.filter(\.brief).map { (label: $0.label, value: $0.value) }
     HStack(spacing: 12) {
       SessionPicture(entry: entry, session: session).frame(width: 116)
       VStack(alignment: .leading, spacing: 0) {
         WidgetHeader(title: entry.labels.lastSession)
         SessionTitle(session: session, size: 14).padding(.top, 6)
         Spacer(minLength: 6)
-        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
-          ForEach(Array(stride(from: 0, to: brief.count, by: 2)), id: \.self) { index in
-            GridRow {
-              FigureCell(label: brief[index].label, value: brief[index].value)
-              if index + 1 < brief.count {
-                FigureCell(label: brief[index + 1].label, value: brief[index + 1].value)
-              }
-            }
-          }
-        }
+        FigureRows(figures: brief, horizontalSpacing: 8)
         if let zones = session.zones {
           Spacer(minLength: 6)
           ZoneShareBar(zones: zones)
@@ -196,39 +189,68 @@ struct LastSessionLargeView: View {
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
-    let palette = Palette.of(scheme)
-    let labels = entry.labels
-    let stats = Array(session.stats.prefix(6))
     VStack(alignment: .leading, spacing: 0) {
-      WidgetHeader(title: labels.lastSession)
-      SessionPicture(entry: entry, session: session)
-        .frame(height: 112)
-        .padding(.top, 8)
-      SessionTitle(session: session, size: 16).padding(.top, 10)
-      Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
-        ForEach(Array(stride(from: 0, to: stats.count, by: 3)), id: \.self) { index in
-          GridRow {
-            ForEach(index..<min(index + 3, stats.count), id: \.self) { at in
-              FigureCell(label: stats[at].label, value: stats[at].value, size: 16)
-            }
-          }
-        }
+      WidgetHeader(title: entry.labels.lastSession)
+      if session.track == nil, session.muscles != nil || session.exercises != nil {
+        strength
+      } else {
+        traced
       }
-      .padding(.top, 10)
       Spacer(minLength: 8)
-      if let zones = session.zones {
-        HStack(alignment: .firstTextBaseline) {
-          Eyebrow(text: labels.timeInZones)
-          Spacer(minLength: 6)
-          if let effect = session.effect {
-            Text(effect).font(.system(size: 10)).foregroundStyle(palette.sub).lineLimit(1).minimumScaleFactor(0.8)
-          }
-        }
-        ZoneShareBar(zones: zones, height: 8).padding(.top, 6)
-      } else if let effect = session.effect {
-        Text(effect).font(.system(size: 11)).foregroundStyle(palette.sub).lineLimit(1)
-      }
+      zoneFoot
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+
+  /// The route across the widget, the figures under it.
+  @ViewBuilder private var traced: some View {
+    SessionPicture(entry: entry, session: session)
+      .frame(height: 112)
+      .padding(.top, 8)
+    SessionTitle(session: session, size: 16).padding(.top, 10)
+    FigureRows(figures: stats(6), columns: 3, size: 16, verticalSpacing: 10).padding(.top, 10)
+  }
+
+  /// A strength session: the body figure beside its name and figures, its movements under them.
+  @ViewBuilder private var strength: some View {
+    HStack(alignment: .top, spacing: 14) {
+      SessionPicture(entry: entry, session: session).frame(width: 118, height: 124)
+      VStack(alignment: .leading, spacing: 0) {
+        SessionTitle(session: session, size: 15)
+        Spacer(minLength: 6)
+        FigureRows(figures: stats(4), size: 16, verticalSpacing: 8)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+    .frame(height: 124)
+    .padding(.top, 8)
+    if let exercises = session.exercises, !exercises.isEmpty {
+      ExerciseList(title: entry.labels.exercises, exercises: exercises)
+        .frame(maxHeight: .infinity)
+        .padding(.top, 12)
+    }
+  }
+
+  /// The session's first `most` figures.
+  private func stats(_ most: Int) -> [(label: String, value: String)] {
+    session.stats.prefix(most).map { (label: $0.label, value: $0.value) }
+  }
+
+  /// Time in each zone and the training effect, at the foot.
+  @ViewBuilder private var zoneFoot: some View {
+    let palette = Palette.of(scheme)
+    let labels = entry.labels
+    if let zones = session.zones {
+      HStack(alignment: .firstTextBaseline) {
+        Eyebrow(text: labels.timeInZones)
+        Spacer(minLength: 6)
+        if let effect = session.effect {
+          Text(effect).font(.system(size: 10)).foregroundStyle(palette.sub).lineLimit(1).minimumScaleFactor(0.8)
+        }
+      }
+      ZoneShareBar(zones: zones, height: 8).padding(.top, 6)
+    } else if let effect = session.effect {
+      Text(effect).font(.system(size: 11)).foregroundStyle(palette.sub).lineLimit(1)
+    }
   }
 }

@@ -162,12 +162,17 @@ struct Chip: View {
 /// laurel, `Wreath`, and each labour's emblem, `Labour-lion`.
 enum WidgetAssets {
   static func image(_ name: String) -> NSImage? {
-    if let url = Bundle.main.url(forResource: name, withExtension: "png") {
-      return NSImage(contentsOf: url)
+    url(name, "png").flatMap { NSImage(contentsOf: $0) }
+  }
+
+  static func url(_ name: String, _ type: String) -> URL? {
+    if let url = Bundle.main.url(forResource: name, withExtension: type) {
+      return url
     }
     // The preview harness (scripts/render-mac-widget-previews.sh) points here.
     if let folder = ProcessInfo.processInfo.environment["HERACLES_WIDGET_ASSETS"] {
-      return NSImage(contentsOfFile: (folder as NSString).appendingPathComponent("\(name).png"))
+      let url = URL(fileURLWithPath: folder).appendingPathComponent("\(name).\(type)")
+      return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
     return nil
   }
@@ -277,6 +282,27 @@ struct FigureCell: View {
         .minimumScaleFactor(0.8)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+/// Figures in rows of `columns`, each its value over its label.
+struct FigureRows: View {
+  let figures: [(label: String, value: String)]
+  var columns = 2
+  var size: CGFloat = 14
+  var horizontalSpacing: CGFloat = 10
+  var verticalSpacing: CGFloat = 6
+
+  var body: some View {
+    Grid(alignment: .leading, horizontalSpacing: horizontalSpacing, verticalSpacing: verticalSpacing) {
+      ForEach(Array(stride(from: 0, to: figures.count, by: columns)), id: \.self) { index in
+        GridRow {
+          ForEach(index..<min(index + columns, figures.count), id: \.self) { at in
+            FigureCell(label: figures[at].label, value: figures[at].value, size: size)
+          }
+        }
+      }
+    }
   }
 }
 

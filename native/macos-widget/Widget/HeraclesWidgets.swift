@@ -85,21 +85,12 @@ struct LaboursWidget: Widget {
   }
 }
 
-struct MilestoneWidget: Widget {
-  var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "HeraclesMilestone", provider: HeraclesProvider(runsRecovery: false)) { entry in
-      FamilyView(entry: entry) { MilestoneWidgetView(entry: $0, family: $1) }
-    }
-    .configurationDisplayName(galleryLabels.milestone)
-    .description(galleryLabels.milestoneDescription)
-    .supportedFamilies([.systemSmall])
-  }
-}
-
+/// Latest session: of any sport, or of the one chosen with "Edit Widget" (WidgetSettings.swift).
 struct LastSessionWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "HeraclesLastSession", provider: HeraclesProvider(runsRecovery: false)) { entry in
-      FamilyView(entry: entry) { LastSessionWidgetView(entry: $0, family: $1) }
+    AppIntentConfiguration(kind: "HeraclesLastSession", intent: LastSessionIntent.self, provider: LastSessionProvider()) {
+      entry in
+      FamilyView(entry: entry.base) { LastSessionWidgetView(entry: $0, family: $1, sport: entry.settings) }
     }
     .configurationDisplayName(galleryLabels.lastSession)
     .description(galleryLabels.lastSessionDescription)
@@ -107,67 +98,15 @@ struct LastSessionWidget: Widget {
   }
 }
 
-/// A Training widget: every sport, or one; its stretch of days chosen with "Edit Widget"
-/// (TrainingConfiguration.swift). One type each, because WidgetKit makes each widget with a bare `init()`.
-private func trainingConfiguration(
-  kind: String, sport: String, name: String, description: String
-) -> some WidgetConfiguration {
-  AppIntentConfiguration(kind: kind, intent: TrainingStretchIntent.self, provider: TrainingProvider()) { entry in
-    FamilyView(entry: entry.base) { TrainingWidgetView(entry: $0, family: $1, days: entry.days, sport: sport) }
-  }
-  .configurationDisplayName(name)
-  .description(description)
-  .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
-}
-
+/// Training: its sport, stretch of days and focus chosen with "Edit Widget" (WidgetSettings.swift).
 struct TrainingWidget: Widget {
   var body: some WidgetConfiguration {
-    trainingConfiguration(
-      kind: "HeraclesTraining", sport: "all", name: galleryLabels.training,
-      description: galleryLabels.trainingDescription)
-  }
-}
-
-struct RunTrainingWidget: Widget {
-  var body: some WidgetConfiguration {
-    trainingConfiguration(
-      kind: "HeraclesTrainingRun", sport: "run", name: galleryLabels.sportRun,
-      description: galleryLabels.sportTrainingDescription)
-  }
-}
-
-struct StrengthTrainingWidget: Widget {
-  var body: some WidgetConfiguration {
-    trainingConfiguration(
-      kind: "HeraclesTrainingStrength", sport: "strength", name: galleryLabels.sportStrength,
-      description: galleryLabels.sportTrainingDescription)
-  }
-}
-
-struct BikeTrainingWidget: Widget {
-  var body: some WidgetConfiguration {
-    trainingConfiguration(
-      kind: "HeraclesTrainingBike", sport: "bike", name: galleryLabels.sportBike,
-      description: galleryLabels.sportTrainingDescription)
-  }
-}
-
-struct SwimTrainingWidget: Widget {
-  var body: some WidgetConfiguration {
-    trainingConfiguration(
-      kind: "HeraclesTrainingSwim", sport: "swim", name: galleryLabels.sportSwim,
-      description: galleryLabels.sportTrainingDescription)
-  }
-}
-
-/// One bundle for the five, so the main bundle stays within what a result builder takes.
-struct TrainingWidgets: WidgetBundle {
-  var body: some Widget {
-    TrainingWidget()
-    RunTrainingWidget()
-    StrengthTrainingWidget()
-    BikeTrainingWidget()
-    SwimTrainingWidget()
+    AppIntentConfiguration(kind: "HeraclesTraining", intent: TrainingIntent.self, provider: TrainingProvider()) { entry in
+      FamilyView(entry: entry.base) { TrainingWidgetView(entry: $0, family: $1, settings: entry.settings) }
+    }
+    .configurationDisplayName(galleryLabels.training)
+    .description(galleryLabels.trainingDescription)
+    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
   }
 }
 
@@ -178,7 +117,7 @@ struct RunningFitnessWidget: Widget {
     }
     .configurationDisplayName(galleryLabels.runningFitness)
     .description(galleryLabels.runningFitnessDescription)
-    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    .supportedFamilies([.systemSmall, .systemMedium])
   }
 }
 
@@ -189,7 +128,7 @@ struct RunningEngineWidget: Widget {
     }
     .configurationDisplayName(galleryLabels.runningEngine)
     .description(galleryLabels.runningEngineDescription)
-    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    .supportedFamilies([.systemSmall, .systemMedium])
   }
 }
 
@@ -200,10 +139,9 @@ struct HeraclesWidgets: WidgetBundle {
     ComingUpWidget()
     SleepWidget()
     WeekWidget()
-    TrainingWidgets().body
+    TrainingWidget()
     LastSessionWidget()
     LaboursWidget()
-    MilestoneWidget()
     RunningFitnessWidget()
     RunningEngineWidget()
   }

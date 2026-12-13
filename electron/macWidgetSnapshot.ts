@@ -11,7 +11,37 @@ export const MAC_WIDGET_SNAPSHOT_VERSION = 1;
  * What main refuses to write. A snapshot is some tens of kilobytes (a week of days of every
  * reading); anything near this is not one. test:mac-widget-snapshot holds a heavy account well under.
  */
-export const MAC_WIDGET_MAX_BYTES = 256 * 1024;
+export const MAC_WIDGET_MAX_BYTES = 384 * 1024;
+
+/** A strength session hands at most this many movements: more than a large widget has room for. */
+export const MAC_WIDGET_EXERCISES = 8;
+/** A stretch of strength names at most this many muscles, the most worked. */
+export const MAC_WIDGET_WORKED = 6;
+
+/**
+ * Muscles lit on the Strength screen's heat ramp, by the app's muscle id (`MuscleId`): 1–5 of the
+ * busiest one's sets (`heatLevel`), a muscle not worked left out. The widget draws them on the
+ * Exercises Library's figure (its Resources' Body.json, scripts/mac-widget-body.mjs).
+ */
+export type MacWidgetMuscles = Record<string, number>;
+
+/** A movement of a strength session, as the session's exercise table on the Strength screen states it. */
+export interface MacWidgetExercise {
+  name: string;
+  /** The name the step was given, when it says more than the movement's ("Warm-up 40 kg"). */
+  label?: string;
+  /** "4 sets · 32 reps", or the time held when the sets were timed. */
+  sets: string;
+  /** The heaviest set, "60 kg × 8", or "Bodyweight". */
+  top: string;
+}
+
+/** A muscle worked over a stretch: its name, its sets in words, 1–5 on the heat ramp. */
+export interface MacWidgetMuscleRow {
+  name: string;
+  sets: string;
+  level: number;
+}
 
 /** The app's sport colour categories (`SportColorCategory`). */
 export type MacWidgetSport = "strength" | "hiking" | "run" | "bike" | "swim" | "climb" | "other";
@@ -57,18 +87,20 @@ export interface MacWidgetLabels {
   laboursDescription: string;
   withinReach: string;
   complete: string;
-  milestone: string;
-  milestoneDescription: string;
-  /** Said where the Hall has settled with no milestone: "The hall is empty, for now". */
-  milestoneNone: string;
   lastSession: string;
   lastSessionDescription: string;
   /** Said where the account has no session: the app sends a snapshot only once the list is read. */
   lastSessionNone: string;
+  /** Said where a Latest session widget set to one sport finds none of it. */
+  lastSessionNoneSport: string;
   timeInZones: string;
-  /** The Training widgets': their name, the gallery's words, a name for each stretch of days. */
+  /** Headings of a strength session's movements and a stretch's most worked muscles. */
+  exercises: string;
+  muscles: string;
+  /** The Training widget's: its name, the gallery's words, a name for each stretch of days. */
   training: string;
   trainingDescription: string;
+  last7Days: string;
   last30Days: string;
   last365Days: string;
   /** Said where a stretch of days holds no session. */
@@ -77,12 +109,11 @@ export interface MacWidgetLabels {
   daysTrained: string;
   /** Summed elevation gain, as Overview's sport sections name it. */
   ascent: string;
-  /** The sports a Training widget may add up alone, and what those widgets are. */
+  /** The sports a Training or Latest session widget may be set to alone: its title then. */
   sportRun: string;
   sportStrength: string;
   sportBike: string;
   sportSwim: string;
-  sportTrainingDescription: string;
   runningFitness: string;
   runningFitnessDescription: string;
   /** Said where COROS has scored no running fitness. */
@@ -159,7 +190,7 @@ export interface MacWidgetSession {
   sport: MacWidgetSport;
   /** "20.0 km · 206 TL", in the chosen load. */
   stats?: string;
-  /** The lead session's figures, each whole: Distance "11.5 km", Time "≈57m", Load "130" (the label says what it is). */
+  /** Today's lead's and the next day's first's figures, each whole: Distance "11.5 km", Time "≈57m", Load "130" (the label says what it is). */
   figures?: Array<{ label: string; value: string }>;
   /** The plan's steps, as a bar; weights are seconds: a distance at its sport's weighing speed, a step with no length the others' average. */
   steps?: Array<{ kind: MacWidgetStepKind; weight: number }>;
@@ -167,6 +198,17 @@ export interface MacWidgetSession {
   legend?: Array<{ kind: MacWidgetStepKind; name: string; target?: string }>;
   /** The step bar for a screen reader. */
   stepsLabel?: string;
+}
+
+/** One day of the week ahead: its sessions as marks, done or still to do; none on a rest day. */
+export interface MacWidgetAheadDay {
+  /** YYYYMMDD. */
+  day: string;
+  /** "Sun". */
+  weekday: string;
+  /** "13". */
+  dayOfMonth: string;
+  sessions: Array<{ sport: MacWidgetSport; done: boolean }>;
 }
 
 /** Coming up as it reads on one day: the widget switches at midnight without the app. */
@@ -179,8 +221,10 @@ export interface MacWidgetComingUpDay {
   ahead?: string;
   /** Done first, then what is still to do. */
   today: MacWidgetSession[];
-  /** The days after, up to three rows. */
+  /** The days after: every session tomorrow, then up to five rows in all; the first with its figures and steps. */
   later: MacWidgetSession[];
+  /** This day and the six after it, each with its sessions: the large widget's week at a glance. */
+  days: MacWidgetAheadDay[];
 }
 
 /** One day of this week, Monday first: the Overview week chart's column in time. */
@@ -234,18 +278,6 @@ export interface MacWidgetLabours {
   reach: Array<{ id: string; labour?: string; label: string; title: string; value: string; percent: string; ratio: number }>;
 }
 
-/** The newest milestone on the Timeline. */
-export interface MacWidgetMilestone {
-  id: string;
-  /** "Dec 9". */
-  date: string;
-  title: string;
-  detail?: string;
-  category: string;
-  /** The labour stage it reached: its emblem, "Erymanthian Boar · III", the labour now complete. */
-  labour?: { id: string; stage: string; complete: boolean };
-}
-
 /** The latest session, as its pane reads it. */
 export interface MacWidgetLastSession {
   id: string;
@@ -259,23 +291,44 @@ export interface MacWidgetLastSession {
   zones?: Array<{ seconds: number; color: string }>;
   /** "Aerobic TE 3.5 · Anaerobic TE 1.2". */
   effect?: string;
-  /** The route, as points in a unit square (y down), its shape kept. */
-  route?: Array<[number, number]>;
+  /** The route, at most 160 of its points, polyline-encoded (`src/widget/polyline.ts`): laid on a map. */
+  track?: string;
+  /** A strength session's muscles, as its row on the Strength screen lights them; none until read. */
+  muscles?: MacWidgetMuscles;
+  /** A strength session's movements in the order logged, at most `MAC_WIDGET_EXERCISES`; none until read. */
+  exercises?: MacWidgetExercise[];
 }
 
 /** The stretches of days a Training widget adds up, chosen with "Edit Widget". */
-export type MacWidgetTrainingDays = 30 | 365;
-export const MAC_WIDGET_TRAINING_DAYS: readonly MacWidgetTrainingDays[] = [30, 365];
+export type MacWidgetTrainingDays = 7 | 30 | 365;
+export const MAC_WIDGET_TRAINING_DAYS: readonly MacWidgetTrainingDays[] = [7, 30, 365];
 
-/** What a Training widget adds up: every sport, or one of these, each its own widget. */
+/** What a Training widget adds up, chosen with "Edit Widget": every sport, or one of these. */
 export type MacWidgetTrainingSport = "all" | "run" | "strength" | "bike" | "swim";
 export const MAC_WIDGET_TRAINING_SPORTS: readonly MacWidgetTrainingSport[] = ["all", "run", "strength", "bike", "swim"];
+
+/** The sports a widget may be set to alone (Training, Latest session). */
+export type MacWidgetOneSport = Exclude<MacWidgetTrainingSport, "all">;
+export const MAC_WIDGET_ONE_SPORTS: readonly MacWidgetOneSport[] = ["run", "strength", "bike", "swim"];
+
+/**
+ * The figures a Training widget may focus on ("Edit Widget"): lead with, draw its columns in and
+ * weigh the sports by. As numbers: seconds, metres, sessions, the chosen load, metres climbed.
+ */
+export type MacWidgetTrainingMetric = "time" | "distance" | "sessions" | "load" | "ascent";
+export const MAC_WIDGET_TRAINING_METRICS: readonly MacWidgetTrainingMetric[] = [
+  "time",
+  "distance",
+  "sessions",
+  "load",
+  "ascent"
+];
 
 /** A stretch of days ending on one day, added up as Activities adds its sessions, in the chosen load. */
 export interface MacWidgetTrainingPeriod {
   days: MacWidgetTrainingDays;
   sport: MacWidgetTrainingSport;
-  /** "Nov 11 – Dec 10"; a year's by month, "Dec 2025 – Dec 2026". */
+  /** "Dec 4 – 10", "Nov 11 – Dec 10"; a year's by month, "Dec 2025 – Dec 2026". */
   dates: string;
   count: number;
   /** "5 sessions". */
@@ -289,18 +342,38 @@ export interface MacWidgetTrainingPeriod {
   load?: string;
   /** Distinct days with a session, of `days`. */
   daysTrained: number;
-  /** Every sport's: most time first, "Run", 4 sessions, "4h 10m", "38.2 km". One sport's: none. */
-  sports: Array<{ sport: MacWidgetSport; name: string; seconds: number; sessions: string; time: string; distance?: string }>;
+  /**
+   * Every sport's: most time first, "Run", 4 sessions, "4h 10m", "38.2 km", load "222", ascent
+   * "410 m", and each figure as a number for the widget to weigh them by the one it focuses on.
+   * One sport's: none.
+   */
+  sports: Array<{
+    sport: MacWidgetSport;
+    name: string;
+    seconds: number;
+    sessions: string;
+    time: string;
+    distance?: string;
+    load?: string;
+    ascent?: string;
+    amounts: Record<MacWidgetTrainingMetric, number>;
+  }>;
   /**
    * One sport's average as its own screen states it: Running's pace, Cycling's speed over the time
    * that recorded distance, Swimming's pace over the swimming: "5:12 /km", "28.4 km/h", "1:52 /100m".
    */
   pace?: { label: string; value: string };
   /**
-   * One sport's stretch in columns, oldest first: 30 days one a day, 365 one a week (the oldest
-   * eight days). Metres for a sport that covers ground, seconds for strength.
+   * One sport's stretch in columns, oldest first, in each figure it holds any of: 30 days one a
+   * day, 365 one a week (the oldest eight days). One base-36 digit a column, its height of the
+   * figure's tallest: "0" none, "z" the tallest, anything at all at least "1". None over 7 days,
+   * and none for every sport.
    */
-  bars?: number[];
+  columns?: Partial<Record<MacWidgetTrainingMetric, string>>;
+  /** Strength's muscles over the stretch, as the Strength screen's body map lights them for it. */
+  muscles?: MacWidgetMuscles;
+  /** Strength's most worked muscles over the stretch, most sets first, at most `MAC_WIDGET_WORKED`. */
+  worked?: MacWidgetMuscleRow[];
 }
 
 /** Personal's Running fitness: COROS's score and the abilities it scored, on COROS's six levels. */
@@ -310,8 +383,8 @@ export interface MacWidgetRunningFitness {
   scoreText?: string;
   /** The six levels' upper bounds, 0–100: the dial's parts and each ability's bar. */
   levels: number[];
-  /** Endurance, Threshold, Speed, Sprint, those COROS scored; the pace each trains at, "5:10 - 5:40/km". */
-  abilities: Array<{ name: string; score: number; text: string; pace?: string }>;
+  /** Endurance, Threshold, Speed, Sprint, those COROS scored. */
+  abilities: Array<{ name: string; score: number; text: string }>;
 }
 
 /**
@@ -340,8 +413,8 @@ export interface MacWidgetRunningEngine {
     delta: string;
     /** -1, 0 or 1. */
     direction: number;
-    /** `strength` 0.32–1; `caption` "47 · 33d" only where it fits. */
-    plateaus: Array<{ value: number; share: number; strength: number; caption?: string }>;
+    /** `strength` 0.32–1. */
+    plateaus: Array<{ value: number; share: number; strength: number }>;
   };
 }
 
@@ -367,10 +440,10 @@ export interface MacWidgetSnapshot {
   week?: MacWidgetWeek[];
   /** Once the Hall of Records has settled; never its samples. */
   labours?: MacWidgetLabours;
-  /** None, with `labours`, once the Hall has settled with no milestone. */
-  milestone?: MacWidgetMilestone;
   /** None while signed in: the account has no session (the list is read before any snapshot). */
   lastSession?: MacWidgetLastSession;
+  /** The newest session of each sport a Latest session widget may be set to; none of a sport not done. */
+  lastSessions?: Partial<Record<MacWidgetOneSport, MacWidgetLastSession>>;
   /** From the day it was built, a week of days. */
   training?: MacWidgetTrainingDay[];
   runningFitness?: MacWidgetRunningFitness;

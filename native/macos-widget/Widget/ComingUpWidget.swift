@@ -1,18 +1,30 @@
-// Coming up: today's session and the days after it (Overview's Coming up).
-// Small, medium and large; each day handed over is read on its own day.
+// Coming up: today's session and the days after it (Overview's Coming up), and on a large widget
+// the week ahead at a glance. Small, medium and large; each day handed over is read on its own day.
 import SwiftUI
 import WidgetKit
 
 /// A session's mark: its sport's dot, or a check once done.
 struct SessionMark: View {
-  let session: WidgetSnapshot.Session
+  let sport: String
+  let done: Bool
   let snapshot: WidgetSnapshot?
   var size: CGFloat = 8
   @Environment(\.colorScheme) private var scheme
 
+  init(sport: String, done: Bool, snapshot: WidgetSnapshot?, size: CGFloat = 8) {
+    self.sport = sport
+    self.done = done
+    self.snapshot = snapshot
+    self.size = size
+  }
+
+  init(session: WidgetSnapshot.Session, snapshot: WidgetSnapshot?, size: CGFloat = 8) {
+    self.init(sport: session.sport, done: session.done, snapshot: snapshot, size: size)
+  }
+
   var body: some View {
-    let color = Palette.of(scheme).sport(session.sport, in: snapshot)
-    if session.done {
+    let color = Palette.of(scheme).sport(sport, in: snapshot)
+    if done {
       Image(systemName: "checkmark.circle.fill")
         .font(.system(size: size + 3, weight: .semibold))
         .foregroundStyle(color)
@@ -59,6 +71,8 @@ struct StepBar: View {
 struct SessionRow: View {
   let session: WidgetSnapshot.Session
   let entry: HeraclesEntry
+  /// Its figures are drawn under it (`SessionDetail`): the row says only when.
+  var detailed = false
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
@@ -66,8 +80,9 @@ struct SessionRow: View {
     // "Today" and "Tomorrow" are said before the figures, and given up first when the figures
     // would be cut: the day is in the column already, as a weekday is.
     let when = session.when == session.weekday ? nil : session.when
-    let meta = [when, session.stats].compactMap { $0 }.joined(separator: " · ")
-    let figures = session.stats ?? ""
+    let stats = detailed ? nil : session.stats
+    let meta = [when, stats].compactMap { $0 }.joined(separator: " · ")
+    let figures = stats ?? ""
     HStack(spacing: 10) {
       VStack(alignment: .leading, spacing: 0) {
         Text(session.weekday.uppercased())
@@ -222,14 +237,34 @@ struct ComingUpLargeView: View {
   let day: WidgetSnapshot.ComingUpDay
   @Environment(\.colorScheme) private var scheme
 
+  /// Today's others go before the days after, under the card.
+  private var upcoming: [WidgetSnapshot.Session] {
+    let leadIndex = day.today.firstIndex(where: { !$0.done }) ?? 0
+    return day.today.enumerated().filter { $0.offset != leadIndex }.map(\.element) + day.later
+  }
+
   var body: some View {
+    // As many of the next sessions as fit under today's card and above the week, the first with
+    // its figures and steps while there is room; the week stays.
+    ViewThatFits(in: .vertical) {
+      layout(rows: 3, detailed: true)
+      layout(rows: 2, detailed: true)
+      layout(rows: 1, detailed: true)
+      layout(rows: 4, detailed: false)
+      layout(rows: 3, detailed: false)
+      layout(rows: 2, detailed: false)
+      layout(rows: 1, detailed: false)
+      layout(rows: 0, detailed: false)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+
+  private func layout(rows count: Int, detailed: Bool) -> some View {
     let palette = Palette.of(scheme)
     let labels = entry.labels
-    // Today's others go before the days after, under the card.
-    let leadIndex = day.today.firstIndex(where: { !$0.done }) ?? 0
-    let others = day.today.enumerated().filter { $0.offset != leadIndex }.map(\.element)
-    let rows = Array((others + day.later).prefix(3))
-    VStack(alignment: .leading, spacing: 12) {
+    let rows = Array(upcoming.prefix(count))
+    let detail = detailed ? rows.first.flatMap { SessionDetail($0, snapshot: entry.snapshot) } : nil
+    return VStack(alignment: .leading, spacing: 12) {
       HStack(spacing: 8) {
         WidgetHeader(title: labels.comingUp)
         if let ahead = day.ahead {
@@ -238,18 +273,109 @@ struct ComingUpLargeView: View {
         }
       }
       TodayCard(entry: entry, day: day)
-      VStack(alignment: .leading, spacing: 0) {
-        Eyebrow(text: labels.nextDays).padding(.bottom, 2)
-        if rows.isEmpty {
+      if upcoming.isEmpty {
+        VStack(alignment: .leading, spacing: 0) {
+          Eyebrow(text: labels.nextDays).padding(.bottom, 2)
           Text(labels.nothingNext).font(.system(size: 11)).foregroundStyle(palette.sub).lineLimit(2)
             .padding(.top, 4)
-        } else {
+        }
+      } else if let detail {
+        VStack(alignment: .leading, spacing: 0) {
+          Eyebrow(text: labels.nextDays).padding(.bottom, 2)
+          SessionRow(session: rows[0], entry: entry, detailed: true).padding(.vertical, 5)
+          detail.padding(.leading, SessionDetail.indent).padding(.bottom, 6)
+          if rows.count > 1 {
+            Rectangle().fill(palette.line).frame(height: 1)
+            SessionRows(sessions: Array(rows.dropFirst()), entry: entry, padding: 5)
+          }
+        }
+      } else if !rows.isEmpty && !detailed {
+        VStack(alignment: .leading, spacing: 0) {
+          Eyebrow(text: labels.nextDays).padding(.bottom, 2)
           SessionRows(sessions: rows, entry: entry, padding: 5)
         }
       }
       Spacer(minLength: 0)
+      if let days = day.days, !days.isEmpty {
+        AheadStrip(days: days, today: day.day, snapshot: entry.snapshot)
+      }
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+}
+
+/// A session's figures and steps under its row, lined up with its title; none for a session that
+/// carries neither.
+struct SessionDetail: View {
+  /// A row's day column, mark and the spaces between: where its title starts.
+  static let indent: CGFloat = 68
+  let session: WidgetSnapshot.Session
+  let figures: [WidgetSnapshot.Session.Figure]
+  let steps: [WidgetSnapshot.Session.Step]
+  let snapshot: WidgetSnapshot?
+
+  init?(_ session: WidgetSnapshot.Session, snapshot: WidgetSnapshot?) {
+    let figures = session.figures ?? []
+    let steps = session.steps ?? []
+    if figures.isEmpty && steps.isEmpty { return nil }
+    self.session = session
+    self.figures = figures
+    self.steps = steps
+    self.snapshot = snapshot
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      if !figures.isEmpty {
+        FigureGrid(figures: figures, size: 15)
+      }
+      if !steps.isEmpty {
+        StepsBlock(session: session, steps: steps, snapshot: snapshot)
+      }
+    }
+  }
+}
+
+/// The week ahead at a glance: today and the six days after, each with its sessions' marks, a
+/// rest day a short rule.
+struct AheadStrip: View {
+  let days: [WidgetSnapshot.AheadDay]
+  let today: String
+  let snapshot: WidgetSnapshot?
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    let palette = Palette.of(scheme)
+    HStack(spacing: 4) {
+      ForEach(days, id: \.day) { day in
+        let isToday = day.day == today
+        VStack(spacing: 3) {
+          Text(day.weekday.uppercased())
+            .font(.system(size: 9, weight: .semibold))
+            .tracking(0.4)
+            .foregroundStyle(isToday ? palette.accent : palette.sub)
+          Text(day.dayOfMonth).font(.figure(13)).foregroundStyle(palette.ink)
+          marks(day, palette).frame(height: 11)
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 6)
+        .background(
+          RoundedRectangle(cornerRadius: 8, style: .continuous).fill(isToday ? palette.well : Color.clear))
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func marks(_ day: WidgetSnapshot.AheadDay, _ palette: Palette) -> some View {
+    if day.sessions.isEmpty {
+      Capsule().fill(palette.line).frame(width: 8, height: 2)
+    } else {
+      HStack(spacing: 3) {
+        ForEach(Array(day.sessions.enumerated()), id: \.offset) { _, mark in
+          SessionMark(sport: mark.sport, done: mark.done, snapshot: snapshot, size: 7)
+        }
+      }
+    }
   }
 }
 
@@ -309,6 +435,7 @@ struct TodayCard: View {
 /// A session's figures side by side: Distance, Time, Load.
 struct FigureGrid: View {
   let figures: [WidgetSnapshot.Session.Figure]
+  var size: CGFloat = 18
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
@@ -318,7 +445,7 @@ struct FigureGrid: View {
         VStack(alignment: .leading, spacing: 1) {
           Eyebrow(text: figure.label, color: palette.mute)
           Text(figure.value)
-            .font(.figure(18))
+            .font(.figure(size))
             .tracking(-0.4)
             .foregroundStyle(palette.ink)
             .lineLimit(1)

@@ -4,8 +4,8 @@
 //
 //   RenderPreviews <snapshot.json> <out-folder> [ISO date the widget is read at]
 //
-// Pages 1–5 are every widget at every size, read at the date given (a Training
-// widget at each stretch of days its setting offers). Page 6 is some of the same
+// Pages 1–6 are every widget at every size, read at the date given (Training and
+// Latest session at the settings "Edit Widget" offers). Page 7 is some of the same
 // widgets read later, as the widget's own timeline moves them on without the
 // app: recovery four hours on, and the next morning at 8:00.
 import AppKit
@@ -62,24 +62,32 @@ private struct Page: View {
   }
 }
 
-private func pages(now entry: HeraclesEntry, later: HeraclesEntry, morning: HeraclesEntry, at: String) -> [Page] {
+private func pages(
+  now entry: HeraclesEntry, later: HeraclesEntry, morning: HeraclesEntry, at: String, maps: [String: MapBackdrop]
+) -> [Page] {
   func training(
-    _ days: Int, _ size: CGSize, _ family: WidgetFamily, _ name: String, _ entry: HeraclesEntry,
-    sport: String = "all"
+    _ size: CGSize, _ family: WidgetFamily, _ entry: HeraclesEntry, _ sport: WidgetSport = .all,
+    _ stretch: TrainingStretch = .month, _ focus: TrainingFocus = .automatic, note: String = ""
   ) -> Tile {
-    let title = sport == "all" ? "Training" : TrainingWidgetView.title(sport, .english)
-    return Tile("\(title) · \(days) days · \(name)", size) {
-      TrainingWidgetView(entry: entry, family: family, days: days, sport: sport)
-    }
+    let settings = TrainingSettings(sport: sport, stretch: stretch, focus: focus)
+    let focusName = focus == .automatic ? "" : " · \(focus.name.key)"
+    let title = "\(TrainingWidgetView.title(sport, .english)) · \(stretch.days) days\(focusName)\(note)"
+    return Tile(title, size) { TrainingWidgetView(entry: entry, family: family, settings: settings) }
+  }
+  func lastSession(_ size: CGSize, _ family: WidgetFamily, _ sport: WidgetSport) -> Tile {
+    let name = sport == .all ? "any sport" : TrainingWidgetView.title(sport, .english)
+    let entry = HeraclesEntry(
+      date: entry.date, snapshot: entry.snapshot, backdrop: maps["last-\(sport.key)-\(family == .systemLarge)"])
+    return Tile("Latest session · \(name)", size) { LastSessionWidgetView(entry: entry, family: family, sport: sport) }
   }
   let now = "Every widget as it reads at \(at)."
+  let settings = " Sport, period and focus are Training's settings (Edit Widget)."
   return [
     Page(title: "Today", note: now, rows: [
       [
         Tile("Readiness · small", small) { ReadinessWidgetView(entry: entry, family: .systemSmall) },
         Tile("Readiness · medium", medium) { ReadinessWidgetView(entry: entry, family: .systemMedium) },
         Tile("Sleep · medium", medium) { SleepWidgetView(entry: entry, family: .systemMedium) },
-        Tile("Latest milestone · small", small) { MilestoneWidgetView(entry: entry, family: .systemSmall) },
       ],
       [
         Tile("Coming up · small", small) { ComingUpWidgetView(entry: entry, family: .systemSmall) },
@@ -97,36 +105,40 @@ private func pages(now entry: HeraclesEntry, later: HeraclesEntry, morning: Hera
         Tile("Labours · large", large) { LaboursWidgetView(entry: entry, family: .systemLarge) },
       ],
     ]),
-    Page(title: "Latest session and Training", note: now + " Training's stretch of days is its setting (Edit Widget).", rows: [
-      [
-        Tile("Latest session · medium", medium) { LastSessionWidgetView(entry: entry, family: .systemMedium) },
-        Tile("Latest session · large", large) { LastSessionWidgetView(entry: entry, family: .systemLarge) },
-      ],
-      [training(30, small, .systemSmall, "small", entry), training(365, small, .systemSmall, "small", entry),
-       training(30, medium, .systemMedium, "medium", entry)],
-      [training(365, medium, .systemMedium, "medium", entry), training(30, large, .systemLarge, "large", entry)],
+    Page(title: "Latest session", note: now + " Its sport is its setting (Edit Widget).", rows: [
+      [lastSession(medium, .systemMedium, .all), lastSession(large, .systemLarge, .all)],
+      [lastSession(medium, .systemMedium, .run), lastSession(medium, .systemMedium, .strength)],
+      [lastSession(medium, .systemMedium, .bike), lastSession(medium, .systemMedium, .swim)],
+      [lastSession(large, .systemLarge, .run), lastSession(large, .systemLarge, .strength)],
     ]),
-    Page(title: "One sport", note: now + " Running, Strength, Cycling and Swimming are a widget each, 30 or 365 days.", rows: [
-      [training(30, small, .systemSmall, "small", entry, sport: "run"),
-       training(30, medium, .systemMedium, "medium", entry, sport: "run"),
-       training(365, medium, .systemMedium, "medium", entry, sport: "run")],
-      [training(365, small, .systemSmall, "small", entry, sport: "strength"),
-       training(30, medium, .systemMedium, "medium", entry, sport: "strength"),
-       training(365, medium, .systemMedium, "medium", entry, sport: "bike")],
-      [training(30, small, .systemSmall, "small", entry, sport: "swim"),
-       training(365, large, .systemLarge, "large", entry, sport: "run"),
-       training(30, large, .systemLarge, "large", entry, sport: "swim")],
+    Page(title: "Training, every sport", note: now + settings, rows: [
+      [training(small, .systemSmall, entry, .all, .week), training(small, .systemSmall, entry),
+       training(small, .systemSmall, entry, .all, .year, .load), training(small, .systemSmall, entry, .all, .month, .sessions)],
+      [training(medium, .systemMedium, entry, .all, .week), training(medium, .systemMedium, entry, .all, .year, .distance)],
+      [training(large, .systemLarge, entry), training(large, .systemLarge, entry, .all, .year, .load)],
     ]),
-    Page(title: "Running fitness and Running engine", note: now, rows: [
+    Page(title: "Training, one sport", note: now + settings, rows: [
+      [training(small, .systemSmall, entry, .run, .week),
+       training(medium, .systemMedium, entry, .run),
+       training(medium, .systemMedium, entry, .run, .year, .ascent)],
+      [training(small, .systemSmall, entry, .strength, .year),
+       training(medium, .systemMedium, entry, .strength, .month, .load),
+       training(medium, .systemMedium, entry, .strength, .week)],
+      [training(small, .systemSmall, entry, .swim, .month, .sessions),
+       training(large, .systemLarge, entry, .run, .year),
+       training(large, .systemLarge, entry, .run, .week)],
+      [training(medium, .systemMedium, entry, .run, .week),
+       training(large, .systemLarge, entry, .strength, .month),
+       training(large, .systemLarge, entry, .strength, .week)],
+    ]),
+    Page(title: "Running fitness and VO2 max", note: now, rows: [
       [
         Tile("Running fitness · small", small) { RunningFitnessWidgetView(entry: entry, family: .systemSmall) },
         Tile("Running fitness · medium", medium) { RunningFitnessWidgetView(entry: entry, family: .systemMedium) },
-        Tile("Running fitness · large", large) { RunningFitnessWidgetView(entry: entry, family: .systemLarge) },
       ],
       [
-        Tile("Running engine · small", small) { RunningEngineWidgetView(entry: entry, family: .systemSmall) },
-        Tile("Running engine · medium", medium) { RunningEngineWidgetView(entry: entry, family: .systemMedium) },
-        Tile("Running engine · large", large) { RunningEngineWidgetView(entry: entry, family: .systemLarge) },
+        Tile("VO2 max · small", small) { RunningEngineWidgetView(entry: entry, family: .systemSmall) },
+        Tile("VO2 max · medium", medium) { RunningEngineWidgetView(entry: entry, family: .systemMedium) },
       ],
     ]),
     Page(
@@ -140,8 +152,8 @@ private func pages(now entry: HeraclesEntry, later: HeraclesEntry, morning: Hera
         ],
         [
           Tile("This week · medium · next morning", medium) { WeekWidgetView(entry: morning, family: .systemMedium) },
-          training(30, medium, .systemMedium, "medium · next morning", morning),
-          training(30, small, .systemSmall, "small · next morning", morning, sport: "run"),
+          training(medium, .systemMedium, morning, note: " · next morning"),
+          training(small, .systemSmall, morning, .run, .week, note: " · next morning"),
         ],
       ]),
   ]
@@ -150,7 +162,7 @@ private func pages(now entry: HeraclesEntry, later: HeraclesEntry, morning: Hera
 @main
 struct RenderPreviews {
   @MainActor
-  static func main() throws {
+  static func main() async throws {
     let arguments = CommandLine.arguments
     guard arguments.count >= 3 else {
       FileHandle.standardError.write("usage: RenderPreviews <snapshot.json> <out-folder> [ISO date]\n".data(using: .utf8)!)
@@ -166,13 +178,25 @@ struct RenderPreviews {
     let out = URL(fileURLWithPath: arguments[2], isDirectory: true)
     try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
 
+    // The maps under the latest sessions' routes, as each placed widget's timeline draws them (MapBackdrop.swift).
+    let today = HeraclesEntry(date: date, snapshot: snapshot)
+    var maps: [String: MapBackdrop] = [:]
+    for sport in WidgetSport.allCases {
+      if let area = today.lastSession(sport: sport.key)?.track.flatMap({ MapArea(points: decodedRoute($0)) }) {
+        for wide in [false, true] {
+          maps["last-\(sport.key)-\(wide)"] = await MapBackdrop.make(for: area, wide: wide)
+        }
+      }
+    }
+
     let stamp = DateFormatter()
     stamp.dateFormat = "EEE d MMM, HH:mm"
     let built = pages(
-      now: HeraclesEntry(date: date, snapshot: snapshot),
+      now: today,
       later: HeraclesEntry(date: date.addingTimeInterval(4 * 3600), snapshot: snapshot),
       morning: HeraclesEntry(date: morning, snapshot: snapshot),
-      at: stamp.string(from: date))
+      at: stamp.string(from: date),
+      maps: maps)
     for (name, scheme, ground) in [
       ("dark", ColorScheme.dark, Color(white: 0.20)), ("light", ColorScheme.light, Color(white: 0.86)),
     ] {

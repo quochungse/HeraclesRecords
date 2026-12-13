@@ -580,10 +580,12 @@ export function formatWeightKg(
   return `${Number.isInteger(display) ? formatCount(display) : formatDecimal(display, 1)} ${weightUnit(unitSystem)}`;
 }
 
+/** Sets as the Strength screen states them: whole from ten, else to a tenth (a helper muscle counts part of a set). */
+export function roundSets(value: number): number {
+  return value >= 10 ? Math.round(value) : Math.round(value * 10) / 10;
+}
+
 export function formatSets(value: number): string {
-  return value >= 10
-    ? String(Math.round(value))
-    : Number.isInteger(Math.round(value * 10) / 10)
-      ? String(Math.round(value))
-      : formatDecimal(value, 1);
+  const rounded = roundSets(value);
+  return Number.isInteger(rounded) ? String(rounded) : formatDecimal(rounded, 1);
 }

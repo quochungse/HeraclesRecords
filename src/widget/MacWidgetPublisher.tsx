@@ -9,19 +9,23 @@ import type { HallOfRecordsState } from "../records/useHallOfRecords";
 import type { HeraclesRecordsApi } from "../heraclesrecords-api";
 import { useI18n } from "../i18n/useI18n";
 import { useLoadSource } from "../training/loadSource";
-import { readStoredSportColors } from "../training/sportColors";
+import { readStoredSportColors, sportColorCategory } from "../training/sportColors";
 import type { TrainingHubLoadStatus, TrainingHubSnapshot } from "../training/types";
 import { useTodayKey } from "../training/useTodayKey";
 import { useUnitSystem } from "../units/UnitSystemProvider";
 import {
   buildMacWidgetSnapshot,
+  macWidgetLatestActivities,
   macWidgetReadSettled,
   newestActivity,
-  type MacWidgetHall
+  type MacWidgetHall,
+  type MacWidgetStrengthReader
 } from "./macWidgetSnapshot";
 
 /** Data lands in pieces; one snapshot once they have. */
 const PUBLISH_DELAY_MS = 1_500;
+/** Rounds of Strength's breakdowns read for the widget's year, as its screen drains them. */
+const STRENGTH_ROUNDS = 8;
 
 /**
  * Hands the macOS widget what Overview holds, whenever it changes, the day
@@ -62,6 +66,9 @@ export function MacWidgetPublisher({
   const stopped = useRef(false);
   const { birthday, sex } = athlete;
   const [focusCount, setFocusCount] = useState(0);
+  // Whether a widget has been placed (main wrote a snapshot into its container): only then is
+  // anything read from COROS for the widget alone.
+  const [placed, setPlaced] = useState(false);
 
   // COROS's dashboard is read afresh on every load, never from a cache: the
   // moment a new one arrives is when its recovery reading was taken.
@@ -76,32 +83,74 @@ export function MacWidgetPublisher({
     return now;
   }, [dashboard]);
 
-  // The Labours and the newest milestone once the hall has settled, and never its samples.
+  // The Labours once the hall has settled, and never its samples.
   const { labours, result, settled: hallSettled, sample, summaries } = hall;
   const hallReading = useMemo<MacWidgetHall | undefined>(
     () =>
       hallSettled && !sample
-        ? { labours, withinReach: result.withinReach, milestones: result.milestones }
+        ? { labours, withinReach: result.withinReach }
         : undefined,
     [hallSettled, sample, labours, result]
   );
 
-  // The latest session's route, zones and training effect: its detail, read once per session.
-  const latest = useMemo(() => newestActivity(activities), [activities]);
-  const [lastDetail, setLastDetail] = useState<{ activityId: string; detail: TrainingHubActivityDetail }>();
+  // The latest sessions' routes, zones and training effect (the newest of any sport and of each
+  // sport a Latest session widget may be set to): each one's detail, read once per session.
+  const latest = useMemo(() => macWidgetLatestActivities(activities), [activities]);
+  const [lastDetails, setLastDetails] = useState<Readonly<Record<string, TrainingHubActivityDetail>>>({});
   useEffect(() => {
-    if (!api || api.platform !== "darwin" || !latest || lastDetail?.activityId === latest.activityId) return;
+    if (!api || api.platform !== "darwin") return;
+    const unread = latest.filter((activity) => !(activity.activityId in lastDetails));
+    if (unread.length === 0) return;
     let live = true;
-    api.getTrainingHubActivityDetail(latest.activityId, latest.sportType, latest).then(
-      (detail) => {
-        if (live) setLastDetail({ activityId: latest.activityId, detail });
-      },
-      () => undefined
-    );
+    void Promise.all(
+      unread.map((activity) =>
+        api.getTrainingHubActivityDetail(activity.activityId, activity.sportType, activity).then(
+          (detail) => [activity.activityId, detail] as const,
+          () => undefined
+        )
+      )
+    ).then((read) => {
+      const found = read.filter((pair): pair is readonly [string, TrainingHubActivityDetail] => pair !== undefined);
+      if (!live || found.length === 0) return;
+      // Only the sessions still drawn are kept.
+      const kept = new Set(latest.map((activity) => activity.activityId));
+      setLastDetails((held) => ({
+        ...Object.fromEntries(Object.entries(held).filter(([id]) => kept.has(id))),
+        ...Object.fromEntries(found)
+      }));
+    });
     return () => {
       live = false;
     };
-  }, [api, latest, lastDetail?.activityId]);
+  }, [api, latest, lastDetails]);
+
+  // Strength's muscles and movements, from the sessions its screen reads (COROS's, Hevy's or both,
+  // as set there), over the widget's year: once a widget is placed, again when a strength session
+  // is added.
+  const newestStrength = useMemo(
+    () => newestActivity(activities.filter((activity) => sportColorCategory(activity.sportType) === "strength"))?.activityId,
+    [activities]
+  );
+  const [strength, setStrength] = useState<MacWidgetStrengthReader>();
+  useEffect(() => {
+    if (!api || !placed || newestStrength === undefined) return;
+    let live = true;
+    void (async () => {
+      const reader = await import("./macWidgetStrength");
+      const source = reader.macWidgetStrengthSource();
+      let history = await api.syncStrengthHistory({ days: 365, source }).catch(() => undefined);
+      for (let round = 0; live && history && history.pending > 0 && round < STRENGTH_ROUNDS; round += 1) {
+        const next = await api.syncStrengthHistory({ days: 365, source }).catch(() => undefined);
+        if (!next) break;
+        history = next;
+        if ((next.fetched ?? 0) === 0) break;
+      }
+      if (live && history) setStrength(reader.macWidgetStrength(history.sessions));
+    })();
+    return () => {
+      live = false;
+    };
+  }, [api, placed, newestStrength]);
 
   useEffect(() => {
     const onFocus = () => setFocusCount((count) => count + 1);
@@ -127,13 +176,18 @@ export function MacWidgetPublisher({
         snapshot,
         dashboardReadAt,
         hall: hallReading,
-        lastDetail,
+        lastDetails,
         summaries,
-        athlete: { birthday, sex }
+        athlete: { birthday, sex },
+        strength
       });
       api.publishMacWidget(built).then(
         (result) => {
-          // A development build keeps publishing: main writes each snapshot for the preview.
+          // A development build has no widget but keeps publishing, as if one were placed: main
+          // writes each snapshot for the preview.
+          if (result === "published" || result === "unchanged" || (result === "no-widget" && import.meta.env.DEV)) {
+            setPlaced(true);
+          }
           if (result === "not-mac" || (result === "no-widget" && !import.meta.env.DEV)) {
             stopped.current = true;
           }
@@ -153,8 +207,9 @@ export function MacWidgetPublisher({
     snapshot,
     dashboardReadAt,
     hallReading,
-    lastDetail,
+    lastDetails,
     summaries,
+    strength,
     birthday,
     sex,
     locale,

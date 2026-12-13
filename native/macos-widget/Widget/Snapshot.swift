@@ -18,8 +18,9 @@ struct WidgetSnapshot: Decodable {
   let comingUp: [ComingUpDay]?
   let week: [Week]?
   let labours: Labours?
-  let milestone: Milestone?
   let lastSession: LastSession?
+  /// The newest session of each sport a Latest session widget may be set to: "run", "strength", "bike", "swim".
+  let lastSessions: [String: LastSession]?
   let training: [TrainingDay]?
   let runningFitness: RunningFitness?
   let runningEngine: [RunningEngine]?
@@ -81,15 +82,16 @@ struct WidgetSnapshot: Decodable {
       "laboursDescription": "How far you are through the Twelve Labours.",
       "withinReach": "Within reach",
       "complete": "Complete",
-      "milestone": "Latest milestone",
-      "milestoneDescription": "The newest milestone on your timeline.",
-      "milestoneNone": "The hall is empty, for now",
       "lastSession": "Latest session",
       "lastSessionDescription": "Your latest session: its route, figures and heart rate zones.",
       "lastSessionNone": "No activities yet. They appear here once your watch syncs.",
+      "lastSessionNoneSport": "No sessions of this sport yet.",
       "timeInZones": "Time in heart rate zones",
+      "exercises": "Exercises",
+      "muscles": "Muscles",
       "training": "Training",
       "trainingDescription": "Your sessions, time, distance and load, added up.",
+      "last7Days": "Last 7 days",
       "last30Days": "Last 30 days",
       "last365Days": "Last 365 days",
       "trainingNone": "No sessions in this period.",
@@ -100,11 +102,10 @@ struct WidgetSnapshot: Decodable {
       "sportStrength": "Strength",
       "sportBike": "Cycling",
       "sportSwim": "Swimming",
-      "sportTrainingDescription": "Sessions, distance, time and load in this sport, added up.",
       "runningFitness": "Running fitness",
       "runningFitnessDescription": "Your running fitness from COROS, and the four abilities behind it.",
       "runningFitnessNone": "COROS has not scored your running fitness yet.",
-      "runningEngine": "Running engine",
+      "runningEngine": "VO2 max",
       "runningEngineDescription": "Your VO2 max, how it rates for your age, and how it has moved.",
       "runningEngineNone": "COROS has not stated a VO2 max for you yet.",
       "vo2LastStep": "Last step",
@@ -181,11 +182,26 @@ struct WidgetSnapshot: Decodable {
     let ahead: String?
     let today: [Session]
     let later: [Session]
+    /// This day and the six after it, each with its sessions' marks; absent from an older app's file.
+    let days: [AheadDay]?
 
     /// What today is read for: what is still to do, else what was done.
     var lead: Session? { today.first(where: { !$0.done }) ?? today.first }
     /// The next thing to do: today's, else the days after.
     var next: Session? { today.first(where: { !$0.done }) ?? later.first }
+  }
+
+  /// One day of the week ahead: its sessions as marks; none on a rest day.
+  struct AheadDay: Decodable {
+    let day: String
+    let weekday: String
+    let dayOfMonth: String
+    let sessions: [Mark]
+
+    struct Mark: Decodable {
+      let sport: String
+      let done: Bool
+    }
   }
 
   struct Session: Decodable {
@@ -281,21 +297,6 @@ extension WidgetSnapshot {
     }
   }
 
-  struct Milestone: Decodable {
-    let id: String
-    let date: String
-    let title: String
-    let detail: String?
-    let category: String
-    let labour: LabourStage?
-
-    struct LabourStage: Decodable {
-      let id: String
-      let stage: String
-      let complete: Bool
-    }
-  }
-
   struct LastSession: Decodable {
     let id: String
     let sport: String
@@ -304,8 +305,22 @@ extension WidgetSnapshot {
     let stats: [Stat]
     let zones: [Zone]?
     let effect: String?
-    /// Points in a unit square, y down, the shape kept.
-    let route: [[Double]]?
+    /// The route, polyline-encoded (`decodedRoute`).
+    let track: String?
+    /// A strength session's muscles by the app's id ("chest"), 1–5 on the heat ramp.
+    let muscles: [String: Int]?
+    /// A strength session's movements, in the order logged.
+    let exercises: [Exercise]?
+
+    struct Exercise: Decodable {
+      let name: String
+      /// The name the step was given, when it says more than the movement's.
+      let label: String?
+      /// "4 sets · 32 reps", or the time held.
+      let sets: String
+      /// The heaviest set, "60 kg × 8", or "Bodyweight".
+      let top: String
+    }
 
     struct Stat: Decodable {
       let label: String
@@ -341,8 +356,27 @@ extension WidgetSnapshot {
     let sports: [Sport]
     /// One sport's average: "Avg pace" "5:12 /km".
     let pace: Pace?
-    /// One sport's days in columns, oldest first.
-    let bars: [Double]?
+    /// One sport's days in columns over 30 or 365 days, oldest first, by figure ("time",
+    /// "distance", "sessions", "load", "ascent"): one base-36 digit a column, its height of the
+    /// tallest ("z"); a figure the stretch has none of is absent. None over a week.
+    let columns: [String: String]?
+    /// Strength's muscles over the stretch by the app's id, 1–5 on the heat ramp.
+    let muscles: [String: Int]?
+    /// Strength's most worked muscles over the stretch, most sets first.
+    let worked: [Worked]?
+
+    struct Worked: Decodable {
+      let name: String
+      /// "12 sets".
+      let sets: String
+      /// 1–5 on the heat ramp.
+      let level: Int
+    }
+
+    /// A figure's columns as heights, 0 to 35.
+    func columnHeights(_ figure: String) -> [Double]? {
+      columns?[figure].map { text in text.map { Double(Int(String($0), radix: 36) ?? 0) } }
+    }
 
     struct Pace: Decodable {
       let label: String
@@ -356,6 +390,10 @@ extension WidgetSnapshot {
       let sessions: String
       let time: String
       let distance: String?
+      let load: String?
+      let ascent: String?
+      /// Each figure as a number, to weigh the sports by: seconds, metres, sessions, load, metres.
+      let amounts: [String: Double]?
     }
   }
 }
@@ -373,7 +411,6 @@ extension WidgetSnapshot {
       let name: String
       let score: Double
       let text: String
-      let pace: String?
     }
   }
 
@@ -401,7 +438,6 @@ extension WidgetSnapshot {
       let value: Double
       let share: Double
       let strength: Double
-      let caption: String?
     }
   }
 }
@@ -428,6 +464,8 @@ func dayKey(_ date: Date) -> String {
 struct HeraclesEntry: TimelineEntry {
   let date: Date
   let snapshot: WidgetSnapshot?
+  /// The map under this placed widget's route, drawn while its timeline was made (MapBackdrop.swift).
+  var backdrop: MapBackdrop? = nil
 
   var labels: WidgetSnapshot.Labels { snapshot?.labels ?? .english }
   var locale: Locale { Locale(identifier: snapshot?.locale ?? "en-US") }
@@ -450,6 +488,11 @@ struct HeraclesEntry: TimelineEntry {
     return snapshot?.training?.first(where: { $0.day == key })?.periods.first(where: {
       $0.days == days && ($0.sport ?? "all") == sport
     })
+  }
+
+  /// The newest session of `sport` ("all" for any).
+  func lastSession(sport: String) -> WidgetSnapshot.LastSession? {
+    sport == "all" ? snapshot?.lastSession : snapshot?.lastSessions?[sport]
   }
 
   /// Running engine as it reads on this entry's day; none past the week of days handed over.

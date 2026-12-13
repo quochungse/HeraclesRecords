@@ -26,9 +26,12 @@ import {
   type StrengthSessionIndex
 } from "./sessionAnalytics";
 import {
+  formatExerciseFacts,
+  formatHeldSeconds,
   formatLiftWeight,
   formatSessionDate,
   formatSpan,
+  formatTopSet,
   formatTotalWeight,
   sessionSourceLabel
 } from "./strengthFormat";
@@ -191,13 +194,6 @@ function RecordChip({ count, target }: { count: number; target: string }) {
   );
 }
 
-/** `4 sets · 32 reps`, or the time held when the sets were timed. */
-function formatSeconds(seconds: number): string {
-  const total = Math.round(seconds);
-  if (total < 60) return `${total} s`;
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-}
-
 interface ExerciseTableProps {
   rows: SessionExerciseRow[];
   explorable: ReadonlySet<string>;
@@ -267,15 +263,9 @@ function ExerciseTable({ rows, explorable, onOpenExercise, unitSystem, showLoad 
                       <span className="strength-session-exercise-label" title={row.label}>{row.label}</span>
                     ) : null}
                   </span>
-                  <span className="strength-session-exercise-facts">
-                    {plural("strength.sets", row.sets.length)}
-                    {row.reps > 0 || !hasTime ? ` · ${plural("strength.reps", row.reps)}` : null}
-                    {hasTime && !hasReps ? ` · ${formatSeconds(row.timedSec)}` : null}
-                  </span>
+                  <span className="strength-session-exercise-facts">{formatExerciseFacts(row)}</span>
                   <span className="strength-session-exercise-top">
-                    {row.topSet
-                      ? `${formatLiftWeight(row.topSet.weightKg, unitSystem)} × ${row.topSet.reps}`
-                      : t("strength.bodyweight")}
+                    {formatTopSet(row, unitSystem)}
                     {group?.weight && !group.e1rm ? <RecordGain record={group.weight} unitSystem={unitSystem} /> : null}
                   </span>
                   <span className="strength-session-exercise-e1rm">
@@ -330,14 +320,14 @@ function ExerciseTable({ rows, explorable, onOpenExercise, unitSystem, showLoad 
                               )}
                             </td>
                             {hasReps ? <td>{set.timed ? "—" : set.reps}</td> : null}
-                            {hasTime ? <td>{set.timed ? formatSeconds(set.workSec) : "—"}</td> : null}
+                            {hasTime ? <td>{set.timed ? formatHeldSeconds(set.workSec) : "—"}</td> : null}
                             {hasWeight ? (
                               <td>{set.weightKg > 0 ? formatLiftWeight(set.weightKg, unitSystem) : "—"}</td>
                             ) : null}
                             {hasE1rm ? (
                               <td>{set.e1rmKg > 0 ? formatLiftWeight(Math.round(set.e1rmKg * 10) / 10, unitSystem) : "—"}</td>
                             ) : null}
-                            {hasRest ? <td>{set.restSec > 0 ? formatSeconds(set.restSec) : "—"}</td> : null}
+                            {hasRest ? <td>{set.restSec > 0 ? formatHeldSeconds(set.restSec) : "—"}</td> : null}
                             {hasRpe ? <td>{set.rpe ?? "—"}</td> : null}
                             {hasLoad ? (
                               <td title={set.heracles ? setLoadTitle(set.heracles) : undefined}>

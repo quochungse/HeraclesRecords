@@ -1,8 +1,10 @@
 /**
  * What the macOS widget is handed (src/widget/macWidgetSnapshot.ts): Coming up
  * day by day as Overview reads it, recovery as a reading the widget runs on,
- * last night, This week, the latest session, the Training stretches every sport
- * and each alone, Personal's running cards, and nothing at all while signed out;
+ * last night, This week, the latest session of any sport and of each, the Training
+ * stretches every sport and each alone with every figure a widget may focus on,
+ * Strength's muscles and movements (the reader itself too), Personal's running
+ * cards, and nothing at all while signed out;
  * the edges of each (units, a clock change, a heavy account).
  *
  * Run through Electron (`ELECTRON_RUN_AS_NODE=1 electron
@@ -15,8 +17,15 @@ import { pathToFileURL } from "node:url";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 const moduleUrl = pathToFileURL(path.join(repoRoot, "src", "widget", "macWidgetSnapshot.ts"));
-const { buildMacWidgetSnapshot, MAC_WIDGET_DAYS, macWidgetReadSettled, newestActivity } = await import(
-  `${moduleUrl.href}?cacheBust=${Date.now()}`
+const {
+  buildMacWidgetSnapshot,
+  MAC_WIDGET_DAYS,
+  macWidgetLatestActivities,
+  macWidgetReadSettled,
+  newestActivity
+} = await import(`${moduleUrl.href}?cacheBust=${Date.now()}`);
+const { decodeRoute, encodeRoute } = await import(
+  `${pathToFileURL(path.join(repoRoot, "src", "widget", "polyline.ts")).href}?cacheBust=${Date.now()}`
 );
 const { MAC_WIDGET_MAX_BYTES } = await import(
   `${pathToFileURL(path.join(repoRoot, "electron", "macWidgetSnapshot.ts")).href}?cacheBust=${Date.now()}`
@@ -32,6 +41,16 @@ const { buildLabours } = await import(
 const now = new Date(2026, 11, 10, 8, 0);
 const readAt = new Date(2026, 11, 10, 7, 30).getTime();
 const HOUR = 3_600_000;
+
+/** A Training widget's columns as heights: one base-36 digit each, "z" (35) the tallest. */
+const heights = (text) => [...text].map((digit) => parseInt(digit, 36));
+/** What columns of these amounts are handed as: heights of the tallest, anything at all at least 1. */
+const scaled = (amounts) => {
+  const top = Math.max(...amounts);
+  return amounts.map((value) => (value > 0 ? Math.max(1, Math.round((value / top) * 35)) : 0));
+};
+/** `count` empty columns with amounts at some of them: { index: amount }. */
+const columnsOf = (count, at) => Array.from({ length: count }, (_, index) => at[index] ?? 0);
 
 const tempo = {
   happenDay: "20261210",
@@ -138,7 +157,6 @@ function build(overrides = {}) {
   const out = build();
   assert.equal(out.lastSession, undefined);
   assert.equal(out.labels.lastSessionNone, "No activities yet. They appear here once your watch syncs.");
-  assert.equal(out.labels.milestoneNone, "The hall is empty, for now");
 }
 
 // --- The words are the app's, the countdown's place left for the widget.
@@ -241,8 +259,29 @@ function build(overrides = {}) {
       ["Upper body", "Tue", "Tue", "15"]
     ]
   );
-  // Only the lead carries figures and steps.
-  assert.equal(today.later[0].figures, undefined);
+  // The week ahead: this day and the six after, each day's sessions as marks, a rest day none.
+  assert.deepEqual(
+    today.days.map((day) => [day.day, day.weekday, day.dayOfMonth, day.sessions.map((mark) => mark.sport)]),
+    [
+      ["20261210", "Thu", "10", ["run"]],
+      ["20261211", "Fri", "11", ["run"]],
+      ["20261212", "Sat", "12", []],
+      ["20261213", "Sun", "13", ["run"]],
+      ["20261214", "Mon", "14", []],
+      ["20261215", "Tue", "15", ["strength"]],
+      ["20261216", "Wed", "16", []]
+    ]
+  );
+  assert.ok(today.days.every((day) => day.sessions.every((mark) => mark.done === false)));
+  // Read a day later, the week ahead moves on with it.
+  assert.equal(tomorrow.days[0].day, "20261211");
+  assert.equal(tomorrow.days[6].day, "20261217");
+  // Only the lead and the first of the days after carry figures and steps.
+  assert.deepEqual(today.later[0].figures, [
+    { label: "Distance", value: "9.00 km" },
+    { label: "Load", value: "90" }
+  ]);
+  assert.equal(today.later[1].figures, undefined);
   assert.equal(today.later[0].stats, "9.00 km · 90 TL");
 
   // Tomorrow, read on its own day: the easy run is today's, Sunday's is next.
@@ -281,6 +320,8 @@ function build(overrides = {}) {
   assert.deepEqual(done.figures.map((figure) => figure.value), ["11.8 km", "58m", "142"]);
   // Done is behind, not ahead.
   assert.equal(comingUp[0].ahead, "3 workouts · 29 km · 356 TL");
+  // On the week ahead, today's run is marked done.
+  assert.deepEqual(comingUp[0].days[0].sessions, [{ sport: "run", done: true }]);
 }
 
 // --- Steps in time and in distance are weighed alike; one with no length takes the others' average.
@@ -354,10 +395,9 @@ function build(overrides = {}) {
   assert.equal(bare.days.length, 7);
 }
 
-// --- The Labours and the newest milestone come only with a settled hall.
+// --- The Labours come only with a settled hall.
 {
   assert.equal(build().labours, undefined);
-  assert.equal(build().milestone, undefined);
   const milestones = [
     { id: "boar:1", day: "20260301", title: "1,500 m in a day", category: "lifetime", labour: { id: "boar", stage: 1 } },
     { id: "boar:2", day: "20260601", title: "10,000 m in a month", category: "lifetime", labour: { id: "boar", stage: 2 } },
@@ -370,7 +410,7 @@ function build(overrides = {}) {
     { id: "bull:3", label: "Cretan Bull · III", title: "50 km in one run", value: "Best 42.4 km", hint: "", ratio: 0.848, labour: { id: "bull", stage: 3 } },
     { id: "lifetime:run", label: "Lifetime running", title: "5,000 km", value: "4,100 / 5,000 km", hint: "", ratio: 0.82 }
   ];
-  const result = build({ hall: { labours, withinReach, milestones } });
+  const result = build({ hall: { labours, withinReach } });
   assert.equal(result.labours.stages, 4);
   assert.equal(result.labours.total, 36);
   assert.equal(result.labours.completeLine, "1 of 12 complete");
@@ -382,18 +422,6 @@ function build(overrides = {}) {
     result.labours.reach.map((reach) => [reach.labour, reach.label, reach.percent]),
     [["mares", "Mares of Diomedes · II", "89%"], ["bull", "Cretan Bull · III", "85%"]]
   );
-  // The newest milestone finished its labour.
-  assert.deepEqual(result.milestone, {
-    id: "boar:3",
-    date: "Dec 9",
-    title: "An Everest climbed in 30 days",
-    detail: "8,910 m since Nov 10",
-    category: "lifetime",
-    labour: { id: "boar", stage: "Erymanthian Boar · III", complete: true }
-  });
-  // A stage that does not finish its labour is not "Complete".
-  const lion = build({ hall: { labours, withinReach, milestones: milestones.slice(0, 3) } }).milestone;
-  assert.deepEqual(lion.labour, { id: "lion", stage: "Nemean Lion · I", complete: false });
 }
 
 // --- The latest session: its figures, the medium's four, its zones, effect and route.
@@ -430,27 +458,44 @@ function build(overrides = {}) {
   // Before the detail is read, the stored zone seconds; Z1 first in the zone bar's colours.
   assert.deepEqual(session.zones.map((zone) => zone.seconds), [680, 1660, 730, 630, 425, 68]);
   assert.equal(session.zones[0].color, "#6b7280");
-  assert.equal(session.route, undefined);
-  // With the detail: its route in a unit square, shape kept, and the training effect.
+  assert.equal(session.track, undefined);
+  // With the detail: its route where it ran, and the training effect.
   const detail = {
     hrZones: [{ index: 0, seconds: 100 }, { index: 1, seconds: 300 }],
     effect: { aerobic: 3.5, anaerobic: 1.2 },
     track: { points: [{ lat: 21.05, lon: 105.80 }, { lat: 21.06, lon: 105.80 }, { lat: 21.06, lon: 105.82 }] }
   };
-  const read = build({ activities: [older, run], summaries, lastDetail: { activityId: "r1", detail } }).lastSession;
+  const read = build({ activities: [older, run], summaries, lastDetails: { r1: detail } }).lastSession;
   assert.deepEqual(read.zones.map((zone) => zone.seconds), [100, 300]);
   assert.equal(read.effect, "Aerobic TE 3.5 · Anaerobic TE 1.2");
-  assert.equal(read.route.length, 3);
-  for (const [x, y] of read.route) assert.ok(x >= 0 && x <= 1 && y >= 0 && y <= 1);
-  // North is up: the first point, the southernmost, is at the bottom.
-  assert.equal(read.route[0][1], Math.max(...read.route.map(([, y]) => y)));
+  assert.deepEqual(decodeRoute(read.track), [[21.05, 105.8], [21.06, 105.8], [21.06, 105.82]]);
+  // A route that never moved draws nothing.
+  const still = { track: { points: [{ lat: 21.05, lon: 105.8 }, { lat: 21.05, lon: 105.8 }] } };
+  assert.equal(build({ activities: [older, run], summaries, lastDetails: { r1: still } }).lastSession.track, undefined);
   // A strength session: time leads the medium.
   const lift = { activityId: "s1", sportType: 402, startTime: run.startTime + 3600, duration: 2_700, avgHr: 110, trainingLoad: 60 };
   const strength = build({ activities: [run, lift] }).lastSession;
   assert.deepEqual(strength.stats.filter((stat) => stat.brief).map((stat) => stat.label), ["Time", "Avg HR", "Load"]);
+  // The newest of each sport a Latest session widget may be set to, each with its own detail;
+  // none of a sport not done, and hiking is none of the four.
+  const hike = { activityId: "h1", sportType: 104, startTime: run.startTime + 7200, distance: 9_000, duration: 9_000 };
+  const ride = { activityId: "b1", sportType: 200, startTime: run.startTime - 86_400, distance: 40_000, duration: 5_400 };
+  const all = [older, run, lift, hike, ride];
+  const rideDetail = { track: { points: [{ lat: 21.0, lon: 105.8 }, { lat: 21.1, lon: 105.9 }] } };
+  const each = build({ activities: all, summaries, lastDetails: { r1: detail, b1: rideDetail } });
+  assert.equal(each.lastSession.id, "h1");
+  assert.deepEqual(Object.keys(each.lastSessions).sort(), ["bike", "run", "strength"]);
+  assert.equal(each.lastSessions.run.id, "r1");
+  assert.equal(each.lastSessions.run.effect, "Aerobic TE 3.5 · Anaerobic TE 1.2");
+  assert.equal(each.lastSessions.strength.id, "s1");
+  assert.equal(decodeRoute(each.lastSessions.bike.track).length, 2);
+  // Their details are read once each: the newest of any sport, then each sport's.
+  assert.deepEqual(macWidgetLatestActivities(all).map((activity) => activity.activityId), ["h1", "r1", "s1", "b1"]);
+  assert.deepEqual(macWidgetLatestActivities([run]).map((activity) => activity.activityId), ["r1"]);
+  assert.deepEqual(build().lastSessions, {});
 }
 
-// --- Training: the last 30 and 365 days, today included, every sport and each of four alone,
+// --- Training: the last 7, 30 and 365 days, today included, every sport and each of four alone,
 // each read again on the days after.
 {
   const at = (year, month, day, hour = 7) => new Date(year, month, day, hour).getTime() / 1000;
@@ -468,11 +513,21 @@ function build(overrides = {}) {
   const period = (day, sport, days) => day.periods.find((entry) => entry.sport === sport && entry.days === days);
   assert.equal(training.length, MAC_WIDGET_DAYS);
   assert.equal(training[0].day, "20261210");
-  // Five readings (every sport, then four alone) at two stretches; no seven days.
+  // Five readings (every sport, then four alone) at three stretches.
   assert.deepEqual(
     training[0].periods.map((entry) => `${entry.sport}:${entry.days}`),
-    ["all:30", "all:365", "run:30", "run:365", "strength:30", "strength:365", "bike:30", "bike:365", "swim:30", "swim:365"]
+    ["all", "run", "strength", "bike", "swim"].flatMap((sport) => [7, 30, 365].map((days) => `${sport}:${days}`))
   );
+  // Seven days: today and the six before, Dec 4 to 10.
+  const week = period(training[0], "all", 7);
+  assert.equal(week.count, 2);
+  assert.match(week.dates, /^Dec 4\s?[–-]\s?10$/);
+  assert.equal(week.distance, "19.8 km");
+  assert.equal(week.daysTrained, 2);
+  // A week has no columns: its figures take their room.
+  const runWeek = period(training[0], "run", 7);
+  assert.equal(runWeek.columns, undefined);
+  assert.equal(runWeek.distance, "19.8 km");
   const month = period(training[0], "all", 30);
   const year = period(training[0], "all", 365);
   assert.deepEqual([month.count, year.count], [4, 5]);
@@ -484,12 +539,18 @@ function build(overrides = {}) {
   assert.equal(month.elevation, "120 m");
   assert.equal(month.load, "377");
   assert.equal(month.daysTrained, 4);
-  // Every sport: most time first, each sport's own distance; strength has none. No columns.
+  // Every sport: most time first, each sport's own distance, load and ascent; strength has no
+  // distance. Each figure as a number to weigh them by. No columns.
   assert.deepEqual(
-    month.sports.map((sport) => [sport.sport, sport.name, sport.sessions, sport.time, sport.distance]),
-    [["run", "Running", "3 sessions", "2h 41m", "29.8 km"], ["strength", "Strength", "1 session", "45m", undefined]]
+    month.sports.map((sport) => [sport.sport, sport.name, sport.sessions, sport.time, sport.distance, sport.load, sport.ascent]),
+    [
+      ["run", "Running", "3 sessions", "2h 41m", "29.8 km", "317", "120 m"],
+      ["strength", "Strength", "1 session", "45m", undefined, "60", undefined]
+    ]
   );
-  assert.equal(month.bars, undefined);
+  assert.deepEqual(month.sports[0].amounts, { time: 9_660, distance: 29_820, sessions: 3, load: 317, ascent: 120 });
+  assert.deepEqual(month.sports[1].amounts, { time: 2_700, distance: 0, sessions: 1, load: 60, ascent: 0 });
+  assert.equal(month.columns, undefined);
   assert.equal(month.pace, undefined);
   // Running alone: its own figures, its average pace, and a column a day ending today.
   const run = period(training[0], "run", 30);
@@ -499,31 +560,47 @@ function build(overrides = {}) {
   assert.equal(run.pace.label, "Avg pace");
   assert.match(run.pace.value, /^5:24\s?\/km$/);
   assert.deepEqual(run.sports, []);
-  assert.equal(run.bars.length, 30);
-  assert.deepEqual([run.bars[29], run.bars[23], run.bars[22]], [11_820, 8_000, 10_000]);
-  assert.equal(run.bars.reduce((sum, value) => sum + value, 0), 29_820);
-  // Strength: columns in seconds, no average; the thirtieth day back is the first column.
+  // Its columns in every figure it holds, each as heights of its own tallest: 11.82, 8 and 10 km;
+  // 58, 48 and 55 minutes; one session each; a load of 142, 80 and 95; the one climb.
+  assert.deepEqual(Object.keys(run.columns), ["time", "distance", "sessions", "load", "ascent"]);
+  assert.equal(run.columns.distance.length, 30);
+  // Columns are heights of the tallest, a digit each: 10 km and 8 km beside 11.82 km.
+  assert.match(run.columns.distance, /^0{22}[1-9a-y]{2}0{5}z$/);
+  const days = (today, sixBack, sevenBack) => scaled(columnsOf(30, { 29: today, 23: sixBack, 22: sevenBack }));
+  assert.deepEqual(heights(run.columns.distance), days(11_820, 8_000, 10_000));
+  assert.deepEqual(heights(run.columns.time), days(3_480, 2_880, 3_300));
+  assert.deepEqual(heights(run.columns.sessions), days(1, 1, 1));
+  assert.deepEqual(heights(run.columns.load), days(142, 80, 95));
+  assert.deepEqual(heights(run.columns.ascent), days(120, 0, 0));
+  // Strength: no distance or ascent to draw, no average; the thirtieth day back is the first column.
   const strength = period(training[0], "strength", 30);
   assert.equal(strength.count, 1);
-  assert.equal(strength.bars[0], 2_700);
+  assert.deepEqual(Object.keys(strength.columns), ["time", "sessions", "load"]);
+  assert.deepEqual(heights(strength.columns.time), scaled(columnsOf(30, { 0: 2_700 })));
+  assert.deepEqual(heights(strength.columns.load), scaled(columnsOf(30, { 0: 60 })));
   assert.equal(strength.pace, undefined);
   // Cycling over a year: its average speed, a column a week, the newest ending today.
   const bike = period(training[0], "bike", 365);
   assert.equal(bike.count, 1);
   assert.equal(bike.pace.label, "Avg speed");
   assert.match(bike.pace.value, /^26\.7\s?km\/h$/);
-  assert.equal(bike.bars.length, 52);
-  assert.equal(bike.bars[2], 40_000);
-  // No swim in the stretch: nothing but the count, and empty columns.
+  assert.equal(bike.columns.distance.length, 52);
+  assert.deepEqual(heights(bike.columns.distance), scaled(columnsOf(52, { 2: 40_000 })));
+  // No swim in the stretch: nothing but the count, and no columns.
   const swim = period(training[0], "swim", 30);
   assert.equal(swim.count, 0);
   assert.equal(swim.distance, undefined);
   assert.equal(swim.pace, undefined);
-  assert.deepEqual(swim.bars, new Array(30).fill(0));
+  assert.deepEqual(swim.columns, {});
   // Tomorrow thirty days reach back to Nov 12: the strength session has left them.
   assert.equal(training[1].day, "20261211");
   assert.equal(period(training[1], "all", 30).count, 3);
-  assert.equal(period(training[1], "run", 30).bars[28], 11_820);
+  assert.deepEqual(
+    heights(period(training[1], "run", 30).columns.distance),
+    scaled(columnsOf(30, { 28: 11_820, 22: 8_000, 21: 10_000 }))
+  );
+  // Seven days the next day: the run of Dec 4 has left them.
+  assert.equal(period(training[1], "run", 7).count, 1);
   // Nothing in a stretch: no figures but the count and the time.
   const empty = period(build().training[0], "all", 30);
   assert.equal(empty.count, 0);
@@ -553,7 +630,8 @@ function build(overrides = {}) {
     runningFitness.abilities.map((ability) => [ability.name, ability.score, ability.text]),
     [["Endurance", 82, "82"], ["Threshold", 76, "76"], ["Speed", 70.5, "70.5"]]
   );
-  assert.match(runningFitness.abilities[0].pace, /\/km$/);
+  // Only what a small or medium widget draws: no pace.
+  assert.deepEqual(Object.keys(runningFitness.abilities[0]).sort(), ["name", "score", "text"]);
   // Read, with nothing scored: there, with nothing in it.
   const none = build().runningFitness;
   assert.equal(none.score, undefined);
@@ -595,10 +673,10 @@ function build(overrides = {}) {
   assert.deepEqual(today.trend.plateaus.map((plateau) => plateau.value), [47, 48, 49]);
   assert.equal(today.trend.plateaus[0].strength, 0.32);
   assert.equal(today.trend.plateaus[2].strength, 1);
-  assert.ok(Math.abs(today.trend.plateaus.reduce((sum, plateau) => sum + plateau.share, 0) - 1) < 1e-9);
-  for (const plateau of today.trend.plateaus) {
-    assert.equal(plateau.caption !== undefined, plateau.share >= 0.2);
-  }
+  // Each share to four places, so the whole within their rounding.
+  assert.ok(Math.abs(today.trend.plateaus.reduce((sum, plateau) => sum + plateau.share, 0) - 1) < 1e-3);
+  assert.ok(today.trend.plateaus.every((plateau) => String(plateau.share).length <= 6));
+  assert.deepEqual(Object.keys(today.trend.plateaus[0]).sort(), ["share", "strength", "value"]);
   // Not read: absent (the cases between are below).
   assert.equal(build({ snapshot: null }).runningEngine, undefined);
 }
@@ -677,27 +755,33 @@ function build(overrides = {}) {
   const run = (days) => day.periods.find((entry) => entry.sport === "run" && entry.days === days);
   assert.equal(run(30).count, 6);
   assert.deepEqual(
-    [run(30).bars[29], run(30).bars[23], run(30).bars[22], run(30).bars[0]],
-    [1_100, 7_000, 8_000, 30_100]
+    heights(run(30).columns.distance),
+    scaled(columnsOf(30, { 29: 1_100, 23: 7_000, 22: 8_000, 0: 30_100 }))
   );
+  assert.deepEqual(heights(run(30).columns.sessions), scaled(columnsOf(30, { 29: 2, 23: 1, 22: 1, 0: 2 })));
+  // Seven days: today and six back, the first column six back; seven back is outside.
+  assert.equal(run(7).count, 3);
+  assert.equal(run(7).distance, "8.10 km");
+  assert.equal(run(7).columns, undefined);
   assert.equal(run(365).count, 9);
-  assert.equal(run(365).bars.length, 52);
-  // Today and six days back are the newest week; seven back the one before.
-  assert.equal(run(365).bars[51], 8_100);
-  assert.equal(run(365).bars[50], 8_000);
-  // 363 and 364 days back are the oldest column, its eight days; 365 back is outside.
-  assert.equal(run(365).bars[0], 364_000 + 365_000);
-  assert.equal(run(365).bars.reduce((sum, value) => sum + value, 0), 1_100 + 7_000 + 8_000 + 30_100 + 31_000 + 729_000);
+  // Today and six days back are the newest week; seven back the one before; 29 and 30 back share
+  // one. 363 and 364 days back are the oldest column, its eight days; 365 back is outside.
+  assert.deepEqual(
+    heights(run(365).columns.distance),
+    scaled(columnsOf(52, { 51: 8_100, 50: 8_000, 47: 30_100 + 31_000, 0: 364_000 + 365_000 }))
+  );
+  assert.deepEqual(heights(run(365).columns.sessions), scaled(columnsOf(52, { 51: 3, 50: 1, 47: 3, 0: 2 })));
+  // Next to the oldest column's 729 km, the newest week's 8.1 km is still drawn.
+  assert.equal(heights(run(365).columns.distance)[51], 1);
   assert.match(run(365).dates, /^Dec 2025\s?[–-]\s?Dec 2026$/);
 }
 
 // --- Running fitness: every ability COROS scores, a score with no abilities, abilities with no
-// score, and the paces in miles.
+// score.
 {
   const ltspZonesDefault = [420, 370, 330, 305, 290, 265, 200].map((pace, index) => ({ index, pace }));
-  const fitness = (racePredictor, unitSystem = "metric") =>
+  const fitness = (racePredictor) =>
     build({
-      unitSystem,
       snapshot: { ...snapshot, dashboard: { ...snapshot.dashboard, ltspZonesDefault, racePredictor } }
     }).runningFitness;
   const all = fitness(
@@ -708,14 +792,12 @@ function build(overrides = {}) {
       anaerobicEnduranceScore: 41,
       anaerobicCapacityScore: 39,
       runScoreList: []
-    },
-    "imperial"
+    }
   );
   assert.deepEqual(all.abilities.map((ability) => ability.name), ["Endurance", "Threshold", "Speed", "Sprint"]);
   // A 0 is a score COROS gave, at the bottom of the first level; a fraction is written as Personal writes it.
   assert.equal(all.abilities[1].score, 0);
   assert.equal(all.scoreText, "99.4");
-  for (const ability of all.abilities) assert.match(ability.pace, /\/mi$/);
   const scoreOnly = fitness({ staminaLevel: 64, runScoreList: [] });
   assert.deepEqual([scoreOnly.score, scoreOnly.abilities], [64, []]);
   const abilitiesOnly = fitness({ aerobicEnduranceScore: 70, anaerobicCapacityScore: 52, runScoreList: [] });
@@ -735,7 +817,6 @@ function build(overrides = {}) {
   assert.deepEqual([single.trend.delta, single.trend.direction], ["0", 0]);
   assert.equal(single.trend.plateaus[0].strength, 1);
   assert.equal(single.trend.plateaus[0].share, 1);
-  assert.ok(single.trend.plateaus[0].caption);
   // A fall: a step down, said as one.
   const [fall] = engines([
     { happenDay: "20261001", vo2max: 50 },
@@ -760,7 +841,7 @@ function build(overrides = {}) {
   assert.equal(build().runningEngine, undefined);
   // Read, with no VO2 max in them: none yet.
   assert.deepEqual(engines([{ happenDay: "20261120", trainingLoad: 80 }]), []);
-  // Two years of small steps: every plateau there, their shares the whole, a caption only where one fits.
+  // Two years of small steps: every plateau there, their shares the whole.
   const history = Array.from({ length: 104 }, (_, week) => {
     const date = new Date(2024, 11, 14 + week * 7);
     const key = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
@@ -768,8 +849,7 @@ function build(overrides = {}) {
   });
   const [long] = engines(history);
   assert.equal(long.trend.plateaus.length, 104);
-  assert.ok(Math.abs(long.trend.plateaus.reduce((sum, plateau) => sum + plateau.share, 0) - 1) < 1e-9);
-  assert.ok(long.trend.plateaus.every((plateau) => plateau.caption === undefined));
+  assert.ok(Math.abs(long.trend.plateaus.reduce((sum, plateau) => sum + plateau.share, 0) - 1) < 0.01);
 }
 
 // --- A clock change inside a stretch: the days are still whole days (New York, spring forward on
@@ -794,19 +874,153 @@ function build(overrides = {}) {
     const run = (entry) => entry.periods.find((p) => p.sport === "run" && p.days === 30);
     assert.equal(run(training[0]).count, 2);
     assert.match(run(training[0]).dates, /^Feb 8\s?[–-]\s?Mar 9$/);
-    assert.equal(run(training[0]).bars[0], 6_000);
-    assert.equal(run(training[0]).bars[28], 8_000);
+    assert.deepEqual(heights(run(training[0]).columns.distance), scaled(columnsOf(30, { 0: 6_000, 28: 8_000 })));
     // The next day the first of them has left.
     assert.equal(run(training[1]).count, 1);
-    assert.equal(run(training[1]).bars[27], 8_000);
+    assert.deepEqual(heights(run(training[1]).columns.distance), scaled(columnsOf(30, { 27: 8_000 })));
   } finally {
     if (zone === undefined) delete process.env.TZ;
     else process.env.TZ = zone;
   }
 }
 
+// --- The polyline a route is handed in: Google's own example, both ways; a string cut short
+// gives the points it holds, never half a point.
+{
+  const google = [[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]];
+  assert.equal(encodeRoute(google), "_p~iF~ps|U_ulLnnqC_mqNvxq`@");
+  assert.deepEqual(decodeRoute("_p~iF~ps|U_ulLnnqC_mqNvxq`@"), google);
+  assert.deepEqual(decodeRoute("_p~iF~ps|U_ulL"), [[38.5, -120.2]]);
+}
+
+// --- Strength: a session's muscles and movements, a stretch's muscles and the most worked, none
+// for another sport, nothing before the sessions are read.
+{
+  const at = (month, day, hour = 7) => new Date(2026, month, day, hour).getTime() / 1000;
+  const activities = [
+    { activityId: "h1", sportType: 100, startTime: at(11, 10), distance: 5_000, duration: 1_500 },
+    { activityId: "s1", sportType: 402, startTime: at(11, 9, 18), duration: 2_700, trainingLoad: 60 }
+  ];
+  const windows = [];
+  const units = [];
+  const exercise = (index) => ({
+    name: `Lift ${index}`,
+    ...(index === 0 ? { label: "Warm-up 40 kg" } : {}),
+    sets: "3 sets · 30 reps",
+    top: "60 kg × 10"
+  });
+  const ranked = (index) => ({ name: `Muscle ${index}`, sets: `${12 - index} sets`, level: 5 });
+  // More than a widget is handed: the session's first eight movements, the stretch's six most worked.
+  const strength = {
+    session: (id, unitSystem) => {
+      units.push(unitSystem);
+      return id === "s1"
+        ? { muscles: { chest: 5, triceps: 3 }, exercises: Array.from({ length: 10 }, (_, index) => exercise(index)) }
+        : undefined;
+    },
+    window: (from, to, days) => {
+      windows.push([from, to, days]);
+      return { muscles: { chest: 4 }, worked: Array.from({ length: 9 }, (_, index) => ranked(index)) };
+    }
+  };
+  const out = build({ activities, strength });
+  const period = (sport, days, day = 0) => out.training[day].periods.find((p) => p.sport === sport && p.days === days);
+  // Its session's, worded in the unit chosen; the newest of any sport is the run, which has none.
+  assert.deepEqual(out.lastSessions.strength.muscles, { chest: 5, triceps: 3 });
+  assert.deepEqual(out.lastSessions.strength.exercises, Array.from({ length: 8 }, (_, index) => exercise(index)));
+  assert.ok(units.length > 0 && units.every((unit) => unit === "metric"));
+  assert.equal(out.lastSession.id, "h1");
+  assert.equal(out.lastSession.muscles, undefined);
+  assert.equal(out.lastSession.exercises, undefined);
+  // Each stretch's from its own days, today's midnight to the next; Strength's alone.
+  assert.deepEqual(period("strength", 7).muscles, { chest: 4 });
+  assert.deepEqual(period("strength", 30).worked, Array.from({ length: 6 }, (_, index) => ranked(index)));
+  for (const sport of ["all", "run", "bike", "swim"]) {
+    assert.equal(period(sport, 30).muscles, undefined, sport);
+    assert.equal(period(sport, 30).worked, undefined, sport);
+  }
+  assert.ok(
+    windows.some(
+      ([from, to, days]) =>
+        days === 7 && from === new Date(2026, 11, 4).getTime() && to === new Date(2026, 11, 11).getTime()
+    )
+  );
+  // A session read with nothing to say, and a stretch with no muscle worked, hand nothing.
+  const quiet = build({ activities, strength: { session: () => ({ exercises: [] }), window: () => ({ worked: [] }) } });
+  assert.deepEqual(Object.keys(quiet.lastSessions.strength).filter((key) => key === "muscles" || key === "exercises"), []);
+  assert.equal(quiet.training[0].periods.find((p) => p.sport === "strength" && p.days === 30).worked, undefined);
+  // Nothing read yet: no muscles.
+  const unread = build({ activities });
+  assert.equal(unread.lastSessions.strength.muscles, undefined);
+  assert.equal(unread.training[0].periods.find((p) => p.sport === "strength" && p.days === 7).muscles, undefined);
+}
+
+// --- The strength reader itself (macWidgetStrength.ts), on a session as the Strength screen holds
+// it: the exercise table's words, the muscles ranked by sets with the panel's rounding.
+{
+  const { macWidgetStrength } = await import(
+    `${pathToFileURL(path.join(repoRoot, "src", "widget", "macWidgetStrength.ts")).href}?cacheBust=${Date.now()}`
+  );
+  const set = (reps, weightKg, extra = {}) => ({ reps, weightKg, workSec: 40, restSec: 90, calories: 5, ...extra });
+  const startTime = new Date(2026, 11, 9, 18).getTime() / 1000;
+  const reader = macWidgetStrength([
+    {
+      activityId: "s1",
+      source: "hevy",
+      sportType: 402,
+      startTime,
+      duration: 3_600,
+      detail: {
+        summary: {},
+        exercises: [
+          {
+            nameKey: "Bench Press",
+            primaryMuscleGroup: "chest",
+            secondaryMuscleGroups: ["triceps", "shoulders"],
+            sets: 3,
+            totalReps: 24,
+            entries: [set(8, 60), set(8, 62.5), set(8, 60)]
+          },
+          { nameKey: "Push-up", primaryMuscleGroup: "chest", sets: 2, totalReps: 30, entries: [set(15, 0), set(15, 0)] },
+          {
+            nameKey: "Plank",
+            primaryMuscleGroup: "abdominals",
+            sets: 2,
+            totalReps: 0,
+            entries: [set(0, 0, { workSec: 60, timed: true }), set(0, 0, { workSec: 45, timed: true })]
+          }
+        ]
+      }
+    }
+  ]);
+  const session = reader.session("s1", "metric");
+  assert.deepEqual(session.exercises, [
+    { name: "Bench Press", sets: "3 sets · 24 reps", top: "62.5 kg × 8" },
+    { name: "Push-up", sets: "2 sets · 30 reps", top: "Bodyweight" },
+    { name: "Plank", sets: "2 sets · 1:45", top: "Bodyweight" }
+  ]);
+  assert.equal(reader.session("s1", "imperial").exercises[0].top, "137.8 lb × 8");
+  assert.equal(session.muscles.chest, 5);
+  assert.equal(reader.session("s2", "metric"), undefined);
+  const stretch = reader.window(new Date(2026, 11, 4).getTime(), new Date(2026, 11, 11).getTime(), 7);
+  assert.deepEqual(
+    stretch.worked.map(({ name, sets, level }) => [name, sets, level]),
+    [
+      // A helper muscle counts part of a set, as the muscle panel says it.
+      ["Chest", "3.6 sets", 5],
+      ["Abs", "2 sets", 3],
+      ["Shoulders", "0.7 sets", 1],
+      ["Triceps", "0.7 sets", 1]
+    ]
+  );
+  assert.deepEqual(stretch.muscles, { chest: 5, abs: 3, shoulders: 1, triceps: 1 });
+  // A stretch the session is not in.
+  assert.equal(reader.window(new Date(2026, 11, 10).getTime(), new Date(2026, 11, 11).getTime(), 7), undefined);
+}
+
 // --- A heavy account: six years of sessions most days, a fortnight of long structured plans, two
-// years of VO2 max. Well under what main writes, every period's columns whole.
+// years of VO2 max and every muscle worked. Well under what main
+// writes, every period's columns whole.
 {
   const sports = [100, 100, 100, 102, 200, 201, 300, 402, 104];
   const activities = [];
@@ -848,20 +1062,48 @@ function build(overrides = {}) {
     const key = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
     return { happenDay: key, trainingLoad: 100, ati: 180, cti: 170, vo2max: 45 + Math.floor(back / 14) % 4 };
   }).reverse();
+  const everyMuscle = Object.fromEntries(
+    ["neck", "traps", "shoulders", "chest", "lats", "biceps", "triceps", "forearms", "abs", "obliques", "lowerBack",
+      "glutes", "quads", "hamstrings", "adductors", "abductors", "calves"].map((muscle, index) => [muscle, (index % 5) + 1])
+  );
   const out = build({
     activities,
     upcomingWorkouts,
-    snapshot: { ...snapshot, dailyMetrics: { dayList, weekList: [] } }
+    snapshot: { ...snapshot, dailyMetrics: { dayList, weekList: [] } },
+    strength: {
+      session: () => ({
+        muscles: everyMuscle,
+        exercises: Array.from({ length: 12 }, (_, index) => ({
+          name: `Barbell Bulgarian Split Squat ${index}`,
+          label: "Warm-up to a top set",
+          sets: "5 sets · 50 reps",
+          top: "102.5 kg × 10"
+        }))
+      }),
+      window: () => ({
+        muscles: everyMuscle,
+        worked: Object.keys(everyMuscle).map(() => ({ name: "Hamstrings", sets: "38 sets", level: 5 }))
+      })
+    }
   });
   const bytes = Buffer.byteLength(JSON.stringify({ ...out, updatedAt: Date.now() }));
   assert.ok(bytes < MAC_WIDGET_MAX_BYTES / 2, `a heavy account's snapshot is ${bytes} bytes`);
+  console.log(`  a heavy account's snapshot: ${bytes} bytes`);
   for (const day of out.training) {
-    assert.equal(day.periods.length, 10);
-    for (const entry of day.periods.filter((p) => p.sport !== "all")) {
-      assert.equal(entry.bars.length, entry.days === 30 ? 30 : 52);
-      assert.ok(entry.bars.every((value) => Number.isInteger(value) && value >= 0));
+    assert.equal(day.periods.length, 15);
+    // A week has no columns.
+    for (const entry of day.periods.filter((p) => p.days === 7)) assert.equal(entry.columns, undefined);
+    for (const entry of day.periods.filter((p) => p.sport !== "all" && p.days !== 7)) {
+      // A stretch with a session has its time and sessions at least; one with none, no columns.
+      assert.equal(Boolean(entry.columns.time && entry.columns.sessions), entry.count > 0, `${entry.sport} ${entry.days}`);
+      for (const text of Object.values(entry.columns)) {
+        assert.match(text, /^[0-9a-z]+$/);
+        assert.equal(text.length, entry.days === 365 ? 52 : entry.days);
+        assert.equal(Math.max(...heights(text)), 35);
+      }
     }
   }
+  assert.deepEqual(Object.keys(out.lastSessions).sort(), ["bike", "run", "strength", "swim"]);
   assert.equal(out.runningEngine.length, MAC_WIDGET_DAYS);
   // A plan of forty steps is drawn as forty, named in words, with no legend.
   const lead = out.comingUp[1].today.find((session) => session.steps);
@@ -869,23 +1111,32 @@ function build(overrides = {}) {
   assert.equal(lead.legend, undefined);
 }
 
-// --- Training's "Edit Widget" words: the Swift literals are the English messages that key the
-// extension's Localizable.strings (scripts/mac-widget-strings.mjs).
+// --- The widgets' "Edit Widget" words: the Swift literals are the English messages that key the
+// extension's Localizable.strings (scripts/mac-widget-strings.mjs), each text one message only,
+// and every language says each of them.
 {
   const fs = await import("node:fs");
   const { INTENT_MESSAGES } = await import(
     `${pathToFileURL(path.join(repoRoot, "scripts", "mac-widget-strings.mjs")).href}?cacheBust=${Date.now()}`
   );
-  const english = (
-    await import(`${pathToFileURL(path.join(repoRoot, "src", "i18n", "messages", "en", "widget.ts")).href}?cacheBust=${Date.now()}`)
-  ).default;
-  const swift = fs.readFileSync(
-    path.join(repoRoot, "native", "macos-widget", "Widget", "TrainingConfiguration.swift"),
-    "utf8"
-  );
+  const messages = async (locale) =>
+    (
+      await import(
+        `${pathToFileURL(path.join(repoRoot, "src", "i18n", "messages", locale, "index.ts")).href}?cacheBust=${Date.now()}`
+      )
+    ).default;
+  const english = await messages("en");
+  const swift = fs.readFileSync(path.join(repoRoot, "native", "macos-widget", "Widget", "WidgetSettings.swift"), "utf8");
   const code = swift.split("\n").filter((line) => !line.trim().startsWith("//")).join("\n");
   const literals = [...code.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((match) => match[1]);
-  assert.deepEqual([...new Set(literals)].sort(), INTENT_MESSAGES.map((key) => english[key]).sort());
+  const words = INTENT_MESSAGES.map((key) => english[key]);
+  assert.ok(words.every((word) => typeof word === "string" && word.length > 0));
+  assert.equal(new Set(words).size, words.length);
+  assert.deepEqual([...new Set(literals)].sort(), [...words].sort());
+  for (const locale of fs.readdirSync(path.join(repoRoot, "src", "i18n", "messages"))) {
+    const said = await messages(locale);
+    for (const key of INTENT_MESSAGES) assert.ok(said[key], `${locale} ${key}`);
+  }
 }
 
 // --- The widget's English fallback names every label the app hands it (Snapshot.swift).

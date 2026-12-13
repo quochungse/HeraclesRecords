@@ -2,9 +2,11 @@
 # Builds the macOS widget into dist-widget/: HeraclesWidget.appex and
 # heracles-widget.node (WidgetCenter for the main process), both universal.
 # scripts/after-pack.cjs puts them in the app when dist-widget/ exists, so only
-# a build that ran this first carries a widget. macOS with Xcode or the Command
-# Line Tools (without Xcode, Training's "Edit Widget" setting is not offered),
-# and a Node.js that ships its headers (any official build).
+# a build that ran this first carries a widget. macOS with Xcode (with only the
+# Command Line Tools the widgets build, but "Edit Widget" offers no setting: the
+# App Intents metadata the system reads them from is written by Xcode's
+# appintentsmetadataprocessor), and a Node.js that ships its headers (any
+# official build).
 # See native/macos-widget/CLAUDE.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,18 +23,27 @@ if [ ! -f "$NODE_INCLUDE/node_api.h" ]; then
   exit 1
 fi
 
+# The protocols whose conformances swiftc writes out as const values for the
+# App Intents metadata: Xcode's own list (SWIFT_EMIT_CONST_VALUE_PROTOCOLS).
+CONST_PROTOCOLS='["AppIntent","EntityQuery","AppEntity","TransientEntity","AppEnum","AppShortcutProviding","AppShortcutsProvider","AnyResolverProviding","AppIntentsPackage","DynamicOptionsProvider","_IntentValueRepresentable","_AssistantIntentsProvider","_GenerativeFunctionExtractable","IntentValueQuery","Resolver"]'
+METADATA_TOOL="$(xcrun --find appintentsmetadataprocessor 2>/dev/null || true)"
+
 rm -rf "$OUT"
 mkdir -p "$OUT/obj"
+printf '%s\n' "$CONST_PROTOCOLS" > "$OUT/obj/const-protocols.json"
 
 for arch in arm64 x86_64; do
   TARGET="$arch-apple-macos$MIN_MACOS"
   # The extension starts in Foundation's NSExtensionMain, as Xcode links one
   # (Apple's own widgets enter there too); entered at the Swift `main`, the
   # widget exits 0 the moment chronod launches it, and the gallery lists nothing.
-  xcrun swiftc -O -parse-as-library -application-extension \
+  # Whole-module, so the module's const values are one file.
+  xcrun swiftc -O -wmo -parse-as-library -application-extension \
     -Xlinker -e -Xlinker _NSExtensionMain \
     -sdk "$SDK" -target "$TARGET" \
     -module-name HeraclesWidget \
+    -emit-const-values-path "$OUT/obj/HeraclesWidget-$arch.swiftconstvalues" \
+    -Xfrontend -const-gather-protocols-file -Xfrontend "$OUT/obj/const-protocols.json" \
     "$SRC"/Widget/*.swift -o "$OUT/obj/HeraclesWidget-$arch"
 
   # Node-API symbols come from the process that loads the addon.
@@ -54,7 +65,37 @@ lipo -create "$OUT"/obj/HeraclesWidget-{arm64,x86_64} \
 cp "$SRC/Info.plist" "$APPEX/Contents/Info.plist"
 # The pictures the widgets draw (Style.swift, WidgetAssets): the laurel and the labours' emblems.
 bash scripts/mac-widget-assets.sh "$APPEX/Contents/Resources"
-# The words of Training's "Edit Widget" setting, in every language the app speaks.
+# The widgets' "Edit Widget" settings (WidgetSettings.swift), as the system reads them:
+# Metadata.appintents, written by Xcode's tool from the const values swiftc wrote.
+if [ -n "$METADATA_TOOL" ]; then
+  for file in "$SRC"/Widget/*.swift; do
+    printf '%s/%s\n' "$PWD" "$file"
+  done > "$OUT/obj/sources.txt"
+  printf '%s\n' "$PWD/$OUT/obj/HeraclesWidget-arm64.swiftconstvalues" > "$OUT/obj/const-values.txt"
+  "$METADATA_TOOL" \
+    --toolchain-dir "$(dirname "$(dirname "$(dirname "$(xcrun --find swiftc)")")")" \
+    --module-name HeraclesWidget --sdk-root "$SDK" \
+    --xcode-version "$(xcodebuild -version | awk '/Build version/ { print $3 }')" \
+    --platform-family macOS --deployment-target "$MIN_MACOS" \
+    --bundle-identifier app.heraclesrecords.widget \
+    --target-triple "arm64-apple-macos$MIN_MACOS" \
+    --binary-file "$APPEX/Contents/MacOS/HeraclesWidget" \
+    --source-file-list "$OUT/obj/sources.txt" \
+    --swift-const-vals-list "$OUT/obj/const-values.txt" \
+    --output "$APPEX/Contents/Resources" \
+    --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization \
+    2>&1 | grep -v -E "Starting App Intents|Writing Metadata|Metadata root" || true
+  # Every configurable widget's intent made it in, or no "Edit Widget" offers anything.
+  for intent in TrainingIntent LastSessionIntent; do
+    if ! grep -q "\"$intent\"" "$APPEX/Contents/Resources/Metadata.appintents/extract.actionsdata" 2>/dev/null; then
+      echo "No $intent in the App Intents metadata: the widgets would offer no setting." >&2
+      exit 1
+    fi
+  done
+else
+  echo "warning: no appintentsmetadataprocessor (Command Line Tools only): \"Edit Widget\" will offer no setting. Install Xcode." >&2
+fi
+# The settings' words, in every language the app speaks.
 node --no-warnings --experimental-strip-types scripts/mac-widget-strings.mjs "$APPEX/Contents/Resources"
 # An extension's version matches the app that carries it.
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$APPEX/Contents/Info.plist"

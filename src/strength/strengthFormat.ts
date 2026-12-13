@@ -1,6 +1,7 @@
 import type { StrengthSession, UnitSystem } from "../../electron/types";
 import { kilogramsToDisplayWeight, weightUnit } from "../units/units";
-import { formatCount, formatDecimal, getIntlLocale, t } from "../i18n/core";
+import { formatCount, formatDecimal, getIntlLocale, plural, t } from "../i18n/core";
+import type { SessionExerciseRow } from "./sessionAnalytics";
 
 export function formatSessionDate(startTime?: number): string {
   if (!startTime) {
@@ -78,6 +79,33 @@ export function formatTotalWeight(kg: number, unitSystem: UnitSystem): string {
   return totalWeightParts(kg, unitSystem)
     .map((part) => `${part.value} ${part.unit ?? ""}`.trim())
     .join(" ");
+}
+
+/** A held set's or a rest's seconds: "45 s", "1:30". */
+export function formatHeldSeconds(seconds: number): string {
+  const total = Math.round(seconds);
+  if (total < 60) return `${total} s`;
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/** A session's movement in brief: "4 sets · 32 reps", or the time held when every set was timed. */
+export function formatExerciseFacts(row: SessionExerciseRow): string {
+  const hasTime = row.sets.some((set) => set.timed);
+  const hasReps = row.sets.some((set) => !set.timed);
+  return [
+    plural("strength.sets", row.sets.length),
+    row.reps > 0 || !hasTime ? plural("strength.reps", row.reps) : undefined,
+    hasTime && !hasReps ? formatHeldSeconds(row.timedSec) : undefined
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** A movement's heaviest set, "60 kg × 8", or "Bodyweight". */
+export function formatTopSet(row: SessionExerciseRow, unitSystem: UnitSystem): string {
+  return row.topSet
+    ? `${formatLiftWeight(row.topSet.weightKg, unitSystem)} × ${row.topSet.reps}`
+    : t("strength.bodyweight");
 }
 
 export function formatLiftWeight(kg: number, unitSystem: UnitSystem): string {
