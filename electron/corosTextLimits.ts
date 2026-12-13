@@ -1,14 +1,14 @@
 /**
  * Text entered here and written to COROS. Training Hub names and plan overviews
  * are limited in UTF-8 bytes, not JavaScript string length (see
- * docs/coros-text-limits.md). Session and step notes use a 200-byte limit for
- * compatibility with COROS iOS. Keep this module usable by the renderer as
- * well as the main process.
+ * docs/coros-text-limits.md). Session and step notes take 500 bytes, raised from
+ * the 200 once taken for COROS iOS; the server's own maximum is not established.
+ * Keep this module usable by the renderer as well as the main process.
  */
 export const COROS_NAME_MAX_BYTES = 90;
 export const COROS_PLAN_DESCRIPTION_MAX_BYTES = 800;
-export const COROS_WORKOUT_DESCRIPTION_MAX_BYTES = 200;
-export const COROS_STEP_DESCRIPTION_MAX_BYTES = 200;
+export const COROS_WORKOUT_DESCRIPTION_MAX_BYTES = 500;
+export const COROS_STEP_DESCRIPTION_MAX_BYTES = 500;
 
 const encoder = new TextEncoder();
 // By grapheme, not code point: a decomposed Vietnamese "ế" is e + U+0302 +

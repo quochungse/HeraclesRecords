@@ -102,31 +102,31 @@ for (const target of [
   { distance_km: 7 },
   { steps: [{ kind: "training", target_type: "distance", target_distance_meters: 7000 }] }
 ]) {
-  const entry = { key: "limits", name: unicodeName, description: "x".repeat(200), ...target };
-  assert.equal(buildWorkoutPayloadFromEntry(entry).overview.length, 200);
+  const entry = { key: "limits", name: unicodeName, description: "x".repeat(500), ...target };
+  assert.equal(buildWorkoutPayloadFromEntry(entry).overview.length, 500);
   assert.equal(buildWorkoutPayloadFromEntry({ ...entry, name: `  ${unicodeName}  ` }).name, unicodeName, "validate and submit the same trimmed name");
-  assert.throws(() => buildWorkoutPayloadFromEntry({ ...entry, description: "x".repeat(201) }), /200 UTF-8 bytes/);
+  assert.throws(() => buildWorkoutPayloadFromEntry({ ...entry, description: "x".repeat(501) }), /500 UTF-8 bytes/);
   assert.throws(() => buildWorkoutPayloadFromEntry({ ...entry, name: `${unicodeName}ế` }), /90 UTF-8 bytes/);
   assert.equal(validatePlanDraft({ name: "Plan", workouts: [{ ...entry, name: `${unicodeName}ế` }] }).ok, false);
-  for (const description of ["A".repeat(200), "Â".repeat(100), "Ấ".repeat(66) + "Â", "😀".repeat(50)]) {
+  for (const description of ["A".repeat(500), "Â".repeat(250), "Ấ".repeat(166) + "Â", "😀".repeat(125)]) {
     const described = { ...entry, description };
-    assert.equal(corosUtf8Length(description), 200);
-    assert.equal(buildWorkoutPayloadFromEntry(described).overview, description, "all 200 bytes are preserved");
+    assert.equal(corosUtf8Length(description), 500);
+    assert.equal(buildWorkoutPayloadFromEntry(described).overview, description, "all 500 bytes are preserved");
     assert.equal(validatePlanDraft({ name: "Plan", workouts: [described] }).ok, true);
-    assert.throws(() => buildWorkoutPayloadFromEntry({ ...described, description: description + "A" }), /200 UTF-8 bytes/);
+    assert.throws(() => buildWorkoutPayloadFromEntry({ ...described, description: description + "A" }), /500 UTF-8 bytes/);
     assert.equal(validatePlanDraft({ name: "Plan", workouts: [{ ...described, description: description + "A" }] }).ok, false);
   }
-  assert.throws(() => buildWorkoutPayloadFromEntry({ ...entry, description: "Ấ".repeat(67) }), /200 UTF-8 bytes/, "67 Vietnamese characters already occupy 201 bytes");
+  assert.throws(() => buildWorkoutPayloadFromEntry({ ...entry, description: "Ấ".repeat(167) }), /500 UTF-8 bytes/, "167 Vietnamese characters already occupy 501 bytes");
 }
-const stepWithNotes = { kind: "training", target_type: "time", target_duration_seconds: 600, overview: "Ấ".repeat(66) + "Â" };
+const stepWithNotes = { kind: "training", target_type: "time", target_duration_seconds: 600, overview: "Ấ".repeat(166) + "Â" };
 assert.equal(buildWorkoutPayload("Notes", [stepWithNotes]).exercises[0].overview, stepWithNotes.overview);
 assert.equal(buildWorkoutPayload("Notes", [{ repeat: 2, steps: [stepWithNotes] }]).exercises[1].overview, stepWithNotes.overview);
 for (const steps of [
-  [{ ...stepWithNotes, overview: "Ấ".repeat(67) }],
-  [{ repeat: 2, steps: [{ ...stepWithNotes, overview: "Ấ".repeat(67) }] }],
-  [{ repeat: 2, overview: "Ấ".repeat(67), steps: [stepWithNotes] }]
+  [{ ...stepWithNotes, overview: "Ấ".repeat(167) }],
+  [{ repeat: 2, steps: [{ ...stepWithNotes, overview: "Ấ".repeat(167) }] }],
+  [{ repeat: 2, overview: "Ấ".repeat(167), steps: [stepWithNotes] }]
 ]) {
-  assert.throws(() => buildWorkoutPayload("Notes", steps), /200 UTF-8 bytes/);
+  assert.throws(() => buildWorkoutPayload("Notes", steps), /500 UTF-8 bytes/);
 }
 
 const intervals = buildIntervalWorkout({

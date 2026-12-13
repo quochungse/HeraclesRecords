@@ -1262,9 +1262,9 @@ export function validateWorkoutSportOptions(
 }
 
 /**
- * The text a workout already holds on COROS. COROS's own editors allow more
- * than this app writes (300 characters for a description, 200 UTF-16 units for
- * a custom exercise's note), so a limit applies to text written here and never
+ * The text a workout already holds on COROS. COROS's own editors count their
+ * limits otherwise (300 characters for a description, 200 UTF-16 units for a
+ * custom exercise's note), so a limit applies to text written here and never
  * to text carried through unchanged — the builder has no field to shorten a
  * step's note, and an edit of anything else would be refused for good.
  */
@@ -1522,7 +1522,7 @@ export function buildDraftTrainingPlanInputSchema(): Record<string, unknown> {
           "Recovery seconds after each set of this step, the last one included: on the watch it is also the pause " +
           "before the next step. A rest step placed after it adds to that pause."
       },
-      overview: { type: "string", maxLength: COROS_STEP_DESCRIPTION_MAX_BYTES, description: "Optional step instructions, at most 200 UTF-8 bytes." }
+      overview: { type: "string", maxLength: COROS_STEP_DESCRIPTION_MAX_BYTES, description: `Optional step instructions, at most ${COROS_STEP_DESCRIPTION_MAX_BYTES} UTF-8 bytes.` }
     },
     required: ["kind", "target_type"]
   };
@@ -1588,7 +1588,7 @@ export function buildDraftTrainingPlanInputSchema(): Record<string, unknown> {
         maxLength: COROS_WORKOUT_DESCRIPTION_MAX_BYTES,
         description:
           "Coaching notes for this session: technique, pacing strategy, fueling, recovery or other reminders. " +
-          "Becomes the workout's overview on COROS. At most 200 UTF-8 bytes, including spaces and line breaks."
+          `Becomes the workout's overview on COROS. At most ${COROS_WORKOUT_DESCRIPTION_MAX_BYTES} UTF-8 bytes, including spaces and line breaks.`
       },
       sport: {
         type: "string",

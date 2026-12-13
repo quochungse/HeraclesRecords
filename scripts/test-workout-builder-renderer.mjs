@@ -152,13 +152,13 @@ app.whenReady().then(async () => {
     "and it opens straight into the builder"
   );
 
-  assert.equal(await evaluate("document.querySelector('.calendar-builder-description textarea').maxLength"), 200);
+  assert.equal(await evaluate("document.querySelector('.calendar-builder-description textarea').maxLength"), 500);
   for (const [value, accepted, bytes] of [
     ["A", "A", 1], ["Â", "Â", 2], ["Ấ", "Ấ", 3],
-    ["Ấ".repeat(67), "Ấ".repeat(66), 198],
-    ["Â".repeat(101), "Â".repeat(100), 200],
-    ["😀".repeat(51), "😀".repeat(50), 200],
-    ["A".repeat(199) + "😀", "A".repeat(199), 199],
+    ["Ấ".repeat(167), "Ấ".repeat(166), 498],
+    ["Â".repeat(251), "Â".repeat(250), 500],
+    ["😀".repeat(126), "😀".repeat(125), 500],
+    ["A".repeat(499) + "😀", "A".repeat(499), 499],
     ["", "", 0]
   ]) {
     await evaluate(`(() => {
@@ -168,7 +168,7 @@ app.whenReady().then(async () => {
     })()`);
     await settle(1);
     assert.equal(await evaluate("document.querySelector('.calendar-builder-description textarea').value"), accepted);
-    assert.equal(await evaluate("document.querySelector('#calendar-builder-description-count').textContent"), `${bytes} / 200 B`, "notes count and clamp UTF-8 bytes like COROS iOS");
+    assert.equal(await evaluate("document.querySelector('#calendar-builder-description-count').textContent"), `${bytes} / 500 B`, "notes count and clamp UTF-8 bytes like COROS iOS");
   }
   await evaluate(`(() => {
     const input = document.querySelector('.calendar-builder-settings input[type="text"]');

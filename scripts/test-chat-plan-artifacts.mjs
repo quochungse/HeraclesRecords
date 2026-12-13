@@ -575,10 +575,10 @@ test("partial revisions preserve nested steps and placement, reject stale and in
   assert.equal(stale.response.error_code, "not_latest_version");
   const bad = await revise({ draft_id: response.draft_id, summary: "Invalid batch", ops: [
     { op: "patch_session", key: session.key, set: { "/name": "Should not land" } },
-    { op: "patch_session", key: session.key, set: { "/description": "Ấ".repeat(67) } }
+    { op: "patch_session", key: session.key, set: { "/description": "Ấ".repeat(167) } }
   ] });
   assert.equal(bad.response.ok, false);
-  assert.match(bad.response.errors.join(" "), /200 UTF-8 bytes/);
+  assert.match(bad.response.errors.join(" "), /500 UTF-8 bytes/);
   assert.equal(tools.planArtifacts([initial.draftId]).length, 2);
   assert.equal(tools.planDraftDocument(response.draft_id).entries[0].workout.name, session.name);
 });

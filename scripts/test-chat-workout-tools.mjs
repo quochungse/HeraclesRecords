@@ -228,20 +228,20 @@ for (const workoutShape of [workoutItem, workoutSchema.properties.workout]) {
   const validator = z.fromJSONSchema(workoutShape);
   const session = { key: "easy", name: "Easy", sport: "run", distance_km: 5, description: coachingNotes };
   assert.equal(validator.parse(session).description, coachingNotes);
-  assert.equal(validator.parse({ ...session, description: "x".repeat(200) }).description.length, 200);
-  assert.equal(validator.safeParse({ ...session, description: "x".repeat(201) }).success, false);
-  const step = { kind: "training", target_type: "time", target_duration_seconds: 600, overview: "x".repeat(201) };
+  assert.equal(validator.parse({ ...session, description: "x".repeat(500) }).description.length, 500);
+  assert.equal(validator.safeParse({ ...session, description: "x".repeat(501) }).success, false);
+  const step = { kind: "training", target_type: "time", target_duration_seconds: 600, overview: "x".repeat(501) };
   assert.equal(validator.safeParse({ key: "easy", name: "Easy", steps: [step] }).success, false);
   assert.equal(validator.safeParse({ key: "easy", name: "Easy", steps: [{ repeat: 2, steps: [step] }] }).success, false);
   // JSON Schema's maxLength cannot measure UTF-8 bytes. Runtime validation
   // must reject multibyte notes even when the provider's schema accepts them.
-  const atByteLimit = validator.parse({ ...session, description: "Ấ".repeat(66) + "Â" });
+  const atByteLimit = validator.parse({ ...session, description: "Ấ".repeat(166) + "Â" });
   assert.equal(validatePlanDraft({ name: "Plan", workouts: [atByteLimit] }).ok, true);
-  const overByteLimit = validator.parse({ ...session, description: "Ấ".repeat(67) });
+  const overByteLimit = validator.parse({ ...session, description: "Ấ".repeat(167) });
   const result = validatePlanDraft({ name: "Plan", workouts: [overByteLimit] });
   assert.equal(result.ok, false);
-  assert.match(result.errors.join(" "), /200 UTF-8 bytes/);
-  const overlongStep = validator.parse({ key: "easy", name: "Easy", steps: [{ ...step, overview: "Ấ".repeat(67) }] });
+  assert.match(result.errors.join(" "), /500 UTF-8 bytes/);
+  const overlongStep = validator.parse({ key: "easy", name: "Easy", steps: [{ ...step, overview: "Ấ".repeat(167) }] });
   assert.equal(validatePlanDraft({ name: "Plan", workouts: [overlongStep] }).ok, false);
 }
 for (const field of ["schedule_date", "save_to_library", "sort_no"]) {

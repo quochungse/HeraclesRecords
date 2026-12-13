@@ -911,9 +911,9 @@ test("invalid patch batches and duplicate targets never leave a proposal or a wr
   const bad = await propose([valid, { ...valid, set: { "/steps": [] } }]);
   assert.equal(bad.result.ok, false);
   assert.equal(bad.staged, undefined);
-  const byteLimit = await propose([{ ...valid, set: { "/description": "Ấ".repeat(67) } }]);
+  const byteLimit = await propose([{ ...valid, set: { "/description": "Ấ".repeat(167) } }]);
   assert.equal(byteLimit.result.ok, false);
-  assert.match(byteLimit.result.errors.join(" "), /200 UTF-8 bytes/);
+  assert.match(byteLimit.result.errors.join(" "), /500 UTF-8 bytes/);
   const duplicate = await propose([valid, valid]);
   assert.equal(duplicate.result.ok, false);
   assert.equal(coros.state.writes.length, 0);

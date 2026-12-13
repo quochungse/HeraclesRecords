@@ -112,11 +112,11 @@ the row's; the watch shows the name alone in every sport. `npm run test:coros-wr
 
 **Text COROS stores has limits in UTF-8 bytes** (`corosTextLimits.ts`,
 [docs/coros-text-limits.md](../docs/coros-text-limits.md)): 90 for names, 800 for a plan's
-description, 200 for a workout's description and a step's note. Inputs clamp by grapheme
+description, 500 for a workout's description and a step's note. Inputs clamp by grapheme
 (`clampCorosUtf8`); write paths refuse rather than truncate; a schema's `maxLength` counts
 characters, so the byte check is the one that holds. **A limit applies to text written here,
-never to text carried through unchanged** (`carriedWorkoutText`): COROS's own editors allow
-more, and the builder has no field to shorten a step's note.
+never to text carried through unchanged** (`carriedWorkoutText`): COROS's own editors count
+otherwise, and the builder has no field to shorten a step's note.
 
 **Workout defaults** (`workoutDefaults.ts`, `resolveStepDefaults`): a default is always a
 valid step; intensity is a zone, never a figure; never a `load` target; never a weight (only

@@ -7,7 +7,7 @@ records what the web app does, what the app did differently, and what was change
 `npm run test:coros-write-parity` holds the program side; `test:coros-plan-writes`
 and `test:schedule-changes` hold plans and the calendar.
 
-Text-input limits, including UTF-8 byte counting and the 200-byte session
+Text-input limits, including UTF-8 byte counting and the 500-byte session
 note policy, are reviewed separately in [coros-text-limits.md](coros-text-limits.md).
 
 ## How the reference was taken
