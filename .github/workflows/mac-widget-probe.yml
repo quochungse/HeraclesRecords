@@ -1,8 +1,8 @@
 name: macOS widget build
 
-# A build to try, never a release: the app with the WidgetKit widgets of
-# native/macos-widget inside, signed with the project's self-signed certificate
-# exactly as release.yml signs a release. Run by hand only.
+# A build to try from any branch, never a release: the app with its WidgetKit
+# widgets, signed with the project's self-signed certificate exactly as
+# release.yml signs a release (build.yml's is ad-hoc). Run by hand only.
 on:
   workflow_dispatch:
 
@@ -53,27 +53,8 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:mac -- \
             -c.mac.identity=- -c.mac.notarize=false -c.mac.sign=scripts/mac-sign.cjs
 
-      # What the Mac will be judged on, in the log: the app's seal holds with the
-      # widget inside, and the widget is sandboxed and signed by the certificate.
-      - name: Check the signatures
-        run: |
-          for app in release/mac*/"Heracles Records.app"; do
-            echo "== $app"
-            codesign --verify --deep --strict --verbose=2 "$app"
-            codesign -d -r- "$app" 2>&1 | tail -1
-            appex="$app/Contents/PlugIns/HeraclesWidget.appex"
-            codesign -dv --verbose=2 "$appex" 2>&1 \
-              | grep -E "^(Identifier|Authority|TeamIdentifier|CodeDirectory)"
-            codesign -d -r- "$appex" 2>&1 | tail -1
-            codesign -d --entitlements - "$appex" 2>&1 | grep -q "com.apple.security.app-sandbox" || {
-              echo "::error::The widget in $app is not sandboxed."
-              exit 1
-            }
-            lipo -archs "$appex/Contents/MacOS/HeraclesWidget"
-            addon="$app/Contents/Resources/heracles-widget.node"
-            lipo -archs "$addon"
-            codesign -dv --verbose=2 "$addon" 2>&1 | grep -E "^Authority"
-          done
+      - name: Check the widget
+        run: bash scripts/check-mac-widget.sh
 
       - name: Upload the probe build
         uses: actions/upload-artifact@v4

@@ -11,10 +11,13 @@ strength session's body chart, figures, a zone bar with no minutes, training eff
 session's large also its movements; of any sport or the one its setting names), **Labours**
 (M, L), and Personal's **Running fitness** and **VO2 max** (S, M; Personal's Running engine card,
 named for its figure — `widget.runningEngine.title` — its kind still `HeraclesRunningEngine`, so a
-placed one stays). A kind or size taken out disappears from the desktop with it. Built
-only by `npm run build:mac-widget` and the `mac-widget-probe.yml` workflow; ordinary builds and
-releases carry no widget: `scripts/after-pack.cjs` embeds it only when `dist-widget/` exists. A
-self-signed app with no Apple Team ID carries a widget (verified on macOS 15.7).
+placed one stays). A kind or size taken out disappears from the desktop with it. **Every Mac
+build in CI and every release carries it**: `build.yml`, `release.yml` and `mac-widget-probe.yml`
+run `npm run build:mac-widget` before packaging, and `scripts/check-mac-widget.sh` fails the job
+when an app lacks the widget, its settings or an architecture. `scripts/after-pack.cjs` embeds it
+only when `dist-widget/` exists, so a local build without that step carries none. A
+self-signed app with no Apple Team ID carries a widget (verified on macOS 15.7); on an older
+macOS the system ignores it (macOS 14+) and the app never loads the addon, as no container exists.
 
 ## The widget only lays out what the app hands it
 
@@ -164,7 +167,8 @@ from the snapshot, in the app's language (English until one is written).
 - **The extension enters at `_NSExtensionMain`** (`-e _NSExtensionMain`, as Xcode links one and
   as Apple's widgets are). Entered at the Swift `main`, it exits 0 the moment chronod launches it.
 - **The extension and the addon are signed in `afterPack`**, the extension sandboxed
-  (`widget.entitlements`). electron-builder skips everything under `Contents/PlugIns`, and
+  (`widget.entitlements`), with the identity the app is signed with (`HERACLES_MAC_SIGN_IDENTITY`,
+  which `release.yml` sets for the self-signed and Developer ID builds; ad-hoc without it). electron-builder skips everything under `Contents/PlugIns`, and
   `@electron/osx-sign` never signs an `.appex` bundle. The addon is signed so the bundle holds
   no unsigned code (`lipo` leaves its x86_64 slice unsigned) when osx-sign reaches the app's main
   executable, which it may do first: an unsigned helper in `Contents/MacOS` made codesign refuse it.

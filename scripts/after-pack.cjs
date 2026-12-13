@@ -13,8 +13,10 @@ const WIDGET_ENTITLEMENTS = path.join(
 );
 
 /**
- * Puts the widget probe in the app, when scripts/build-mac-widget.sh built one
- * (dist-widget/ exists); no other build carries a widget.
+ * Puts the widget in the app when scripts/build-mac-widget.sh built one
+ * (dist-widget/ exists): every Mac build in CI and every release runs it first
+ * (scripts/check-mac-widget.sh fails one that carries none); a local build
+ * without it carries no widget.
  *
  * electron-builder never signs anything under Contents/PlugIns (MacTargetHelper's
  * `ignore`), and @electron/osx-sign would not sign an .appex bundle anyway, so

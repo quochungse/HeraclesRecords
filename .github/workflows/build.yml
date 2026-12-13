@@ -26,6 +26,9 @@ jobs:
       - name: Rebuild native modules
         run: npm run rebuild
 
+      - name: Build the widget
+        run: npm run build:mac-widget
+
       - name: Build macOS installers
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -38,6 +41,9 @@ jobs:
             -c.mac.identity=- \
             -c.mac.notarize=false \
             -c.mac.hardenedRuntime=false
+
+      - name: Check the widget
+        run: bash scripts/check-mac-widget.sh
 
       - name: Verify macOS update artifacts
         run: node scripts/verify-release-artifacts.mjs macos

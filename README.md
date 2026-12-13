@@ -66,7 +66,7 @@
   </tr>
 </table>
 
-Also inside: Sleep, Heart rate and Stress level · a Calendar and Training Library that save to your COROS account · an Exercises Library with the muscles every movement really works · Where you've been · thirteen languages · sync through your own Google Drive. **Every screen in depth at [heraclesrecords.com](https://heraclesrecords.com).**
+Also inside: Sleep, Heart rate and Stress level · a Calendar and Training Library that save to your COROS account · an Exercises Library with the muscles every movement really works · Where you've been · widgets for the Mac desktop · thirteen languages · sync through your own Google Drive. **Every screen in depth at [heraclesrecords.com](https://heraclesrecords.com).**
 
 ## Download
 

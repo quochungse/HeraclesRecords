@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Fails unless every packaged Mac app in release/ carries the widget whole: the
+# extension and the addon in both architectures, the extension sandboxed, its
+# "Edit Widget" settings written, and the app's seal holding with them inside.
+# Run after electron-builder by build.yml, release.yml and mac-widget-probe.yml;
+# it prints what the Mac will judge the widget by (identity, requirement).
+# See native/macos-widget/CLAUDE.md.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+fail() {
+  echo "::error::$1" >&2
+  exit 1
+}
+
+shopt -s nullglob
+apps=(release/mac*/"Heracles Records.app")
+[ ${#apps[@]} -gt 0 ] || fail "No packaged Mac app under release/."
+
+for app in "${apps[@]}"; do
+  echo "== $app"
+  appex="$app/Contents/PlugIns/HeraclesWidget.appex"
+  addon="$app/Contents/Resources/heracles-widget.node"
+  [ -d "$appex" ] || fail "$app carries no widget: build:mac-widget did not run before packaging."
+  [ -f "$addon" ] || fail "$app has the widget but not heracles-widget.node."
+
+  codesign --verify --deep --strict "$app"
+  codesign -d -r- "$app" 2>&1 | tail -1
+  codesign -dv --verbose=2 "$appex" 2>&1 | grep -E "^(Identifier|Authority|TeamIdentifier)" || true
+  codesign -d -r- "$appex" 2>&1 | tail -1
+  codesign -d --entitlements - "$appex" 2>&1 | grep -q "com.apple.security.app-sandbox" ||
+    fail "The widget in $app is not sandboxed."
+
+  for binary in "$appex/Contents/MacOS/HeraclesWidget" "$addon"; do
+    archs="$(lipo -archs "$binary")"
+    echo "$(basename "$binary"): $archs"
+    [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]] ||
+      fail "$binary is not universal ($archs)."
+  done
+
+  actions="$appex/Contents/Resources/Metadata.appintents/extract.actionsdata"
+  grep -q '"TrainingIntent"' "$actions" 2>/dev/null ||
+    fail "The widget in $app has no App Intents metadata: \"Edit Widget\" would offer no setting."
+done

@@ -119,6 +119,13 @@ jobs:
           p12-file-base64: ${{ secrets.MAC_SELF_SIGN_P12_BASE64 }}
           p12-password: ${{ secrets.MAC_SELF_SIGN_P12_PASSWORD }}
 
+      # The WidgetKit widgets (native/macos-widget), in dist-widget/ for
+      # scripts/after-pack.cjs to put in each app and sign with the app's identity.
+      - name: Build the widget
+        run: |
+          xcodebuild -version
+          npm run build:mac-widget
+
       - name: Build DMG
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -130,6 +137,15 @@ jobs:
         run: |
           case "${{ steps.apple.outputs.mode }}" in
             developer-id)
+              # after-pack.cjs signs the widget with this identity, as notarizing
+              # needs every piece of code in the app signed with it.
+              HERACLES_MAC_SIGN_IDENTITY="$(security find-identity -v -p codesigning \
+                | awk '/"Developer ID Application/ { print $2; exit }')"
+              if [ -z "$HERACLES_MAC_SIGN_IDENTITY" ]; then
+                echo "::error::The Developer ID certificate is not in the keychain."
+                exit 1
+              fi
+              export HERACLES_MAC_SIGN_IDENTITY
               npm run dist:mac
               ;;
             self-signed)
@@ -160,6 +176,9 @@ jobs:
                 -c.mac.identity=- -c.mac.notarize=false -c.mac.hardenedRuntime=false
               ;;
           esac
+
+      - name: Check the widget
+        run: bash scripts/check-mac-widget.sh
 
       - name: Verify macOS update artifacts
         run: node scripts/verify-release-artifacts.mjs macos
