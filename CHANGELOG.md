@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.3] - 2026-12-13
+
+The sidebar marks what is new since you last looked, and a step's note is shown in full wherever the workout is.
+
 ### What's new
 - **Dots for what is new** - a new session puts a dot on its sport's screen in the sidebar (on Activities when its sport has no screen there), a new personal record on Personal Records, and a new place on Where you've been. Opening the screen clears it, and opening Activities clears every session's.
 - **A step's note, in full** - the Calendar, the plan reader, the Training Library and the workout view show each step's note under its figures. A strength exercise or HYROX station with a note of its own shows it in the COROS app too.
