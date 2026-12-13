@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.4] - 2026-12-13
+
+Heracles Records comes to the Mac desktop, in nine widgets.
+
+### What's new
+- **Widgets on the Mac** - nine widgets for the desktop and Notification Centre, on macOS 14 or later: Readiness, Sleep, Coming up, This week, Training, Latest session, Labours, Running fitness and VO2 max. Training adds up the last 7, 30 or 365 days of every sport or of one, and Latest session shows your newest session of any sport or of the one you choose, with its route on a map or, for strength, the muscles it worked; choose with Edit Widget. They show what the app last read from COROS and change when it reads again.
+
 ## [1.6.3] - 2026-12-13
 
 The sidebar marks what is new since you last looked, and a step's note is shown in full wherever the workout is.
