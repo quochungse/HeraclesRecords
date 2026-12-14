@@ -271,7 +271,8 @@ Stress level and Heart rate, places), read that file first.**
    Google OAuth secrets (Drive is the only sync destination). macOS signs and notarizes with
    the Apple secrets, else signs with the project's own self-signed certificate
    (`MAC_SELF_SIGN_P12_*`, `scripts/mac-sign.cjs` — never make a second certificate, it *is*
-   the app's identity), else ad-hoc. `verify-release-artifacts.mjs` checks every file
+   the app's identity: `Heracles Records Self-Signed`, SHA-1 `CF362FE1C94A47091E288824ADB5C92402A05B55`;
+   a `.p12` with any other fingerprint is not it), else ad-hoc. `verify-release-artifacts.mjs` checks every file
    `latest*.yml` names (size, sha512) and the installer names.
 4. After publishing, the `readme` job rewrites the README's download blocks from the release
    (`scripts/update-readme-release.mjs`, between `<!-- release:… -->` markers — never edit

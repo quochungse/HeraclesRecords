@@ -183,6 +183,16 @@ from the snapshot, in the app's language (English until one is written).
   app writes `~/Library/Containers/app.heraclesrecords.widget/Data/heracles-widget.json`, the
   widget's home inside its sandbox. The app never creates that container; the system does when
   the widget is first added (until then a publish is `no-container`, and the next one writes).
+- **The container lets in only the app whose widget made it.** With no Team ID, macOS's
+  protection of another app's data refuses another signing identity: a release's app writing
+  into a container a local ad-hoc build's widget made (or the reverse) gets EPERM on every
+  publish, silently, and the widget keeps its last snapshot. Replacing or deleting
+  the app changes nothing — the container stays. The cure: remove the widgets, quit the app,
+  delete the container (Finder lists it in `~/Library/Containers` as "Heracles Records", the
+  widget's display name; Terminal is refused), open the app that should write and add a widget
+  again. Releases share one certificate, so an update keeps its container; running a local build
+  on a Mac whose widget came from a release (or the reverse) breaks it, and so would releases
+  moving to another certificate (a Developer ID): every installed widget would stop updating.
 - **A redraw is asked from the main process** (`macWidget:publish`). `WidgetCenter` is
   Swift-only, so the addon is loaded with `process.dlopen` (the app's
   `disable-library-validation` lets it load). Only the bundle's own executable may ask: from a
@@ -190,5 +200,5 @@ from the snapshot, in the app's language (English until one is written).
   executable" and answers `ChronoCoreErrorDomain` 10 (reload) and 27 (configurations). Without
   a redraw WidgetKit reads the file again every six hours.
 - `<userData>/widget.log` holds what each write did and what WidgetKit said of the app's widgets
-  (`reload ok: widgets=…`, `refused`, `failed`); EPERM on the write is macOS's
-  data-from-other-apps protection. `npm run test:mac-widget`, `npm run test:mac-widget-snapshot`.
+  (`reload ok: widgets=…`, `refused`, `failed`); EPERM on the write is the container
+  refusing another identity (above). `npm run test:mac-widget`, `npm run test:mac-widget-snapshot`.
