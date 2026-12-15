@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 
 const moduleUrl =
   pathToFileURL(path.resolve("dist-electron/macWidget.js")).href + "?cacheBust=" + Date.now();
-const { createMacWidget, MAC_WIDGET_BUNDLE_ID, MAC_WIDGET_SNAPSHOT_FILE } = await import(moduleUrl);
+const { createMacWidget, MAC_WIDGET_BUNDLE_ID, MAC_WIDGET_SNAPSHOT_DIR, MAC_WIDGET_SNAPSHOT_FILE } = await import(moduleUrl);
 
 const ON_DESKTOP = { ok: true, text: "widgets=1 [HeraclesComingUp:systemSmall]" };
 
@@ -42,8 +42,10 @@ function fixture({
     fs.mkdirSync(path.join(contents, "PlugIns", "HeraclesWidget.appex"), { recursive: true });
   }
   const home = path.join(root, "home");
-  const data = path.join(home, "Library", "Containers", MAC_WIDGET_BUNDLE_ID, "Data");
-  if (withContainer) fs.mkdirSync(data, { recursive: true });
+  const container = path.join(home, "Library", "Containers", MAC_WIDGET_BUNDLE_ID);
+  const addWidget = () => fs.mkdirSync(path.join(container, "Data"), { recursive: true });
+  if (withContainer) addWidget();
+  const data = path.join(home, "Library", "Application Support", "heracles-records", MAC_WIDGET_SNAPSHOT_DIR);
   const logPath = path.join(root, "widget.log");
   const previewPath = preview ? path.join(root, "widget-preview.json") : undefined;
   const loads = [];
@@ -53,6 +55,7 @@ function fixture({
     platform,
     exePath: path.join(contents, "MacOS", "Heracles Records"),
     homeDir: home,
+    snapshotDir: data,
     logPath,
     previewPath,
     now: () => clock,
@@ -75,6 +78,8 @@ function fixture({
   return {
     widget,
     contents,
+    container,
+    addWidget,
     data,
     loads,
     calls,
@@ -136,21 +141,23 @@ function fixture({
   const f = fixture({ withContainer: false });
   assert.equal(await f.widget.publish(snapshot()), "no-container");
   assert.match(f.log(), /no container at .*app\.heraclesrecords\.widget/);
-  assert.equal(fs.existsSync(path.dirname(f.data)), false);
+  assert.equal(fs.existsSync(f.container), false);
+  assert.equal(f.exists(), false);
   assert.deepEqual(f.loads, []);
-  fs.mkdirSync(f.data, { recursive: true });
+  f.addWidget();
   assert.equal(await f.widget.publish(snapshot()), "published");
   f.cleanup();
 }
 
-// With a container: the snapshot lands where the sandboxed widget reads it,
-// stamped; WidgetKit is asked to redraw through the addon in
+// With a container: the snapshot lands in the app's own folder, stamped, and
+// nothing in the container, which macOS closes to the app; WidgetKit is asked to redraw through the addon in
 // Contents/Resources, loaded once into this process.
 {
   const f = fixture();
   assert.equal(await f.widget.publish(snapshot()), "published");
   assert.deepEqual(f.read(), { ...snapshot(), updatedAt: 1_000_000 });
-  assert.equal(fs.existsSync(path.join(f.data, `${MAC_WIDGET_SNAPSHOT_FILE}.tmp`)), false);
+  assert.deepEqual(fs.readdirSync(f.data), [MAC_WIDGET_SNAPSHOT_FILE]);
+  assert.deepEqual(fs.readdirSync(path.join(f.container, "Data")), []);
   assert.deepEqual(f.loads, [path.join(f.contents, "Resources", "heracles-widget.node")]);
   assert.deepEqual(f.calls, { reloads: 1, configurations: 1 });
   assert.match(f.log(), /publish: wrote \d+ bytes; reload ok: widgets=1 \[HeraclesComingUp:systemSmall\]/);
@@ -165,6 +172,20 @@ function fixture({
   assert.equal(f.read().signedIn, false);
   assert.deepEqual(f.calls, { reloads: 2, configurations: 2 });
   assert.equal(f.loads.length, 1);
+  f.cleanup();
+}
+
+// A container macOS has closed to the app (its owner recorded as the widget alone), with
+// the snapshot 1.6.4 left inside: publishing goes on, and leaves it to the widget.
+if (process.getuid?.() !== 0) {
+  const f = fixture();
+  const inside = path.join(f.container, "Data");
+  fs.writeFileSync(path.join(inside, MAC_WIDGET_SNAPSHOT_FILE), "{}");
+  fs.chmodSync(inside, 0o000);
+  assert.equal(await f.widget.publish(snapshot()), "published");
+  assert.deepEqual(f.read(), { ...snapshot(), updatedAt: 1_000_000 });
+  fs.chmodSync(inside, 0o700);
+  assert.deepEqual(fs.readdirSync(inside), [MAC_WIDGET_SNAPSHOT_FILE]);
   f.cleanup();
 }
 
@@ -191,10 +212,11 @@ function fixture({
   f.cleanup();
 }
 
-// A refused write (macOS denying access to another app's data) is logged with
-// its code; the next publish of the same snapshot tries again.
+// A refused write is logged with its code; the next publish of the same snapshot
+// tries again.
 if (process.getuid?.() !== 0) {
   const f = fixture();
+  fs.mkdirSync(f.data, { recursive: true });
   fs.chmodSync(f.data, 0o500);
   assert.equal(await f.widget.publish(snapshot()), "write-failed");
   assert.match(f.log(), /publish: write failed: EACCES/);
@@ -202,6 +224,19 @@ if (process.getuid?.() !== 0) {
   fs.chmodSync(f.data, 0o700);
   assert.equal(await f.widget.publish(snapshot()), "published");
   f.cleanup();
+}
+
+// The folder is spelled three times, and a widget that may not read it shows no
+// data and says nothing: where main writes, what the extension is let read, and
+// where it looks.
+{
+  const { name } = JSON.parse(fs.readFileSync("package.json", "utf8"));
+  const folder = `Library/Application Support/${name}/${MAC_WIDGET_SNAPSHOT_DIR}/`;
+  const entitlements = fs.readFileSync("native/macos-widget/widget.entitlements", "utf8");
+  assert.match(entitlements, /temporary-exception\.files\.home-relative-path\.read-only/);
+  assert.ok(entitlements.includes(`<string>/${folder}</string>`));
+  const swift = fs.readFileSync("native/macos-widget/Widget/Snapshot.swift", "utf8");
+  assert.ok(swift.includes(`static let path = "${folder}${MAC_WIDGET_SNAPSHOT_FILE}"`));
 }
 
 console.log("mac widget tests passed");

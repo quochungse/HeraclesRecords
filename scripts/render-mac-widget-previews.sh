@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-WIDGET_FILE="$HOME/Library/Containers/app.heraclesrecords.widget/Data/heracles-widget.json"
+WIDGET_FILE="$HOME/Library/Application Support/heracles-records/widget/heracles-widget.json"
 DEV_FILE="$HOME/Library/Application Support/heracles-records/widget-preview.json"
 if [ -n "${1:-}" ]; then
   SNAPSHOT="$1"

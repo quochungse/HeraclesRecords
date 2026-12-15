@@ -7,5 +7,10 @@
   <!-- MapKit draws the map under a route (MapBackdrop.swift). -->
   <key>com.apple.security.network.client</key>
   <true/>
+  <!-- The folder the app writes the snapshot in (electron/macWidget.ts, Snapshot.swift). -->
+  <key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
+  <array>
+    <string>/Library/Application Support/heracles-records/widget/</string>
+  </array>
 </dict>
 </plist>

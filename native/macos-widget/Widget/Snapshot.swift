@@ -1,8 +1,8 @@
 // What the app hands the widget (electron/macWidgetSnapshot.ts, the source of
 // this shape), and the timeline that shows it. The extension is sandboxed, so
-// it cannot read the app's database: the app writes the snapshot into this
-// extension's own container instead, which inside the sandbox is the home
-// directory, ~/Library/Containers/app.heraclesrecords.widget/Data.
+// it cannot read the app's database: the app writes the snapshot into a folder
+// of its own, the one folder outside the sandbox widget.entitlements lets this
+// extension read.
 import Foundation
 import WidgetKit
 
@@ -443,10 +443,28 @@ extension WidgetSnapshot {
 }
 
 enum SnapshotStore {
-  static let fileName = "heracles-widget.json"
+  /// In the athlete's home: the app's userData, MAC_WIDGET_SNAPSHOT_DIR (electron/macWidget.ts).
+  static let path = "Library/Application Support/heracles-records/widget/heracles-widget.json"
+
+  /// The athlete's home. NSHomeDirectory() is the container in here.
+  private static var home: String? {
+    getpwuid(getuid()).flatMap { String(validatingUTF8: $0.pointee.pw_dir) }
+  }
+
+  /// In this extension's container, where 1.6.4 wrote: what a widget updated from it draws until
+  /// the app has written to `path`, rather than nothing.
+  private static let earlier = URL(fileURLWithPath: NSHomeDirectory())
+    .appendingPathComponent("heracles-widget.json")
 
   static func load() -> WidgetSnapshot? {
-    let file = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(fileName)
+    if let home, let snapshot = read(URL(fileURLWithPath: home).appendingPathComponent(path)) {
+      try? FileManager.default.removeItem(at: earlier)
+      return snapshot
+    }
+    return read(earlier)
+  }
+
+  private static func read(_ file: URL) -> WidgetSnapshot? {
     guard let data = try? Data(contentsOf: file),
       let snapshot = try? JSONDecoder().decode(WidgetSnapshot.self, from: data),
       snapshot.version == 1

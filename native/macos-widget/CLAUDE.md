@@ -22,8 +22,8 @@ macOS the system ignores it (macOS 14+) and the app never loads the addon, as no
 ## The widget only lays out what the app hands it
 
 The extension is sandboxed and cannot read the database or reach COROS (its one use of the
-network is Apple's map tiles, below). The renderer builds a
-snapshot (`src/widget/macWidgetSnapshot.ts`, shape in `electron/macWidgetSnapshot.ts`, decoded
+network is Apple's map tiles, below; the one folder it reads outside is the app's `widget/`).
+The renderer builds a snapshot (`src/widget/macWidgetSnapshot.ts`, shape in `electron/macWidgetSnapshot.ts`, decoded
 by `Widget/Snapshot.swift` — a field goes in all three) **from what Overview already holds, with
 Overview's own models and words**: `todayItems`/`nextDays`/`weekAhead`, the Calendar's step
 reading, the chosen load and unit system, a figure's mark, the app's language. The widget does no
@@ -179,20 +179,22 @@ from the snapshot, in the app's language (English until one is written).
 
 ## The app's side (`electron/macWidget.ts`)
 
-- **Data goes into the extension's own container.** Without a team there is no App Group, so the
-  app writes `~/Library/Containers/app.heraclesrecords.widget/Data/heracles-widget.json`, the
-  widget's home inside its sandbox. The app never creates that container; the system does when
-  the widget is first added (until then a publish is `no-container`, and the next one writes).
-- **The container lets in only the app whose widget made it.** With no Team ID, macOS's
-  protection of another app's data refuses another signing identity: a release's app writing
-  into a container a local ad-hoc build's widget made (or the reverse) gets EPERM on every
-  publish, silently, and the widget keeps its last snapshot. Replacing or deleting
-  the app changes nothing — the container stays. The cure: remove the widgets, quit the app,
-  delete the container (Finder lists it in `~/Library/Containers` as "Heracles Records", the
-  widget's display name; Terminal is refused), open the app that should write and add a widget
-  again. Releases share one certificate, so an update keeps its container; running a local build
-  on a Mac whose widget came from a release (or the reverse) breaks it, and so would releases
-  moving to another certificate (a Developer ID): every installed widget would stop updating.
+- **The snapshot is written in the app's own folder, `<userData>/widget/heracles-widget.json`**,
+  which the sandboxed widget reads through a read-only `temporary-exception` in
+  `widget.entitlements` (no Team ID, so no App Group). The folder is spelled in three places —
+  `MAC_WIDGET_SNAPSHOT_DIR`, the entitlement, `SnapshotStore.path` — and a widget that may not
+  read it shows no data without a word; `test:mac-widget` holds them together, and
+  `check-mac-widget.sh` looks for the entitlement in a packaged app. `NSHomeDirectory()` is the
+  container in the extension, so the athlete's home comes from `getpwuid`. Until that file exists
+  the widget draws the one 1.6.4 left in its container, and deletes it once it has read the new
+  one: an update needs nothing of the athlete but the app's own restart.
+- **Never write into the widget's container** (`~/Library/Containers/app.heraclesrecords.widget`).
+  macOS lets the app write only until the widget's process next starts, a restart of the Mac at
+  the latest: secinitd then records the container's owner as the widget alone (`signer:none`
+  without a Team ID, which ties no app to it) and every later write is EPERM, with no prompt,
+  while the widget keeps its last snapshot. A test that writes once and passes proves nothing.
+  The app only asks whether the container exists: the system makes it when a widget is first
+  added (until then a publish is `no-container`), and it stays once the widget is gone.
 - **A redraw is asked from the main process** (`macWidget:publish`). `WidgetCenter` is
   Swift-only, so the addon is loaded with `process.dlopen` (the app's
   `disable-library-validation` lets it load). Only the bundle's own executable may ask: from a
@@ -200,5 +202,4 @@ from the snapshot, in the app's language (English until one is written).
   executable" and answers `ChronoCoreErrorDomain` 10 (reload) and 27 (configurations). Without
   a redraw WidgetKit reads the file again every six hours.
 - `<userData>/widget.log` holds what each write did and what WidgetKit said of the app's widgets
-  (`reload ok: widgets=…`, `refused`, `failed`); EPERM on the write is the container
-  refusing another identity (above). `npm run test:mac-widget`, `npm run test:mac-widget-snapshot`.
+  (`reload ok: widgets=…`, `refused`, `failed`). `npm run test:mac-widget`, `npm run test:mac-widget-snapshot`.

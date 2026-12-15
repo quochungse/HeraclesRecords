@@ -1,6 +1,6 @@
 // The macOS widget's app side: writes the snapshot the renderer built
-// (macWidgetSnapshot.ts) into the widget's container and asks WidgetKit to
-// redraw it. Does nothing unless the app carries the widget
+// (macWidgetSnapshot.ts) into a folder of the app's own that the widget may read,
+// and asks WidgetKit to redraw it. Does nothing unless the app carries the widget
 // (scripts/build-mac-widget.sh). Notes in native/macos-widget/CLAUDE.md.
 import fs from "node:fs";
 import path from "node:path";
@@ -14,6 +14,11 @@ import {
 
 export const MAC_WIDGET_BUNDLE_ID = "app.heraclesrecords.widget";
 export const MAC_WIDGET_SNAPSHOT_FILE = "heracles-widget.json";
+/**
+ * The folder of userData the snapshot is in: the one folder outside its sandbox the widget may
+ * read (widget.entitlements, Snapshot.swift), so it keeps this name in all three.
+ */
+export const MAC_WIDGET_SNAPSHOT_DIR = "widget";
 /** Contents/Resources/heracles-widget.node: WidgetCenter, which is Swift-only. */
 const WIDGET_CENTER_ADDON = "heracles-widget.node";
 const WIDGETKIT_TIMEOUT_MS = 5_000;
@@ -40,6 +45,8 @@ export interface MacWidgetDeps {
   /** `app.getPath("exe")`: …/Heracles Records.app/Contents/MacOS/Heracles Records */
   exePath: string;
   homeDir: string;
+  /** `<userData>/widget` (MAC_WIDGET_SNAPSHOT_DIR). */
+  snapshotDir: string;
   /** `<userData>/widget.log`. */
   logPath: string;
   /**
@@ -81,7 +88,7 @@ export function readMacWidgetSnapshot(value: unknown): MacWidgetSnapshot | undef
 }
 
 export function createMacWidget(
-  options: Pick<MacWidgetDeps, "exePath" | "homeDir" | "logPath"> & Partial<MacWidgetDeps>
+  options: Pick<MacWidgetDeps, "exePath" | "homeDir" | "snapshotDir" | "logPath"> & Partial<MacWidgetDeps>
 ): MacWidget {
   const deps: MacWidgetDeps = {
     platform: process.platform,
@@ -94,7 +101,7 @@ export function createMacWidget(
   const appex = path.join(contents, "PlugIns", "HeraclesWidget.appex");
   const addonFile = path.join(contents, "Resources", WIDGET_CENTER_ADDON);
   const container = path.join(deps.homeDir, "Library", "Containers", MAC_WIDGET_BUNDLE_ID);
-  const target = path.join(container, "Data", MAC_WIDGET_SNAPSHOT_FILE);
+  const target = path.join(deps.snapshotDir, MAC_WIDGET_SNAPSHOT_FILE);
   /** What was last written, without its stamp: the same again is not written. */
   let lastWritten: string | undefined;
   let widgetCenter: WidgetCenterAddon | undefined;
@@ -156,8 +163,8 @@ export function createMacWidget(
       }
       if (text === lastWritten) return "unchanged";
 
-      // The system makes the container when the widget is first added. Making
-      // it here instead would leave containermanagerd a folder it did not make.
+      // The system makes the container when the widget is first added, so it says
+      // whether one ever was. Nothing is written into it: macOS refuses that.
       if (!fs.existsSync(container)) {
         log(`publish: no container at ${container} yet — the widget was never added`);
         return "no-container";
@@ -165,11 +172,11 @@ export function createMacWidget(
 
       const file: MacWidgetSnapshotFile = { ...snapshot, updatedAt: deps.now() };
       try {
+        fs.mkdirSync(deps.snapshotDir, { recursive: true });
         const temporary = `${target}.tmp`;
         fs.writeFileSync(temporary, JSON.stringify(file));
         fs.renameSync(temporary, target);
       } catch (error) {
-        // EPERM here is macOS refusing access to another app's data.
         log(`publish: write failed: ${describeError(error)}`);
         return "write-failed";
       }

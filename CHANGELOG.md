@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The Mac's widgets keep up with the app. They stopped changing after the Mac was restarted, and showed what they last had. Updating the app is enough: widgets already on the desktop catch up by themselves.
+
 ## [1.6.4] - 2026-12-13
 
 Heracles Records comes to the Mac desktop, in nine widgets.

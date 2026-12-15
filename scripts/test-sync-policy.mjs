@@ -107,7 +107,7 @@ const NOT_SETTINGS_KEYS = new Set([
   // Watchface template internals.
   "rule.name",
   "p.xxxx",
-  // The macOS widget's bundle id (electron/macWidget.ts), whose container the app writes.
+  // The macOS widget's bundle id (electron/macWidget.ts), whose container says one was added.
   "app.heraclesrecords.widget"
 ]);
 

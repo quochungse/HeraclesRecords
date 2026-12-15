@@ -188,7 +188,7 @@ import { normalizeUnitSystem } from "./unitSystem.js";
 import { reverseGeocodeLocation } from "./reverseGeocodeService";
 import { openableExternalUrl } from "./externalLinks";
 import { buildManualTcx } from "./tcxBuilder";
-import { createMacWidget, type MacWidget } from "./macWidget";
+import { createMacWidget, MAC_WIDGET_SNAPSHOT_DIR, type MacWidget } from "./macWidget";
 import {
   markShareRendered,
   renderShareImage,
@@ -806,6 +806,7 @@ function getMacWidget(): MacWidget {
   macWidget ??= createMacWidget({
     exePath: app.getPath("exe"),
     homeDir: os.homedir(),
+    snapshotDir: path.join(app.getPath("userData"), MAC_WIDGET_SNAPSHOT_DIR),
     logPath: path.join(app.getPath("userData"), "widget.log"),
     previewPath: app.isPackaged ? undefined : path.join(app.getPath("userData"), "widget-preview.json")
   });

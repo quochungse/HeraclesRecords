@@ -28,8 +28,12 @@ for app in "${apps[@]}"; do
   codesign -d -r- "$app" 2>&1 | tail -1
   codesign -dv --verbose=2 "$appex" 2>&1 | grep -E "^(Identifier|Authority|TeamIdentifier)" || true
   codesign -d -r- "$appex" 2>&1 | tail -1
-  codesign -d --entitlements - "$appex" 2>&1 | grep -q "com.apple.security.app-sandbox" ||
+  # Held first: under pipefail, grep -q leaving early could fail codesign's pipe.
+  entitlements="$(codesign -d --entitlements - "$appex" 2>&1)"
+  grep -q "com.apple.security.app-sandbox" <<<"$entitlements" ||
     fail "The widget in $app is not sandboxed."
+  grep -q "/Library/Application Support/heracles-records/widget/" <<<"$entitlements" ||
+    fail "The widget in $app may not read the app's snapshot: it would show no data."
 
   for binary in "$appex/Contents/MacOS/HeraclesWidget" "$addon"; do
     archs="$(lipo -archs "$binary")"
