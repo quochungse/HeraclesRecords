@@ -159,12 +159,12 @@ function build(overrides = {}) {
   assert.equal(out.labels.lastSessionNone, "No activities yet. They appear here once your watch syncs.");
 }
 
-// --- The words are the app's, the countdown's place left for the widget.
+// --- The words are the app's.
 {
   const { labels } = build();
   assert.equal(labels.readiness, "Readiness");
   assert.equal(labels.comingUp, "Coming up");
-  assert.equal(labels.fullRecoveryIn, "Full recovery in {time}");
+  assert.equal(labels.muscleSplit, "Muscle distribution");
   assert.equal(labels.restDay, "Rest day");
   assert.equal(labels.distance, "Distance");
 }
@@ -915,7 +915,11 @@ function build(overrides = {}) {
     session: (id, unitSystem) => {
       units.push(unitSystem);
       return id === "s1"
-        ? { muscles: { chest: 5, triceps: 3 }, exercises: Array.from({ length: 10 }, (_, index) => exercise(index)) }
+        ? {
+            muscles: { chest: 5, triceps: 3 },
+            regions: [{ region: "upper", name: "Upper", sets: 9, share: "100%" }],
+            exercises: Array.from({ length: 10 }, (_, index) => exercise(index))
+          }
         : undefined;
     },
     window: (from, to, days) => {
@@ -923,7 +927,17 @@ function build(overrides = {}) {
       return { muscles: { chest: 4 }, worked: Array.from({ length: 9 }, (_, index) => ranked(index)) };
     }
   };
-  const out = build({ activities, strength });
+  // Time in zones recorded for both: the run's alone is handed over, the strength session's sets by
+  // region standing in its place, read or not.
+  const summaries = new Map(["h1", "s1"].map((id) => [id, { zoneSeconds: [60, 120, 300, 0, 0, 0] }]));
+  const out = build({ activities, strength, summaries });
+  assert.deepEqual(out.lastSessions.run.zones.map((zone) => zone.seconds), [60, 120, 300, 0, 0, 0]);
+  assert.equal(out.lastSessions.run.regions, undefined);
+  assert.equal(out.lastSessions.strength.zones, undefined);
+  assert.deepEqual(out.lastSessions.strength.regions, [{ region: "upper", name: "Upper", sets: 9, share: "100%" }]);
+  const waiting = build({ activities, summaries }).lastSessions.strength;
+  assert.equal(waiting.zones, undefined);
+  assert.equal(waiting.regions, undefined);
   const period = (sport, days, day = 0) => out.training[day].periods.find((p) => p.sport === sport && p.days === days);
   // Its session's, worded in the unit chosen; the newest of any sport is the run, which has none.
   assert.deepEqual(out.lastSessions.strength.muscles, { chest: 5, triceps: 3 });
@@ -1001,6 +1015,32 @@ function build(overrides = {}) {
   ]);
   assert.equal(reader.session("s1", "imperial").exercises[0].top, "137.8 lb × 8");
   assert.equal(session.muscles.chest, 5);
+  // The same sets by region: chest, shoulders and triceps against the plank's abs, no leg worked.
+  assert.deepEqual(
+    session.regions.map(({ region, name, share }) => [region, name, share]),
+    [
+      ["upper", "Upper", "71%"],
+      ["core", "Core", "29%"]
+    ]
+  );
+  // Upper body, lower body, core, in that order, in whole percents that add up to 100.
+  const sets = (nameKey, primaryMuscleGroup, count) => ({
+    nameKey,
+    primaryMuscleGroup,
+    sets: count,
+    totalReps: count * 10,
+    entries: Array.from({ length: count }, () => set(10, 40))
+  });
+  const oneSession = (exercises) =>
+    macWidgetStrength([
+      { activityId: "r1", source: "hevy", sportType: 402, startTime, duration: 3_600, detail: { summary: {}, exercises } }
+    ]).session("r1", "metric");
+  const thirds = oneSession([sets("Crunch", "abdominals", 2), sets("Leg Extension", "quadriceps", 2), sets("Bicep Curl", "biceps", 2)]);
+  assert.deepEqual(thirds.regions.map(({ region }) => region), ["upper", "lower", "core"]);
+  assert.equal(thirds.regions.reduce((sum, { share }) => sum + Number.parseInt(share, 10), 0), 100);
+  // Full Body alone names no muscle: the figure is lit faintly all over, and no region is claimed.
+  const fullBody = oneSession([{ ...sets("Full Body", undefined, 3), corosKey: "S4208" }]);
+  assert.equal(fullBody.regions, undefined);
   assert.equal(reader.session("s2", "metric"), undefined);
   const stretch = reader.window(new Date(2026, 11, 4).getTime(), new Date(2026, 11, 11).getTime(), 7);
   assert.deepEqual(
@@ -1073,6 +1113,7 @@ function build(overrides = {}) {
     strength: {
       session: () => ({
         muscles: everyMuscle,
+        regions: ["upper", "lower", "core"].map((region) => ({ region, name: "Unterkörper", sets: 12.25, share: "33%" })),
         exercises: Array.from({ length: 12 }, (_, index) => ({
           name: `Barbell Bulgarian Split Squat ${index}`,
           label: "Warm-up to a top set",

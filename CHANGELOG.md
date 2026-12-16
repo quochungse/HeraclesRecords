@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The Latest session widget shows a strength session's muscle distribution, in shares of upper body, lower body and core, where it showed time in heart rate zones.
+- The Readiness widget no longer counts down to full recovery, and its percentage reads without "≈"; the ring still moves on as you recover.
+
 ### Fixed
 - The Mac's widgets keep up with the app. They stopped changing after the Mac was restarted, and showed what they last had. Updating the app is enough: widgets already on the desktop catch up by themselves.
 

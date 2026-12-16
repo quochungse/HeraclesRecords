@@ -52,7 +52,6 @@ struct WidgetSnapshot: Decodable {
       "comingUp": "Coming up",
       "comingUpDescription": "Today's session and the days after it.",
       "recovery": "Recovery",
-      "fullRecoveryIn": "Full recovery in {time}",
       "sleep": "Sleep",
       "sleepScore": "Sleep score",
       "hrv": "HRV",
@@ -87,6 +86,7 @@ struct WidgetSnapshot: Decodable {
       "lastSessionNone": "No activities yet. They appear here once your watch syncs.",
       "lastSessionNoneSport": "No sessions of this sport yet.",
       "timeInZones": "Time in heart rate zones",
+      "muscleSplit": "Muscle distribution",
       "exercises": "Exercises",
       "muscles": "Muscles",
       "training": "Training",
@@ -135,8 +135,6 @@ struct WidgetSnapshot: Decodable {
 
     struct Reading {
       let percent: Int
-      /// Moved on from COROS's own figure, so drawn "≈".
-      let estimated: Bool
       let word: String
     }
 
@@ -151,7 +149,7 @@ struct WidgetSnapshot: Decodable {
       }
       let rounded = Int(value.rounded())
       let word = bands.last(where: { $0.from <= Double(rounded) })?.word ?? bands.first?.word ?? ""
-      return Reading(percent: rounded, estimated: rounded != Int(percent.rounded()), word: word)
+      return Reading(percent: rounded, word: word)
     }
   }
 
@@ -309,8 +307,19 @@ extension WidgetSnapshot {
     let track: String?
     /// A strength session's muscles by the app's id ("chest"), 1–5 on the heat ramp.
     let muscles: [String: Int]?
+    /// A strength session's sets by region, upper, lower and core, those worked: in the zones' place.
+    let regions: [Region]?
     /// A strength session's movements, in the order logged.
     let exercises: [Exercise]?
+
+    struct Region: Decodable {
+      /// "upper", "lower", "core".
+      let region: String
+      let name: String
+      let sets: Double
+      /// "58%".
+      let share: String
+    }
 
     struct Exercise: Decodable {
       let name: String

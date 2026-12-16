@@ -1,6 +1,6 @@
 import type { StrengthDataSource, StrengthSession } from "../../electron/types";
-import type { MacWidgetMuscleRow, MacWidgetMuscles } from "../../electron/macWidgetSnapshot";
-import { plural } from "../i18n/core";
+import type { MacWidgetMuscleRegion, MacWidgetMuscleRow, MacWidgetMuscles } from "../../electron/macWidgetSnapshot";
+import { plural, t } from "../i18n/core";
 import { readSelectionPreference } from "../preferences/selectionPreferences";
 import { MUSCLE_BY_ID, type MuscleId } from "../strength/muscles";
 import { buildExerciseRows, buildStrengthSessionIndex, sessionHeat } from "../strength/sessionAnalytics";
@@ -25,6 +25,41 @@ function levels(muscleById: Record<MuscleId, MuscleStat>, max: number): MacWidge
   return lit.length > 0 ? Object.fromEntries(lit) : undefined;
 }
 
+const REGION_NAMES: ReadonlyArray<{ region: MacWidgetMuscleRegion["region"]; name: () => string }> = [
+  { region: "upper", name: () => t("widget.muscles.upper") },
+  { region: "lower", name: () => t("widget.muscles.lower") },
+  { region: "core", name: () => t("strength.pattern.core") }
+];
+
+/**
+ * The sets credited to each region's muscles, as shares in whole percents that add up to 100 (the
+ * largest remainders rounded up). A region that comes to nothing is left out; none when no muscle
+ * was identified.
+ */
+function regions(muscleById: Record<MuscleId, MuscleStat>): MacWidgetMuscleRegion[] | undefined {
+  const sums = REGION_NAMES.map(({ region, name }) => ({
+    region,
+    name: name(),
+    sets: Object.values(muscleById).reduce(
+      (sum, stat) => sum + (MUSCLE_BY_ID[stat.muscle].region === region ? stat.sets : 0),
+      0
+    )
+  }));
+  const total = sums.reduce((sum, { sets }) => sum + sets, 0);
+  if (total <= 0) return undefined;
+  const exact = sums.map(({ sets }) => (sets / total) * 100);
+  const whole = exact.map(Math.floor);
+  const left = 100 - whole.reduce((sum, share) => sum + share, 0);
+  exact
+    .map((share, index) => ({ index, rest: share - whole[index]! }))
+    .sort((a, b) => b.rest - a.rest)
+    .slice(0, left)
+    .forEach(({ index }) => (whole[index]! += 1));
+  return sums.flatMap((sum, index) =>
+    whole[index]! > 0 ? [{ ...sum, sets: Math.round(sum.sets * 100) / 100, share: `${whole[index]}%` }] : []
+  );
+}
+
 /** The sessions the Strength screen reads: COROS's, Hevy's or both, as it is set. */
 export function macWidgetStrengthSource(): StrengthDataSource {
   return readSelectionPreference(STRENGTH_SOURCE_PREFERENCE).value;
@@ -39,6 +74,8 @@ export function macWidgetStrength(sessions: readonly StrengthSession[]): MacWidg
       const heat = sessionHeat(entry, "sets");
       return {
         muscles: levels(heat.muscleById, heat.max),
+        // Never `heat`'s: a Full Body session's figure is lit all over, and says no muscle.
+        regions: regions(entry.analytics.muscleById),
         exercises: buildExerciseRows(entry).map((row) => ({
           name: exerciseLabel(row.name),
           ...(row.label ? { label: row.label } : {}),

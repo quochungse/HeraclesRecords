@@ -1,7 +1,8 @@
 // The latest session as its pane reads it: the route in the sport's colour on its map (a strength
 // session's muscles on the body figure, and on the large its movements), the figures, the time in
-// each heart rate zone (as a bar, no minutes) and the training effect. Of any sport, or of the one
-// "Edit Widget" sets (WidgetSettings.swift). Medium and large.
+// each heart rate zone (as a bar, no minutes; a strength session's sets by upper body, lower body
+// and core instead) and the training effect. Of any sport, or of the one "Edit Widget" sets
+// (WidgetSettings.swift). Medium and large.
 import SwiftUI
 import WidgetKit
 
@@ -139,6 +140,66 @@ struct ZoneShareBar: View {
   }
 }
 
+/// A strength session's sets by region, as a bar in shades of the sport's colour with each
+/// region's name and share under it.
+private struct RegionSplit: View {
+  let regions: [WidgetSnapshot.LastSession.Region]
+  let color: Color
+  var height: CGFloat = 6
+  var size: CGFloat = 10
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 5) {
+      ShareBar(parts: regions.map { (weight: $0.sets, color: shade($0.region)) }, height: height)
+      ViewThatFits(in: .horizontal) {
+        legend(spacing: 12)
+        legend(spacing: 7)
+        // Longer names ("Unterkörper") stand under their shares.
+        stacked.minimumScaleFactor(0.7)
+      }
+    }
+  }
+
+  private func legend(spacing: CGFloat) -> some View {
+    let palette = Palette.of(scheme)
+    return HStack(spacing: spacing) {
+      ForEach(Array(regions.enumerated()), id: \.offset) { _, region in
+        HStack(spacing: 4) {
+          Circle().fill(shade(region.region)).frame(width: 6, height: 6)
+          Text(region.name).font(.system(size: size)).foregroundStyle(palette.sub)
+          Text(region.share).font(.figure(size)).foregroundStyle(palette.ink)
+        }
+        .lineLimit(1)
+      }
+    }
+  }
+
+  private var stacked: some View {
+    let palette = Palette.of(scheme)
+    return HStack(alignment: .top, spacing: 10) {
+      ForEach(Array(regions.enumerated()), id: \.offset) { _, region in
+        VStack(alignment: .leading, spacing: 0) {
+          HStack(spacing: 4) {
+            Circle().fill(shade(region.region)).frame(width: 6, height: 6)
+            Text(region.share).font(.figure(size)).foregroundStyle(palette.ink)
+          }
+          Text(region.name).font(.system(size: size)).foregroundStyle(palette.sub)
+        }
+        .lineLimit(1)
+      }
+    }
+  }
+
+  private func shade(_ region: String) -> Color {
+    switch region {
+    case "upper": return color
+    case "lower": return color.opacity(0.62)
+    default: return color.opacity(0.36)
+    }
+  }
+}
+
 /// The session's sport and when, and its name.
 private struct SessionTitle: View {
   let session: WidgetSnapshot.LastSession
@@ -171,10 +232,17 @@ struct LastSessionMediumView: View {
         WidgetHeader(title: entry.labels.lastSession)
         SessionTitle(session: session, size: 14).padding(.top, 6)
         Spacer(minLength: 6)
-        FigureRows(figures: brief, horizontalSpacing: 8)
-        if let zones = session.zones {
+        if let regions = session.regions {
+          // The regions' names need the second row: the figures stand in one.
+          FigureRows(figures: Array(brief.prefix(3)), columns: 3, horizontalSpacing: 8)
           Spacer(minLength: 6)
-          ZoneShareBar(zones: zones)
+          RegionSplit(regions: regions, color: Palette.of(scheme).sport(session.sport, in: entry.snapshot))
+        } else {
+          FigureRows(figures: brief, horizontalSpacing: 8)
+          if let zones = session.zones {
+            Spacer(minLength: 6)
+            ZoneShareBar(zones: zones)
+          }
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -236,21 +304,34 @@ struct LastSessionLargeView: View {
     session.stats.prefix(most).map { (label: $0.label, value: $0.value) }
   }
 
-  /// Time in each zone and the training effect, at the foot.
+  /// Time in each zone, or a strength session's regions, and the training effect, at the foot.
   @ViewBuilder private var zoneFoot: some View {
     let palette = Palette.of(scheme)
     let labels = entry.labels
-    if let zones = session.zones {
-      HStack(alignment: .firstTextBaseline) {
-        Eyebrow(text: labels.timeInZones)
-        Spacer(minLength: 6)
-        if let effect = session.effect {
-          Text(effect).font(.system(size: 10)).foregroundStyle(palette.sub).lineLimit(1).minimumScaleFactor(0.8)
-        }
-      }
+    if let regions = session.regions {
+      footHead(labels.muscleSplit)
+      RegionSplit(regions: regions, color: palette.sport(session.sport, in: entry.snapshot), height: 8, size: 11)
+        .padding(.top, 6)
+    } else if let zones = session.zones {
+      footHead(labels.timeInZones)
       ZoneShareBar(zones: zones, height: 8).padding(.top, 6)
     } else if let effect = session.effect {
       Text(effect).font(.system(size: 11)).foregroundStyle(palette.sub).lineLimit(1)
+    }
+  }
+
+  /// What the bar under it weighs, the training effect beside it.
+  private func footHead(_ title: String) -> some View {
+    HStack(alignment: .firstTextBaseline) {
+      Eyebrow(text: title)
+      Spacer(minLength: 6)
+      if let effect = session.effect {
+        Text(effect)
+          .font(.system(size: 10))
+          .foregroundStyle(Palette.of(scheme).sub)
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+      }
     }
   }
 }

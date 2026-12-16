@@ -43,6 +43,17 @@ export interface MacWidgetMuscleRow {
   level: number;
 }
 
+/** A region's share of a strength session's sets, as the muscles' own (`MuscleRegion`). */
+export interface MacWidgetMuscleRegion {
+  region: "upper" | "lower" | "core";
+  /** "Upper". */
+  name: string;
+  /** The sets credited to its muscles. */
+  sets: number;
+  /** "58%"; the regions' add up to 100. */
+  share: string;
+}
+
 /** The app's sport colour categories (`SportColorCategory`). */
 export type MacWidgetSport = "strength" | "hiking" | "run" | "bike" | "swim" | "climb" | "other";
 
@@ -53,8 +64,6 @@ export interface MacWidgetLabels {
   comingUp: string;
   comingUpDescription: string;
   recovery: string;
-  /** "Full recovery in {time}": the widget puts its own running countdown at {time}. */
-  fullRecoveryIn: string;
   sleep: string;
   sleepScore: string;
   hrv: string;
@@ -94,6 +103,8 @@ export interface MacWidgetLabels {
   /** Said where a Latest session widget set to one sport finds none of it. */
   lastSessionNoneSport: string;
   timeInZones: string;
+  /** Over a strength session's shares of the upper body, the lower body and the core. */
+  muscleSplit: string;
   /** Headings of a strength session's movements and a stretch's most worked muscles. */
   exercises: string;
   muscles: string;
@@ -150,7 +161,7 @@ export interface MacWidgetSleep {
 /**
  * COROS's recovery as it was read, which the widget runs on by itself: from
  * `percent` at `readAt` to 100% at `fullAt` (COROS's `fullRecoveryHours` after
- * the reading), in a straight line, the figure marked "≈" once it has moved.
+ * the reading), in a straight line.
  * Without `fullAt` (COROS gave no time, or the reading is 100%) it stands still.
  */
 export interface MacWidgetRecovery {
@@ -287,7 +298,7 @@ export interface MacWidgetLastSession {
   title: string;
   /** Distance, time, pace or speed, heart rate, load: each where it has one; `brief` the medium's four. */
   stats: Array<{ label: string; value: string; brief: boolean }>;
-  /** COROS's seconds per heart-rate zone, Z1 first, in the zone bar's colours. */
+  /** COROS's seconds per heart-rate zone, Z1 first, in the zone bar's colours; none on a strength session. */
   zones?: Array<{ seconds: number; color: string }>;
   /** "Aerobic TE 3.5 · Anaerobic TE 1.2". */
   effect?: string;
@@ -295,6 +306,8 @@ export interface MacWidgetLastSession {
   track?: string;
   /** A strength session's muscles, as its row on the Strength screen lights them; none until read. */
   muscles?: MacWidgetMuscles;
+  /** In the zones' place on a strength session: upper, lower, core, those worked; none until read. */
+  regions?: MacWidgetMuscleRegion[];
   /** A strength session's movements in the order logged, at most `MAC_WIDGET_EXERCISES`; none until read. */
   exercises?: MacWidgetExercise[];
 }

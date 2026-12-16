@@ -3,7 +3,7 @@
 import SwiftUI
 import WidgetKit
 
-/// The recovery ring with its figure inside, "≈" once the widget has moved it.
+/// The recovery ring with its figure inside.
 struct RecoveryRing: View {
   let reading: WidgetSnapshot.Recovery.Reading?
   let size: CGFloat
@@ -20,7 +20,7 @@ struct RecoveryRing: View {
           .stroke(palette.recovery(reading.percent), style: StrokeStyle(lineWidth: line, lineCap: .round))
           .rotationEffect(.degrees(-90))
       }
-      Text(reading.map { "\($0.estimated ? "≈" : "")\($0.percent)%" } ?? "–")
+      Text(reading.map { "\($0.percent)%" } ?? "–")
         .font(.figure(size > 70 ? 22 : 18))
         .tracking(-0.4)
         .foregroundStyle(palette.ink)
@@ -32,42 +32,24 @@ struct RecoveryRing: View {
   }
 }
 
-/// Under the band's word: the countdown to full recovery while it runs, else
-/// when an older reading was taken.
-struct RecoveryClock: View {
+/// Under the band's word: when an older reading was taken, else what the ring reads where it has
+/// no heading of its own.
+struct RecoveryNote: View {
   let entry: HeraclesEntry
   let recovery: WidgetSnapshot.Recovery
   var fallback: String? = nil
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
-    let palette = Palette.of(scheme)
     Group {
-      if let full = recovery.fullDate, full > entry.date {
-        HStack(spacing: 3) {
-          Image(systemName: "hourglass")
-            .font(.system(size: 9, weight: .semibold))
-          Text(timerInterval: entry.date...full, countsDown: true)
-            .font(.figure(11))
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(fullRecoveryWords(full)))
-      } else if entry.readinessIsOld {
+      if entry.readinessIsOld {
         OldReading(date: recovery.readDate, locale: entry.locale)
       } else if let fallback {
         Text(fallback).font(.system(size: 11))
       }
     }
-    .foregroundStyle(palette.sub)
+    .foregroundStyle(Palette.of(scheme).sub)
     .lineLimit(1)
-  }
-
-  private func fullRecoveryWords(_ full: Date) -> String {
-    let formatter = RelativeDateTimeFormatter()
-    formatter.locale = entry.locale
-    formatter.unitsStyle = .full
-    let time = formatter.localizedString(for: full, relativeTo: entry.date)
-    return entry.labels.fullRecoveryIn.replacingOccurrences(of: "{time}", with: time)
   }
 }
 
@@ -124,14 +106,7 @@ struct ReadinessSmallView: View {
     let reading = recovery?.reading(at: entry.date)
     let sleep = readiness?.sleep
     VStack(alignment: .leading, spacing: 0) {
-      WidgetHeader(title: labels.readiness) {
-        // The countdown has the line under the word; an older reading is marked here.
-        if entry.readinessIsOld, recovery?.fullDate.map({ $0 > entry.date }) == true {
-          Image(systemName: "clock.arrow.circlepath")
-            .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(palette.mute)
-        }
-      }
+      WidgetHeader(title: labels.readiness)
       Spacer(minLength: 6)
       HStack(spacing: 10) {
         RecoveryRing(reading: reading, size: 64, line: 7)
@@ -142,7 +117,7 @@ struct ReadinessSmallView: View {
             .lineLimit(1)
             .minimumScaleFactor(0.8)
           if let recovery {
-            RecoveryClock(entry: entry, recovery: recovery, fallback: labels.recovery)
+            RecoveryNote(entry: entry, recovery: recovery, fallback: labels.recovery)
           }
         }
       }
@@ -226,7 +201,7 @@ struct ReadinessMediumView: View {
           .lineLimit(1)
           .minimumScaleFactor(0.8)
         if let recovery {
-          RecoveryClock(entry: entry, recovery: recovery)
+          RecoveryNote(entry: entry, recovery: recovery)
             .padding(.top, 1)
         }
       }

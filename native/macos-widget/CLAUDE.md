@@ -7,8 +7,9 @@ time, the training status, the load figures), **Training** (S, M, L: Activities'
 last 7, 30 or 365 days, every sport or one; sport, stretch and focus its settings; Strength's
 medium and large add a body chart of the muscles worked, the large its most worked muscles beside
 it — no other sport draws a picture there), **Latest session** (M, L: its route on a map or a
-strength session's body chart, figures, a zone bar with no minutes, training effect; a strength
-session's large also its movements; of any sport or the one its setting names), **Labours**
+strength session's body chart, figures, a zone bar with no minutes — a strength session's sets by
+upper body, lower body and core instead — training effect; a strength session's large also its
+movements; of any sport or the one its setting names), **Labours**
 (M, L), and Personal's **Running fitness** and **VO2 max** (S, M; Personal's Running engine card,
 named for its figure — `widget.runningEngine.title` — its kind still `HeraclesRunningEngine`, so a
 placed one stays). A kind or size taken out disappears from the desktop with it. **Every Mac
@@ -37,9 +38,9 @@ sums of its own but these two:
 - **Recovery runs on by the widget's clock.** COROS's dashboard is read afresh on every load, so
   the moment it arrives is the reading's time (`dashboardReadAt`); `fullAt` is that plus COROS's
   `fullRecoveryHours`. The widget draws a straight line from the reading to 100% at `fullAt`,
-  marks the figure "≈" once it has moved, takes the band's word from COROS's bands (found from
-  `recoveryTone`, not restated), counts down to `fullAt` (`Text(timerInterval:)`) and has an entry
-  every quarter hour while it runs. **The straight line is an assumption**, not COROS's curve; a
+  takes the band's word from COROS's bands (found from `recoveryTone`, not restated) and has an
+  entry every quarter hour while it runs. Neither a countdown to `fullAt` nor a "≈" on the moved
+  figure is shown (by decision). **The straight line is an assumption**, not COROS's curve; a
   reading from an earlier day carries its date.
 
 What else the snapshot keeps to:
@@ -116,6 +117,10 @@ What else the snapshot keeps to:
   muscle is drawn, on each side the art draws it** (`SLUG_MUSCLE`, unlike a Strength row's one side
   per muscle): grey until worked, then `strength.css`'s ramp. The figure's well is as wide as its
   two sides stand (`BodyFigure`'s aspect), so a frame never leaves it empty beside them.
+- **A strength session has no time in zones**, as its pane has none (by decision): `regions` stands
+  there, the sets credited to the body chart's muscles added up by `MuscleRegion` (upper, lower,
+  core), in whole percents that add up to 100. A session COROS kept only as Full Body has none,
+  though its chart is lit faintly all over.
 - **The large Strength widgets say what the chart cannot**, worded in the app by the same reader
   (`exercises`, `worked`): a session's movements in the session table's own words
   (`formatExerciseFacts`, `formatTopSet` — one wording for both, so they cannot drift) and a
@@ -163,7 +168,7 @@ from the snapshot, in the app's language (English until one is written).
   registrations. It defaults to the newer of the snapshot the app last wrote and the one a
   development build writes on every publish to `<userData>/widget-preview.json` (it carries no
   widget, so it keeps publishing for that file) — `npm run dev` on your own profile, then this, is
-  the real data drawn. The countdown in a sheet runs from the real clock, not the date given.
+  the real data drawn.
 - **The extension enters at `_NSExtensionMain`** (`-e _NSExtensionMain`, as Xcode links one and
   as Apple's widgets are). Entered at the Swift `main`, it exits 0 the moment chronod launches it.
 - **The extension and the addon are signed in `afterPack`**, the extension sandboxed

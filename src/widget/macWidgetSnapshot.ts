@@ -22,6 +22,7 @@ import {
   type MacWidgetLabours,
   type MacWidgetLastSession,
   type MacWidgetExercise,
+  type MacWidgetMuscleRegion,
   type MacWidgetMuscleRow,
   type MacWidgetMuscles,
   type MacWidgetOneSport,
@@ -154,13 +155,13 @@ export interface MacWidgetInput {
 /** What the strength sessions say, as the Strength screen reads them. */
 export interface MacWidgetStrengthReader {
   /**
-   * A session by activity id: its muscles (its busiest the hottest) and its movements as its
+   * A session by activity id: its muscles (its busiest the hottest), their regions' shares, its movements as its
    * exercise table states them, in the order logged. None for a session not read.
    */
   session(
     activityId: string,
     unitSystem: UnitSystem
-  ): { muscles?: MacWidgetMuscles; exercises: MacWidgetExercise[] } | undefined;
+  ): { muscles?: MacWidgetMuscles; regions?: MacWidgetMuscleRegion[]; exercises: MacWidgetExercise[] } | undefined;
   /**
    * The sessions started from `from` until `to` (milliseconds), over a window of `days`: its
    * muscles (its busiest the hottest) and those worked, most sets first. None without a session.
@@ -176,7 +177,6 @@ function labels(): MacWidgetLabels {
     comingUpDescription: t("widget.comingUp.description"),
     recovery: t("overview.recovery.title"),
     // The widget puts its own running countdown where {time} stands.
-    fullRecoveryIn: t("widget.recovery.fullIn", { time: "{time}" }),
     sleep: t("nav.sleep"),
     sleepScore: t("overview.today.sleepScore"),
     hrv: t("chat.trend.hrvShort"),
@@ -211,6 +211,7 @@ function labels(): MacWidgetLabels {
     lastSessionNone: t("activity.list.none"),
     lastSessionNoneSport: t("widget.lastSession.noneSport"),
     timeInZones: t("activity.zones.timeIn"),
+    muscleSplit: t("widget.muscles.title"),
     exercises: t("strength.exercises.title"),
     muscles: t("library.x.muscles"),
     training: t("widget.training.title"),
@@ -735,7 +736,10 @@ export function macWidgetLatestActivities(activities: readonly TrainingHubActivi
   );
 }
 
-/** A session, as its pane reads it: figures, time in zones, training effect, route; a strength session's muscles and movements. */
+/**
+ * A session, as its pane reads it: figures, time in zones, training effect, route; a strength
+ * session's muscles and movements, and its regions' shares in place of the zones.
+ */
 function lastSession(input: MacWidgetInput, latest: TrainingHubActivity): MacWidgetLastSession {
   const { unitSystem, loadSource } = input;
   const { sportType, distance = 0, duration = 0, avgHr = 0, maxHr = 0 } = latest;
@@ -765,7 +769,7 @@ function lastSession(input: MacWidgetInput, latest: TrainingHubActivity): MacWid
   const buckets = detail?.hrZones?.length
     ? detail.hrZones.map((zone, index) => ({ bucket: zone.index ?? index, seconds: zone.seconds ?? 0 }))
     : (input.summaries?.get(latest.activityId)?.zoneSeconds ?? []).map((seconds, bucket) => ({ bucket, seconds }));
-  const zones = buckets.reduce((sum, zone) => sum + zone.seconds, 0) > 0
+  const zones = sport !== "strength" && buckets.reduce((sum, zone) => sum + zone.seconds, 0) > 0
     ? buckets.map((zone) => ({ seconds: Math.round(zone.seconds), color: zoneColor(zone.bucket) }))
     : undefined;
   const effect = [
@@ -794,6 +798,7 @@ function lastSession(input: MacWidgetInput, latest: TrainingHubActivity): MacWid
     ...(effect ? { effect } : {}),
     ...(track ? { track } : {}),
     ...(strength?.muscles ? { muscles: strength.muscles } : {}),
+    ...(strength?.regions ? { regions: strength.regions } : {}),
     ...(strength?.exercises.length ? { exercises: strength.exercises.slice(0, MAC_WIDGET_EXERCISES) } : {})
   };
 }
