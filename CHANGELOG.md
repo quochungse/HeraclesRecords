@@ -7,12 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.5] - 2026-12-16
+
+The Mac's widgets keep up with the app again, and a strength session shows where its sets went.
+
 ### Changed
 - The Latest session widget shows a strength session's muscle distribution, in shares of upper body, lower body and core, where it showed time in heart rate zones.
 - The Readiness widget no longer counts down to full recovery, and its percentage reads without "≈"; the ring still moves on as you recover.
+- A workout's description and a step's note can be longer: up to 500 bytes, from 200 (an accented letter takes two or three).
 
 ### Fixed
 - The Mac's widgets keep up with the app. They stopped changing after the Mac was restarted, and showed what they last had. Updating the app is enough: widgets already on the desktop catch up by themselves.
+- Mentor writes a workout's notes with their accents and diacritics, in Vietnamese for one, instead of leaving them out.
 
 ## [1.6.4] - 2026-12-13
 
