@@ -19,11 +19,11 @@ import {
   napMinutes,
   totalSleepMinutes
 } from "../../../electron/sleepMetrics";
-import { nightCourse, stageMinutesOf } from "../../../electron/sleepStageFacts";
+import { nightCourse, REM_PERIOD_GAP_MINUTES, stageMinutesOf } from "../../../electron/sleepStageFacts";
 import { sleepWindowBounds } from "../../../electron/sleepSeriesParser";
 import { formatNapValue, napClocks, napHover } from "../napSummary";
 import { SleepMetricValue } from "./SleepMetricValue";
-import { nightClock } from "./nightFrame";
+import { nightTimeOfDay } from "./nightFrame";
 import type { NightHeartPoint } from "../useSleepNightHeart";
 import type {
   SleepNightSeries,
@@ -135,7 +135,7 @@ function nightFacts(record: TrainingHubSleepRecord, stages: SleepNightStages | n
     facts.push({
       key: "asleep",
       label: t("sleep.fact.fellAsleep"),
-      value: nightClock(onset.startLocal),
+      value: nightTimeOfDay(onset.startLocal),
       hover: latency > 0 ? t("sleep.fact.fellAsleepNote", { duration: formatSleepDurationMinutes(latency) }) : undefined
     });
   }
@@ -146,7 +146,7 @@ function nightFacts(record: TrainingHubSleepRecord, stages: SleepNightStages | n
       value: formatSleepDurationMinutes(
         stageMinutesOf({ startLocal: onset.startLocal, endLocal: course.firstDeep.startLocal })
       ),
-      hover: t("sleep.fact.toDeepNote", { time: nightClock(course.firstDeep.startLocal) })
+      hover: t("sleep.fact.toDeepNote", { time: nightTimeOfDay(course.firstDeep.startLocal) })
     });
   }
   if (course && course.longestDeep > 0) {
@@ -157,7 +157,7 @@ function nightFacts(record: TrainingHubSleepRecord, stages: SleepNightStages | n
       key: "longestDeep",
       label: t("sleep.fact.longestDeep"),
       value: formatSleepDurationMinutes(course.longestDeep),
-      hover: longest ? `${nightClock(longest.startLocal)}–${nightClock(longest.endLocal)}` : undefined
+      hover: longest ? `${nightTimeOfDay(longest.startLocal)} – ${nightTimeOfDay(longest.endLocal)}` : undefined
     });
   }
   if (course && course.firstRem) {
@@ -165,7 +165,10 @@ function nightFacts(record: TrainingHubSleepRecord, stages: SleepNightStages | n
       key: "rem",
       label: t("sleep.fact.remPeriods"),
       value: String(course.remPeriods),
-      hover: t("sleep.fact.remNote", { time: nightClock(course.firstRem.startLocal) })
+      hover: t("sleep.fact.remNote", {
+        time: nightTimeOfDay(course.firstRem.startLocal),
+        minutes: REM_PERIOD_GAP_MINUTES
+      })
     });
   }
 
@@ -176,7 +179,7 @@ function nightFacts(record: TrainingHubSleepRecord, stages: SleepNightStages | n
       ? t("sleep.fact.wakeNote", {
           duration: formatSleepDurationMinutes(awake),
           longest: formatSleepDurationMinutes(stageMinutesOf(course.longestWake)),
-          time: nightClock(course.longestWake.startLocal)
+          time: nightTimeOfDay(course.longestWake.startLocal)
         })
       : undefined;
   const overFive =

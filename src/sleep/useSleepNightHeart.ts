@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { isLastNightHappenDay } from "./sleepFreshness";
 import type { HeraclesRecordsApi } from "../heraclesrecords-api";
 import type { HeartSeriesSnapshot, McpAvailability } from "../../electron/types";
+import { shiftDay } from "../../electron/stressHeartParser";
 
 /** A minute's heart rate, placed in the night's own frame (local time written as UTC). */
 export interface NightHeartPoint {
@@ -18,12 +19,6 @@ export interface SleepNightHeartState {
   loading: boolean;
   mcpState?: McpAvailability;
   error?: string;
-}
-
-function shiftDay(day: string, offset: number): string {
-  const date = new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(4, 6)) - 1, Number(day.slice(6, 8))));
-  date.setUTCDate(date.getUTCDate() + offset);
-  return `${date.getUTCFullYear()}${String(date.getUTCMonth() + 1).padStart(2, "0")}${String(date.getUTCDate()).padStart(2, "0")}`;
 }
 
 /** A day's minutes as points: day d, minute m stands at d's midnight plus m minutes, in the night's frame. */

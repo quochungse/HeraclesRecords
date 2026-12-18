@@ -5,7 +5,7 @@ import { SleepNightList } from "./components/SleepNightList";
 import { SleepTrendChart } from "./components/SleepTrendChart";
 import { SLEEP_HISTORY_DAYS, useSleepHistory } from "./useSleepHistory";
 import { useSleepNightSeries } from "./useSleepNightSeries";
-import { useSleepNightStages } from "./useSleepNightStages";
+import { nightRecordKey, useSleepNightStages } from "./useSleepNightStages";
 import { useSleepNightHeart } from "./useSleepNightHeart";
 import { useSleepListStages } from "./useSleepListStages";
 import { isNapOnlyRecord } from "../../electron/sleepMetrics";
@@ -84,12 +84,23 @@ export function SleepDetailsView({
     refresh: refreshSeries
   } = useSleepNightSeries(api, selectedDay);
   const [stagesRefresh, setStagesRefresh] = useState(0);
-  const { stages, loading: stagesLoading } = useSleepNightStages(api, selectedDay, stagesRefresh);
+  // A refresh, or a new reading of the night from COROS, reads its stages again.
+  const { stages, loading: stagesLoading } = useSleepNightStages(
+    api,
+    selectedDay,
+    `${stagesRefresh}:${selected ? nightRecordKey(selected) : ""}`
+  );
   const stagedDays = useMemo(
     () => records.filter((record) => !isNapOnlyRecord(record)).map((record) => record.happenDay),
     [records]
   );
-  const listStages = useSleepListStages(api, stagedDays);
+  const walkedStages = useSleepListStages(api, stagedDays);
+  // The night open is read again on a refresh; its row draws what it shows.
+  const listStages = useMemo(() => {
+    const main = stages?.periods.find((period) => period.kind === "main");
+    if (!stages || !main || walkedStages.get(stages.happenDay) === main) return walkedStages;
+    return new Map(walkedStages).set(stages.happenDay, main);
+  }, [walkedStages, stages]);
   // A day of naps alone has no night to lay a heart rate over.
   const { points: heart, loading: heartLoading } = useSleepNightHeart(
     api,

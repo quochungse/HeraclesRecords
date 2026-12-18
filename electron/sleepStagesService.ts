@@ -13,6 +13,7 @@ import {
   type StressDayRow
 } from "./database";
 import { parseSleepStages } from "./sleepStagesParser";
+import { dayDate, dayKeyOf, shiftDay } from "./stressHeartParser";
 import type { McpAvailability, SleepNightStages, SleepStagePeriod } from "./types";
 
 /**
@@ -30,6 +31,13 @@ import type { McpAvailability, SleepNightStages, SleepStagePeriod } from "./type
 const STAGES_TOOL = "querySleepStages";
 
 export const UNSETTLED_STAGES_TTL_MS = 30 * 60 * 1000;
+/**
+ * A night asked for that came back with nothing to keep (last night not synced
+ * yet, a page that left it out) is not asked again for this long, unless
+ * refreshed: Overview, the widgets and the Sleep screen each read last night,
+ * and would otherwise ask COROS every time one of them looks.
+ */
+export const UNANSWERED_RETRY_MS = 5 * 60 * 1000;
 export const STAGES_RETENTION_DAYS = 400;
 /** The wake-up days one page of `querySleepStages` holds. */
 export const STAGES_PAGE_DAYS = 7;
@@ -40,6 +48,10 @@ interface Entry {
 }
 
 const memory = new Map<string, Entry>();
+/** When a night was last asked of COROS and came back with nothing kept. */
+const unanswered = new Map<string, number>();
+/** A night being asked of COROS: a second reader waits for the same answer. */
+const asking = new Map<string, Promise<SleepNightStages>>();
 let hydrated = false;
 
 export interface SleepStagesDeps {
@@ -72,18 +84,13 @@ export function createDefaultSleepStagesDeps(): SleepStagesDeps {
   };
 }
 
-function dayKey(date: Date): string {
-  return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
-}
-
 function todayKey(now: number): string {
-  return dayKey(new Date(now));
+  return dayKeyOf(new Date(now));
 }
 
-function shiftDay(day: string, offset: number): string {
-  const date = new Date(Number(day.slice(0, 4)), Number(day.slice(4, 6)) - 1, Number(day.slice(6, 8)));
-  date.setDate(date.getDate() + offset);
-  return dayKey(date);
+/** Read once its wake-up day was over: what COROS said then is final. */
+function readAfterItsDay(day: string, fetchedAt: number): boolean {
+  return fetchedAt >= dayDate(shiftDay(day, 1)).getTime();
 }
 
 function hydrate(deps: SleepStagesDeps, now: number): void {
@@ -132,14 +139,29 @@ export async function getSleepNightStages(
   }
 
   const cached = memory.get(happenDay);
+  const askedAt = unanswered.get(happenDay);
   if (
-    cached &&
     request.refresh !== true &&
-    (settled(happenDay) || now - cached.fetchedAt < UNSETTLED_STAGES_TTL_MS)
+    ((cached && (readAfterItsDay(happenDay, cached.fetchedAt) || now - cached.fetchedAt < UNSETTLED_STAGES_TTL_MS)) ||
+      (askedAt !== undefined && now - askedAt < UNANSWERED_RETRY_MS))
   ) {
     return answer("cache", deps.mcpState());
   }
 
+  const inFlight = asking.get(happenDay);
+  if (inFlight) return inFlight;
+  const asked = askCoros(happenDay, now, settled, answer, deps).finally(() => asking.delete(happenDay));
+  asking.set(happenDay, asked);
+  return asked;
+}
+
+async function askCoros(
+  happenDay: string,
+  now: number,
+  settled: (day: string) => boolean,
+  answer: (source: "cache" | "network", mcpState: McpAvailability, error?: string) => SleepNightStages,
+  deps: SleepStagesDeps
+): Promise<SleepNightStages> {
   if (!(await deps.ensureConnected())) {
     return answer("cache", deps.failureState());
   }
@@ -161,19 +183,29 @@ export async function getSleepNightStages(
   // in words the parser does not know states none. A day it leaves out is not
   // known to be empty, so nothing is kept for it and it is asked for again.
   const rows: StressDayRow[] = [];
+  let stated = false;
   for (const { happenDay: day, periods } of parseSleepStages(response)) {
     if (day < startDate || day > happenDay) continue;
+    if (day === happenDay) stated = true;
     // Nothing for last night may be a sync still to come: asked again, not kept.
     if (periods.length === 0 && !settled(day)) continue;
+    // Nor does "not available" now undo stages kept before: they outlive COROS's own.
+    if (periods.length === 0 && (memory.get(day)?.periods.length ?? 0) > 0) continue;
     memory.set(day, { periods, fetchedAt: now });
+    unanswered.delete(day);
     rows.push({ day, payload: JSON.stringify(periods), fetched_at: now });
   }
   deps.writeCache(rows);
-  return answer("network", "ready");
+  if (memory.get(happenDay)?.fetchedAt !== now) unanswered.set(happenDay, now);
+  return stated
+    ? answer("network", "ready")
+    : answer("network", "ready", `${STAGES_TOOL}: no word of ${happenDay} in COROS's answer`);
 }
 
 /** Signing out of COROS: the nights belong to the account that left. */
 export function clearSleepStagesCache(): void {
   memory.clear();
+  unanswered.clear();
+  asking.clear();
   hydrated = false;
 }

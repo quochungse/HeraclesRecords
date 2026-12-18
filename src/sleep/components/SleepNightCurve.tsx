@@ -16,8 +16,8 @@ import type { XAxisTickContentProps } from "recharts";
 import type { SleepNightSeries } from "../../../electron/types";
 import { t } from "../../i18n/core";
 import type { NightHeartPoint } from "../useSleepNightHeart";
+import { BRIDGED_HEART_MINUTES } from "../../../electron/stressHeartParser";
 import {
-  BRIDGED_HEART_MINUTES,
   NIGHT_AXIS_GAP,
   NIGHT_FRAME_LEFT,
   NIGHT_FRAME_RIGHT,

@@ -12,6 +12,10 @@ share), `heart.*`.
   block (`--- yyyyMMdd ---`) by `parseDailyHealthFigures`. "Test RHR" is the resting rate (the
   web's `testRhr`); "Sleep HR" in the `all` answer is not the day's range. A tool COROS stops
   offering is said by name ("not offered by the COROS MCP server") and the cache is shown.
+  **Only a day an answer states is written** (`dailyHealthDaysStated`: a block with a line the
+  parser reads, "No data" included); an answer that states none is a failure, and a day only
+  one metric stated keeps its old read time, so it stays due. One error in words once
+  emptied a year of days and marked them read.
 - **Today states no average.** Both screens open on today. Stress level leads with the latest
   reading; Heart rate with the resting rate (set by the night) and no Avg HR. Averages leave
   today out of every row, detail and period figure, and a trend's average stops at yesterday
@@ -22,7 +26,8 @@ share), `heart.*`.
   figures it gave before.
 - **Both lists are the Sleep screen's month** (`DAY_LIST_DAYS`); one series read covers Stress
   level's, so picking a day asks for nothing. `queryStressTimeSeries` takes at most 7 days a request; a day with no block is
-  stored empty so a settled one is not asked again.
+  stored empty so a settled one is not asked again — in an answer that is a stress series
+  (`isStressSeriesAnswer`); one in other words keeps nothing.
 - **The day's line** (`components/dayLane.tsx`, shared by `StressDayTimeline` and
   `HeartDayTimeline` on one frame, so a session sits in the same place on both screens) runs
   between the plot and the clock: asleep, in a session (outranks sleep), read, or dotted where
@@ -33,7 +38,7 @@ share), `heart.*`.
   of sixty slots, `-` none, `/` several readings — their mean — and `+seconds` an offset within
   the minute; a session's minutes are its average workout heart rate). Read for the chosen day
   only (`useHeartSeries`, `getHeartSeries`, a request a day, at most `MAX_HEART_SPAN_DAYS`), on
-  `HEART_DAY_SCALE` with the resting rate through it; a gap over `BRIDGED_MINUTES` breaks it.
+  `HEART_DAY_SCALE` with the resting rate through it; a gap over `BRIDGED_HEART_MINUTES` breaks it.
   Its "resting N" label stands beside the line where no reading crosses it, under it first
   (`restingLabel.ts`): the evening sits a few beats over resting and buried a label pinned
   over the right end.

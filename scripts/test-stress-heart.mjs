@@ -274,6 +274,34 @@ const asked = (calls) => calls.map((call) => `${call.args.metrics} ${call.args.s
   assert.equal(snapshot.mcpState, "ready");
 }
 
+// An answer in other words states no day: what was known stands, unsettled,
+// and is asked for again — never a span of empty days marked read.
+{
+  const { state, deps } = harness();
+  await service.getStressHeartDays({}, deps);
+  const words = harness();
+  words.state.dayRows = state.dayRows;
+  words.state.now = NOW + 2 * 24 * 60 * MINUTE;
+  words.deps.callTool = async (name, args) => {
+    words.state.calls.push({ name, args });
+    return "Please try again later.";
+  };
+  service.clearStressHeartCache();
+  const snapshot = await service.getStressHeartDays({}, words.deps);
+  assert.equal(snapshot.days.find((day) => day.day === dayKey(0)).restingHr, 54, "the day read before stands");
+  assert.match(snapshot.error ?? "", /queryDailyHealthData \(stress\): no day in COROS's answer/);
+  assert.equal(state.dayRows.get(dayKey(1)), undefined, "no day the answer did not state is written");
+  words.state.calls = [];
+  await service.getStressHeartDays({}, words.deps);
+  assert.ok(words.state.calls.length > 0, "and the days are asked for again");
+
+  const series = harness();
+  series.deps.callTool = async () => "Please try again later.";
+  const none = await service.getStressSeries({ fromDay: "20261110", toDay: "20261116" }, series.deps);
+  assert.equal(none.days.length, 0, "no stress series kept from an answer that is not one");
+  assert.match(none.error ?? "", /no stress series/);
+}
+
 // A server that no longer offers the tool: the cache stands, the error names it.
 {
   const { state, deps } = harness();

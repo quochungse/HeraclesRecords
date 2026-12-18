@@ -40,9 +40,10 @@ still read it, and the Canvas still hides the old placeholder overview.
   `SUPERSEDED_COROS_MCP_TOOLS`; `queryMenstruationCycles` is offered only when the COROS
   profile's sex is known female; `CLAUDE_REMOTE_READ_TOOLS` names the server's real reads
   Claude Code is offered. `narrowCorosMcpTools` hides superseded tools (while the local one is
-  offered), tools no turn can act on, and **every COROS MCP write** (`COROS_MCP_WRITE_TOOLS`),
-  which `executeChatTool` also refuses by name. A read-only run takes a `coros__` tool only
-  when its verb is `query`/`get` (`isCorosMcpRead`).
+  offered), tools no turn can act on, and **every COROS MCP write**, which `executeChatTool`
+  also refuses: a tool is a read only when its name's verb is `query`/`get` as a whole
+  camel-cased word, with no `And`/`Or` joining a second verb (`isCorosMcpRead`), so a write
+  COROS adds is refused without being listed.
 - **A new local tool must be placed** on one side of `READ_ONLY_ALLOWED_TOOLS`
   (`test:coach-analysis-guards`) and given a source in `LOCAL_CHAT_TOOL_SOURCES`
   (`chatToolSources.ts`, `test:chat-tool-sources`). The badge under an answer groups calls by

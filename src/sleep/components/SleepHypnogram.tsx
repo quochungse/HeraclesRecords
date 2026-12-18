@@ -13,6 +13,7 @@ import {
   nightX,
   type NightWindow
 } from "./nightFrame";
+import { useI18n } from "../../i18n/useI18n";
 
 interface SleepHypnogramProps {
   stages: SleepNightStages | null;
@@ -87,6 +88,7 @@ export function stageTone(stage: SleepStageName): string {
 }
 
 export function SleepHypnogram(props: SleepHypnogramProps) {
+  useI18n();
   const frameRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
 
@@ -100,12 +102,17 @@ export function SleepHypnogram(props: SleepHypnogramProps) {
   }, []);
 
   const period = props.stages?.periods.find((item) => item.kind === "main");
+  // "COROS has none" only when COROS answered so; not asked, not answered or
+  // failed is said without blaming COROS (and without main's English error).
   const message = period
     ? undefined
     : props.loading
       ? t("sleep.stages.loading")
-      : (props.stages?.error ??
-        mcpShortTextOr(props.stages?.mcpState, t("sleep.stages.none"), t("sleep.stages.none")));
+      : mcpShortTextOr(
+          props.stages?.mcpState,
+          t("sleep.stages.noneShort"),
+          props.stages && !props.stages.error ? t("sleep.stages.none") : t("sleep.stages.noneShort")
+        );
 
   return (
     <div

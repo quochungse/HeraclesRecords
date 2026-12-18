@@ -65,6 +65,12 @@ const PAGE = JSON.stringify(
   assert.deepEqual(days[1].periods.map((period) => period.kind), ["main", "nap"]);
   assert.equal(days[1].periods[1].intervals[0].startLocal, at("2026-12-17T13:10:00"));
   assert.deepEqual(days[2].periods, [], "a night not synced is stated, empty");
+
+  // A heading whose night reads as nothing states nothing: it is not an empty night.
+  const unread = parser.parseSleepStages(
+    "Sleep stages, wake-up day 2026-12-12\nMain sleep 2026-12-11 22:46 – 2026-12-12 05:58\n  22:46–05:58 light"
+  );
+  assert.deepEqual(unread, [], "a night in words the parser does not know is left out");
 }
 
 // --- The cache -------------------------------------------------------------
@@ -107,17 +113,73 @@ function harness({ tools = ["querySleepStages"], answer = () => PAGE } = {}) {
   assert.equal(before.source, "network");
   assert.ok(!state.rows.has("20261213"), "and still not kept when the page leaves it out");
 
-  // Last night with nothing yet is not kept, so it is asked again.
+  // Last night with nothing yet is not kept, so it is asked again — but not by
+  // every reader that looks in the next few minutes, unless refreshed.
   await service.getSleepNightStages({ happenDay: "20261218" }, deps);
   assert.equal(state.calls.at(-1).args.endDate, "20261218");
   assert.ok(!state.rows.has("20261218"), "last night with no stages is not kept");
   await service.getSleepNightStages({ happenDay: "20261218" }, deps);
-  assert.equal(state.calls.length, 4, "and asked again");
+  assert.equal(state.calls.length, 3, "not asked again at once");
+  await service.getSleepNightStages({ happenDay: "20261218", refresh: true }, deps);
+  assert.equal(state.calls.length, 4, "a refresh asks again");
+  state.now = NOW + service.UNANSWERED_RETRY_MS;
+  await service.getSleepNightStages({ happenDay: "20261218" }, deps);
+  assert.equal(state.calls.length, 5, "and so does a reader after a while");
 
   // A settled night is never asked again, even past the TTL.
   state.now = NOW + service.UNSETTLED_STAGES_TTL_MS * 4;
   await service.getSleepNightStages({ happenDay: "20261216" }, deps);
-  assert.equal(state.calls.length, 4);
+  assert.equal(state.calls.length, 5);
+}
+
+{
+  // A night COROS no longer has keeps the stages read before; a night the
+  // answer does not mention says so; a night read on its own wake-up day is
+  // read again the next day, however settled the day looks by then.
+  service.clearSleepStagesCache();
+  const { state, deps } = harness();
+  await service.getSleepNightStages({ happenDay: "20261216" }, deps);
+  const gone = harness({ answer: () => "Sleep detail is not available for wake-up day 2026-12-16." });
+  gone.state.rows = state.rows;
+  const kept = await service.getSleepNightStages({ happenDay: "20261216", refresh: true }, gone.deps);
+  assert.equal(kept.periods.length, 1, "not available does not undo stages kept");
+  assert.equal(state.rows.get("20261216").payload.includes("rem"), true);
+
+  service.clearSleepStagesCache();
+  const quiet = harness({ answer: () => "Sleep stages, wake-up day 2026-12-15\nSleep detail is not available for wake-up day 2026-12-15." });
+  const unsaid = await service.getSleepNightStages({ happenDay: "20261216" }, quiet.deps);
+  assert.match(unsaid.error ?? "", /no word of 20261216/, "a night the answer leaves out is not an empty night");
+
+  service.clearSleepStagesCache();
+  const early = harness();
+  early.state.now = new Date(2026, 11, 16, 7, 0).getTime();
+  await service.getSleepNightStages({ happenDay: "20261216" }, early.deps);
+  early.state.now = new Date(2026, 11, 16, 7, 10).getTime();
+  await service.getSleepNightStages({ happenDay: "20261216" }, early.deps);
+  assert.equal(early.state.calls.length, 1, "within the TTL on its own day");
+  early.state.now = new Date(2026, 11, 17, 9, 0).getTime();
+  await service.getSleepNightStages({ happenDay: "20261216" }, early.deps);
+  assert.equal(early.state.calls.length, 2, "read on its own day, asked again once the day is over");
+  early.state.now = new Date(2026, 11, 20, 9, 0).getTime();
+  await service.getSleepNightStages({ happenDay: "20261216" }, early.deps);
+  assert.equal(early.state.calls.length, 2, "then final");
+}
+
+{
+  // Readers asking at once share one request.
+  service.clearSleepStagesCache();
+  let release;
+  const gate = new Promise((resolve) => (release = resolve));
+  const { state, deps } = harness({ answer: async () => (await gate, PAGE) });
+  const both = Promise.all([
+    service.getSleepNightStages({ happenDay: "20261216" }, deps),
+    service.getSleepNightStages({ happenDay: "20261216" }, deps)
+  ]);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  release();
+  const [left, right] = await both;
+  assert.equal(state.calls.length, 1, "one request for two readers");
+  assert.deepEqual(left, right);
 }
 
 {
@@ -135,6 +197,7 @@ function harness({ tools = ["querySleepStages"], answer = () => PAGE } = {}) {
   const garbled = harness({ answer: () => "Rate limit exceeded, try again later." });
   await service.getSleepNightStages({ happenDay: "20261212" }, garbled.deps);
   assert.equal(garbled.state.rows.size, 0, "an answer that states no night keeps none");
+  garbled.state.now = NOW + service.UNANSWERED_RETRY_MS;
   await service.getSleepNightStages({ happenDay: "20261212" }, garbled.deps);
   assert.equal(garbled.state.calls.length, 2, "so the night is asked for again");
 }

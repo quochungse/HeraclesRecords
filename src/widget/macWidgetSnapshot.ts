@@ -56,7 +56,7 @@ import { pickLastNightSleep } from "../sleep/sleepFreshness";
 import { formatSleepNightDates } from "../sleep/sleepNightDates";
 import { sleepScoreLabel, sleepScoreTone } from "../sleep/sleepScore";
 import { drawableStages } from "../sleep/sleepStages";
-import { nightTickLetters } from "../sleep/nightTicks";
+import { faceOfPeriod, faceOfRecord, nightTickLetters } from "../sleep/nightTicks";
 import {
   filterUpcomingWorkoutsFromToday,
   formatDistanceMeters,
@@ -325,12 +325,10 @@ function readiness(input: MacWidgetInput): MacWidgetReadiness {
 /** Deep first, as a night is read (Overview's stage list reads the same way). */
 const STAGE_ORDER = ["deep", "light", "rem", "awake"];
 
-/** Twelve hours: the face goes round once. */
-const FACE_MINUTES = 720;
-
 /**
- * The main sleep for the face: its stages where they have been read for this
- * night, else the record's own window, else nothing.
+ * The main sleep for the face, placed as Overview's face places it: its stages
+ * where they have been read for this night, else the record's own window, else
+ * nothing.
  */
 function sleepNight(record: TrainingHubSleepRecord, stages: SleepNightStages | undefined): MacWidgetSleepNight | undefined {
   const period =
@@ -338,19 +336,11 @@ function sleepNight(record: TrainingHubSleepRecord, stages: SleepNightStages | u
       ? stages.periods.find((candidate) => candidate.kind === "main" && candidate.intervals.length > 0)
       : undefined;
   if (period) {
-    return {
-      start: Math.floor(period.startLocal / 60_000) % 1440,
-      minutes: Math.min(FACE_MINUTES, Math.round((period.endLocal - period.startLocal) / 60_000)),
-      ticks: nightTickLetters(period, FACE_MINUTES)
-    };
+    const face = faceOfPeriod(period);
+    return { start: face.startMinute, minutes: face.minutes, ticks: nightTickLetters(period) };
   }
-  const clock = record.sleepStart ? /^(\d{1,2}):(\d{2})$/.exec(record.sleepStart) : null;
-  const minutes = record.windowMinutes;
-  if (!clock || minutes === undefined || !Number.isFinite(minutes) || minutes <= 0) return undefined;
-  return {
-    start: Number(clock[1]) * 60 + Number(clock[2]),
-    minutes: Math.min(FACE_MINUTES, Math.round(minutes))
-  };
+  const face = faceOfRecord(record);
+  return face ? { start: face.startMinute, minutes: face.minutes } : undefined;
 }
 
 /** A day's words: "Today", "Tomorrow", else its weekday; with its weekday and date. */

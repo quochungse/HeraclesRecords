@@ -11,6 +11,7 @@ import type { HeraclesRecordsApi } from "../heraclesrecords-api";
 import { useI18n } from "../i18n/useI18n";
 import { isNapOnlyRecord } from "../../electron/sleepMetrics";
 import { pickLastNightSleep } from "../sleep/sleepFreshness";
+import { nightRecordKey } from "../sleep/useSleepNightStages";
 import { useLoadSource } from "../training/loadSource";
 import { readStoredSportColors, sportColorCategory } from "../training/sportColors";
 import type { TrainingHubLoadStatus, TrainingHubSnapshot } from "../training/types";
@@ -156,25 +157,40 @@ export function MacWidgetPublisher({
   }, [api, placed, newestStrength]);
 
   // Last night's stages, for the Sleep widgets' face: read from the Sleep screen's cache (Overview
-  // has usually asked already) once a widget is placed, and read again whenever Overview's reading
-  // changes or the window comes to the front — a night read half-synced is not kept all day. Main
-  // asks COROS again only for a night not yet settled, past its time-to-live.
+  // has usually asked already) once a widget is placed, and again when the window comes to the
+  // front. A new reading of the night's record (a sync landing more of it) reads them past the
+  // caches — a night read half-synced is not kept all day. The snapshot's other changes ask
+  // nothing: a load rebuilds it several times over, and each asked COROS again while last night
+  // had no stages yet.
   const lastNight = pickLastNightSleep(snapshot?.sleep);
   const stagedDay = lastNight && !isNapOnlyRecord(lastNight) ? lastNight.happenDay : undefined;
+  const nightKey = lastNight && stagedDay !== undefined ? nightRecordKey(lastNight) : undefined;
+  const nightKeyRead = useRef<string | undefined>(undefined);
   const [lastNightStages, setLastNightStages] = useState<SleepNightStages>();
   useEffect(() => {
-    if (!api || !placed || stagedDay === undefined) return;
+    if (!api || !placed || stagedDay === undefined || nightKey === undefined) return;
+    const before = nightKeyRead.current;
+    const refresh = before !== undefined && before !== nightKey && before.startsWith(`${stagedDay}|`);
+    nightKeyRead.current = nightKey;
     let live = true;
-    api.getSleepNightStages({ happenDay: stagedDay }).then(
+    api.getSleepNightStages({ happenDay: stagedDay, ...(refresh ? { refresh: true } : {}) }).then(
       (stages) => {
-        if (live && stages.happenDay === stagedDay) setLastNightStages(stages);
+        if (!live || stages.happenDay !== stagedDay) return;
+        // The same answer again (a focus within the cache's life) rebuilds no snapshot.
+        setLastNightStages((held) =>
+          held?.happenDay === stages.happenDay &&
+          held.fetchedAt === stages.fetchedAt &&
+          held.periods.length === stages.periods.length
+            ? held
+            : stages
+        );
       },
       () => undefined
     );
     return () => {
       live = false;
     };
-  }, [api, placed, stagedDay, snapshot, focusCount]);
+  }, [api, placed, stagedDay, nightKey, focusCount]);
 
   useEffect(() => {
     const onFocus = () => setFocusCount((count) => count + 1);

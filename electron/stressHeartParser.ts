@@ -175,6 +175,17 @@ function dailyHealthBlocks(response: string): Map<string, string> {
   return blocks;
 }
 
+/**
+ * The days a `queryDailyHealthData` answer speaks of: a `--- yyyyMMdd ---`
+ * block holding a line this parser reads, figures or "No data". An answer in
+ * other words (an error, a format not seen) states no day, and a day it does
+ * not state is not known to be empty.
+ */
+export function dailyHealthDaysStated(response: string): Set<string> {
+  const known = /^\s*(?:Average Stress|Relaxed|Low|Medium|High|Heart Rate|Test RHR)\s*:/im;
+  return new Set([...dailyHealthBlocks(response)].filter(([, block]) => known.test(block)).map(([day]) => day));
+}
+
 /** What `queryDailyHealthData` says about one day's stress and heart rate. */
 export type DailyHealthFigures = Pick<
   StressHeartDay,
@@ -236,6 +247,11 @@ export function parseDailyHealthFigures(response: string): Map<string, DailyHeal
  * negative reading is COROS saying it could not measure. `stressHrv` and
  * `stressHr` are always 0 (probed over 7 days), so only `stress` is read.
  */
+/** Whether a `queryStressTimeSeries` answer is one: its heading, or a day's block. */
+export function isStressSeriesAnswer(response: string): boolean {
+  return /^\s*Stress Time Series\b/im.test(unwrap(response)) || dayBlocks(response).size > 0;
+}
+
 export function parseStressDaySeries(response: string): StressDaySeries[] {
   const out: StressDaySeries[] = [];
   const point = /timestamp=(\d+),\s*timezone=(-?\d+),\s*stress=(-?\d+(?:\.\d+)?)/gi;
@@ -264,6 +280,13 @@ export function parseStressDaySeries(response: string): StressDaySeries[] {
 
 /** How many one-minute slots a day of heart rate has. */
 export const HEART_MINUTES_PER_DAY = 24 * 60;
+
+/**
+ * A gap between minute readings longer than this breaks a drawn heart-rate
+ * line rather than bridging it: the Heart rate screen's day and the Sleep
+ * screen's night draw the same readings by the same rule.
+ */
+export const BRIDGED_HEART_MINUTES = 3;
 
 /** A day with no reading yet: every minute `null`. */
 export function emptyHeartMinutes(): Array<number | null> {

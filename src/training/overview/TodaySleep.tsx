@@ -6,7 +6,7 @@ import { pickLastNightSleep } from "../../sleep/sleepFreshness";
 import { formatSleepNightDates } from "../../sleep/sleepNightDates";
 import { sleepScoreLabel, sleepScoreTone } from "../../sleep/sleepScore";
 import { drawableStages } from "../../sleep/sleepStages";
-import { useSleepNightStages } from "../../sleep/useSleepNightStages";
+import { nightRecordKey, useSleepNightStages } from "../../sleep/useSleepNightStages";
 import type { HeraclesRecordsApi } from "../../heraclesrecords-api";
 import { SleepClock } from "./SleepClock";
 import { MCP_SLEEP_SUBJECT, mcpTextOr } from "../../mcp/mcpNotice";
@@ -91,9 +91,9 @@ export function TodaySleep({
   connecting?: boolean;
   refreshing?: boolean;
   /**
-   * The athlete's own refresh is in flight. Only its end asks COROS for the
-   * night's stages again: the first snapshot arriving is not a refresh, and
-   * main already asks again for a night still settling.
+   * The athlete's own refresh is in flight. Its end asks COROS for the night's
+   * stages again, as does a new reading of the night's record; the first
+   * snapshot arriving is neither.
    */
   refreshRequested?: boolean;
   onOpenDetails?: () => void;
@@ -131,10 +131,11 @@ export function TodaySleep({
     if (wasRequested.current && !refreshRequested) setStagesRefresh((count) => count + 1);
     wasRequested.current = refreshRequested;
   }, [refreshRequested]);
+  // So does a new reading of the night (a sync landing more of it), however it arrived.
   const { stages } = useSleepNightStages(
     api,
     night && !napOnly ? night.happenDay : null,
-    stagesRefresh
+    `${stagesRefresh}:${night ? nightRecordKey(night) : ""}`
   );
   const mainPeriod =
     stages && night && stages.happenDay === night.happenDay

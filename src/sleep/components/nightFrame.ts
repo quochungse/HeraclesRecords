@@ -1,4 +1,5 @@
 import type { SleepNightSeries, SleepNightStages } from "../../../electron/types";
+import { formatClockOfDay } from "../../training/formatters";
 
 /**
  * The night's horizontal frame, shared by the stages above and the HRV and
@@ -23,10 +24,21 @@ export interface NightWindow {
   end: number;
 }
 
-/** Points are in the athlete's own frame, so the clock is read off them as UTC. */
+/**
+ * Points are in the athlete's own frame, so the clock is read off them as UTC.
+ * A chart's readout (a cursor, a lane's stretch, the Overview face's hand) is
+ * the 24-hour clock its axis counts in; words beside the record's own window
+ * (the night's facts) take the app's clock (`nightTimeOfDay`).
+ */
 export function nightClock(localAt: number): string {
   const date = new Date(localAt);
   return `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
+}
+
+/** A moment of the night as the app writes a time of day, as the record's window is written. */
+export function nightTimeOfDay(localAt: number): string {
+  const date = new Date(localAt);
+  return formatClockOfDay(date.getUTCHours(), date.getUTCMinutes());
 }
 
 /** Every whole hour inside the window: the night's clock, not the chart library's picks. */
@@ -90,11 +102,9 @@ export function nightWindowOf(
 export const NEAREST_TOLERANCE_MS = 8 * 60 * 1000;
 
 /**
- * A heart-rate gap longer than this breaks the curve rather than bridging it,
- * as on the day's heart curve; the readout reaches no further than a minute
- * past it.
+ * How far from a reading the readout still names it: a minute past the gap
+ * the curve bridges (`BRIDGED_HEART_MINUTES`).
  */
-export const BRIDGED_HEART_MINUTES = 3;
 export const HEART_TOLERANCE_MS = 2 * 60 * 1000;
 
 /**

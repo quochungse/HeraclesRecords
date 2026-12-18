@@ -63,10 +63,15 @@ export interface ParsedSleepStageDay {
   periods: SleepStagePeriod[];
 }
 
-/** Every wake-up day the page states, with or without stages, oldest first. */
+/**
+ * Every wake-up day the page states, oldest first: with its stages, or empty
+ * where COROS says "not available". A heading whose periods read as nothing
+ * (words this parser does not know) states nothing, so it is left out.
+ */
 export function parseSleepStages(response: string): ParsedSleepStageDay[] {
   const text = unwrap(response);
   const days = new Map<string, SleepStagePeriod[]>();
+  const notAvailable = new Set<string>();
   let current: SleepStagePeriod[] | undefined;
   let period: SleepStagePeriod | undefined;
   let dayStart = 0;
@@ -84,6 +89,7 @@ export function parseSleepStages(response: string): ParsedSleepStageDay[] {
     const missing = /not available for wake-up day (\d{4})-(\d{2})-(\d{2})/.exec(line);
     if (missing) {
       const key = `${missing[1]}${missing[2]}${missing[3]}`;
+      notAvailable.add(key);
       if (!days.has(key)) days.set(key, []);
       current = undefined;
       period = undefined;
@@ -143,5 +149,6 @@ export function parseSleepStages(response: string): ParsedSleepStageDay[] {
           left.kind === right.kind ? left.startLocal - right.startLocal : left.kind === "main" ? -1 : 1
         )
     }))
+    .filter((day) => day.periods.length > 0 || notAvailable.has(day.happenDay))
     .sort((left, right) => left.happenDay.localeCompare(right.happenDay));
 }

@@ -259,7 +259,11 @@ function formatSleepClock(value?: string): string | undefined {
   if (hours > 23 || minutes > 59) {
     return undefined;
   }
+  return formatClockOfDay(hours, minutes);
+}
 
+/** A time of day as the app's words write it: "11:26 PM" in English, the language's own clock otherwise. */
+export function formatClockOfDay(hours: number, minutes: number): string {
   // Every other language writes the clock its own way (23:26, 午後11:26);
   // English keeps its own spelling, which the suites hold to the character.
   if (getLocale() !== "en") {

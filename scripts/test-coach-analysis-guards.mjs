@@ -108,6 +108,13 @@ assert.deepEqual(
   ["coros__get__training__load"]
 );
 
+// A read's verb is a whole word with no second verb joined to it.
+assert.deepEqual(
+  namesOf(applyChatToolPolicy(named("coros__getOrCreateWorkout", "coros__queryAndSave", "coros__querying", "coros__queryEvoLab"), "read-only")),
+  ["coros__queryEvoLab"],
+  "getOrCreate…, queryAndSave… and a verb with no word after it are not reads"
+);
+
 // Empty and already-clean inputs are handled.
 assert.deepEqual(applyChatToolPolicy([], "read-only"), []);
 

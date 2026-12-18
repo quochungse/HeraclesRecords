@@ -406,8 +406,9 @@ async function main() {
     "the window line says the time in bed"
   );
 
-  // The facts under the night, read off its stages: asleep at 22:05 (five
-  // minutes awake first), deep 35 minutes later for 40, one REM period.
+  // The facts under the night, read off its stages: asleep at 10:05 PM (five
+  // minutes awake first), deep 35 minutes later for 40, one REM period. Their
+  // times are written as the night's window above them is, not as a chart's.
   const fact = async (label) => {
     const tile = await tileNamed(label);
     assert.ok(tile, `a "${label}" fact`);
@@ -415,11 +416,11 @@ async function main() {
   };
   assert.deepEqual(await fact("Fell asleep"), {
     label: "Fell asleep",
-    value: "22:05",
+    value: "10:05 PM",
     note: "5m after going to bed"
   });
-  assert.deepEqual(await fact("Time to deep"), { label: "Time to deep", value: "35m", note: "Deep from 22:40" });
-  assert.deepEqual(await fact("Longest deep"), { label: "Longest deep", value: "40m", note: "22:40–23:20" });
+  assert.deepEqual(await fact("Time to deep"), { label: "Time to deep", value: "35m", note: "Deep from 10:40 PM" });
+  assert.deepEqual(await fact("Longest deep"), { label: "Longest deep", value: "40m", note: "10:40 PM – 11:20 PM" });
   assert.equal((await fact("REM periods")).value, "1");
   assert.equal((await fact("Wake-ups > 5m")).value, "0", "no wake-up after falling asleep");
   assert.equal((await fact("Efficiency")).value, "93%");
@@ -622,6 +623,24 @@ async function main() {
   // A night with no naps names none.
   await selectNight(DAYS[0]);
   assert.equal(await tileNamed("Naps"), null);
+
+  // Stages nobody could ask for are not stages COROS lacks: the box names the
+  // cause, never "COROS has no sleep stages" beside "not connected".
+  await harness("mount", "SleepDetailsView", { width: 1000 }, {
+    getSleepHistory: SNAPSHOT,
+    getSleepNightSeries: "__pending",
+    getSleepNightStages: { happenDay: DAYS[0], periods: [], source: "cache", mcpState: "disconnected" },
+    getHeartSeries: HEART
+  });
+  await waitFor(
+    async () => /No sleep stages\./.test((await js("document.querySelector('.sleep-hypnogram')?.textContent ?? ''")) ?? ""),
+    "the stages box says none, neutrally"
+  );
+  assert.doesNotMatch(
+    await js("document.querySelector('.sleep-hypnogram').textContent"),
+    /COROS has no sleep stages/,
+    "a disconnected server is not COROS having none"
+  );
 
   const errors = await harness("consoleErrors");
   assert.deepEqual(errors, [], `the screen logged: ${errors.join(" | ")}`);

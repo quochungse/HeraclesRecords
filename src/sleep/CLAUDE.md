@@ -22,7 +22,7 @@ Nights from the COROS MCP server (`electron/sleepDataService.ts`, `sleepHistoryS
   `sleepStagesParser.ts`, `sleep_night_stages`, `derived`): `querySleepStages` (COROS MCP of
   2026-12-17) answers interval by interval and keeps months (2026-08-01 answered on
   2026-12-18), unlike the HRV and stress samples' week, so a night's series row could not carry
-  them. A page holds seven wake-up days, so a night asked for brings the six before it; only the nights the page states (stages, or "not available") are kept, since a page may hold fewer and an answer in other words states none. An
+  them. A page holds seven wake-up days, so a night asked for brings the six before it; only the nights the page states (stages, or "not available") are kept, since a page may hold fewer and an answer in other words states none (a heading whose night does not parse states nothing; the asked night unstated is an `error`). "Not available" never replaces stages kept: they outlive COROS's own. A night read after its wake-up day is final; one read on it is asked again past `UNSETTLED_STAGES_TTL_MS`. Overview, the widgets and the screen all read last night, so readers asking at once share one request, and a night asked and not answered is not asked again for `UNANSWERED_RETRY_MS` unless refreshed. An
   interval names only its clock: it is placed on its period's first day and moves on past
   midnight. COROS lists stages of no length ("0s"), left out. `npm run test:sleep-stages`.
 - **The stages and the HRV and heart-rate curve are two charts on one clock**

@@ -1936,12 +1936,14 @@ const READ_NOTE_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 function isNotedRead(name: string): boolean {
+  const remote = splitToolName(name);
+  if (remote) return remote.serverId === "coros" && isCorosMcpRead(remote.toolName);
   return (
     isChatActivityTool(name) ||
     isChatAnalyticsTool(name) ||
     isChatSleepTool(name) ||
     READ_NOTE_TOOLS.has(name) ||
-    isCorosMcpRead(name)
+    name.startsWith("get_")
   );
 }
 
@@ -3272,7 +3274,9 @@ const UNUSABLE_COROS_MCP_TOOLS: ReadonlySet<string> = new Set([
  * first seven cost ~160k characters, some 40k tokens, on every request round.
  */
 function isCorosMcpRead(toolName: string): boolean {
-  return /^(?:query|get)/.test(toolName);
+  // The verb is a whole word of the name (`queryX`, `get_x`), and no second
+  // verb is joined to it: `getOrCreate…` and `queryAndSave…` are not reads.
+  return /^(?:query|get)(?:[A-Z]|_+[a-z])/.test(toolName) && !/(?:And|Or)[A-Z]|_(?:and|or)_/.test(toolName);
 }
 
 /**

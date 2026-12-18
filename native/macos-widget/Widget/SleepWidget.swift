@@ -132,7 +132,8 @@ struct SleepFace: View {
           guard let night = sleep.night else { return }
           let angle = { (tick: Int) in Double((night.start + tick * 2 + 1) % 720) / 720 * 2 * .pi }
           if night.ticks == nil {
-            for tick in 0..<(night.minutes / 2) { radial(88, 95, angle(tick), palette.sub, 1.1) }
+            // A tick per two minutes begun, as the app counts them (an odd minute keeps its tick).
+            for tick in 0..<((night.minutes + 1) / 2) { radial(88, 95, angle(tick), palette.sub, 1.1) }
           } else {
             for (tick, stage) in night.stages.enumerated() {
               guard let stage, let reach = Self.reach[stage] else { continue }

@@ -18,10 +18,12 @@ import {
   type StressDayRow
 } from "./database";
 import {
+  dailyHealthDaysStated,
   dayDate,
   dayKeyOf,
   daysBetween,
   emptyStressSlots,
+  isStressSeriesAnswer,
   parseDailyHealthFigures,
   parseHeartDaySeries,
   parseStressDaySeries,
@@ -165,16 +167,24 @@ function isFresh(day: string, fetchedAt: number, now: number): boolean {
   return isSettled(day, fetchedAt) || now - fetchedAt < UNSETTLED_TTL_MS;
 }
 
+/** Tasks run one after another, each after the last has settled. */
+function queue(): <T>(task: () => Promise<T>) => Promise<T> {
+  let last: Promise<unknown> = Promise.resolve();
+  return (task) => {
+    const run = last.then(task, task);
+    last = run.catch(() => undefined);
+    return run;
+  };
+}
+
 /**
  * One fill at a time. The screen asks for a day's series and for the weeks
- * around it at once; run side by side, both would ask COROS for today.
+ * around it at once; run side by side, both would ask COROS for today. The
+ * heart rate a minute is another tool and cache, so it waits on its own
+ * reads only, not behind a year of days.
  */
-let queue: Promise<unknown> = Promise.resolve();
-function serial<T>(task: () => Promise<T>): Promise<T> {
-  const run = queue.then(task, task);
-  queue = run.catch(() => undefined);
-  return run;
-}
+const serial = queue();
+const serialHeart = queue();
 
 function message(caught: unknown): string {
   return caught instanceof Error ? caught.message : String(caught);
@@ -280,11 +290,20 @@ export function getStressHeartDays(
     const span = daysBetween(from, today);
     const failures: string[] = [];
 
-    async function ask(metrics: "stress" | "heartRate"): Promise<Map<string, DailyHealthFigures> | undefined> {
+    interface Answer {
+      figures: Map<string, DailyHealthFigures>;
+      stated: Set<string>;
+    }
+    async function ask(metrics: "stress" | "heartRate"): Promise<Answer | undefined> {
       try {
-        return parseDailyHealthFigures(
-          await deps.callTool(DAILY_HEALTH_TOOL, { metrics, startDate: span[0], endDate: today })
-        );
+        const response = await deps.callTool(DAILY_HEALTH_TOOL, { metrics, startDate: span[0], endDate: today });
+        const stated = dailyHealthDaysStated(response);
+        // An answer that states no day (an error in words) is a failure, not a span of empty days.
+        if (stated.size === 0) {
+          failures.push(`${DAILY_HEALTH_TOOL} (${metrics}): no day in COROS's answer`);
+          return undefined;
+        }
+        return { figures: parseDailyHealthFigures(response), stated };
       } catch (caught) {
         failures.push(`${DAILY_HEALTH_TOOL} (${metrics}): ${message(caught)}`);
         return undefined;
@@ -307,15 +326,22 @@ export function getStressHeartDays(
     const firstKnown = [...dayCache.values()]
       .filter((entry) => hasFigures(entry.value))
       .map((entry) => entry.value.day)
-      .concat([...(levels?.keys() ?? []), ...(heart?.keys() ?? [])])
+      .concat([...(levels?.figures.keys() ?? []), ...(heart?.figures.keys() ?? [])])
       .sort()[0];
     const rows: StressDayRow[] = [];
 
     for (const day of span) {
-      const previous = dayCache.get(day)?.value;
-      // A tool that failed keeps what was known; one that answered is the truth.
-      const stress = levels ? levels.get(day) : previous;
-      const rates = heart ? heart.get(day) : previous;
+      const held = dayCache.get(day);
+      const previous = held?.value;
+      // A metric that failed, or left the day out, keeps what was known; one
+      // that states the day is the truth. A day neither states stays as it was.
+      const stressStated = levels?.stated.has(day) === true;
+      const heartStated = heart?.stated.has(day) === true;
+      if (!stressStated && !heartStated) {
+        continue;
+      }
+      const stress = stressStated ? levels!.figures.get(day) : previous;
+      const rates = heartStated ? heart!.figures.get(day) : previous;
       const next: StressHeartDay = {
         day,
         stressAvg: stress?.stressAvg,
@@ -330,8 +356,10 @@ export function getStressHeartDays(
         continue;
       }
 
-      dayCache.set(day, { value: next, fetchedAt: now });
-      rows.push({ day, payload: JSON.stringify(next), fetched_at: now });
+      // Read now only when both metrics stated it; otherwise it stays due.
+      const fetchedAt = stressStated && heartStated ? now : (held?.fetchedAt ?? 0);
+      dayCache.set(day, { value: next, fetchedAt });
+      rows.push({ day, payload: JSON.stringify(next), fetched_at: fetchedAt });
     }
 
     deps.writeDays(rows);
@@ -432,6 +460,10 @@ export function getStressSeries(
           startDate: days[0],
           endDate: days[days.length - 1]
         });
+        if (!isStressSeriesAnswer(response)) {
+          failures.push(`${SERIES_TOOL}: no stress series in COROS's answer`);
+          continue;
+        }
         const parsed = new Map(parseStressDaySeries(response).map((series) => [series.day, series]));
         for (const day of days) {
           // A day COROS sent no block for had no reading: kept as that, so it
@@ -479,7 +511,7 @@ export function getHeartSeries(
   request: StressSeriesRequest,
   deps: StressHeartDeps = createDefaultStressHeartDeps()
 ): Promise<HeartSeriesSnapshot> {
-  return serial(async () => {
+  return serialHeart(async () => {
     const now = deps.now();
     hydrateHeart(deps, now);
 

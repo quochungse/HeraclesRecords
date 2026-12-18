@@ -2,10 +2,22 @@ import { memo, useMemo, useState, type PointerEvent } from "react";
 import type { SleepStageName, SleepStagePeriod, TrainingHubSleepRecord } from "../../../electron/types";
 import { stageName, stageTone } from "../../sleep/components/SleepHypnogram";
 import { nightClock } from "../../sleep/components/nightFrame";
-import { stretchOfTick, TICK_MINUTES, type NightStretch } from "../../sleep/nightTicks";
+import {
+  faceOfPeriod,
+  faceOfRecord,
+  FACE_MINUTES,
+  periodStretches,
+  stretchOfTick,
+  tickStage,
+  TICK_MINUTES,
+  type FaceNight,
+  type NightStretch,
+  type TickStage
+} from "../../sleep/nightTicks";
 import { sleepScoreLabel, sleepScoreTone } from "../../sleep/sleepScore";
 import { formatSleepClockRange, formatSleepDurationMinutes } from "../formatters";
 import { getIntlLocale, t } from "../../i18n/core";
+import { useI18n } from "../../i18n/useI18n";
 
 /**
  * Last night on a twelve-hour watch face: the night is the stretch of the dial
@@ -29,15 +41,13 @@ import { getIntlLocale, t } from "../../i18n/core";
 const SIZE = 220;
 const C = SIZE / 2;
 const RIM = 95;
-const FACE_MINUTES = 720;
 const QUARTERS = [12, 3, 6, 9];
 /** How far a stage's tick reaches in from the rim. */
-const REACH: Record<"awake" | "rem" | "light" | "deep", number> = { awake: 6, rem: 14, light: 22, deep: 31 };
+const REACH: Record<TickStage, number> = { awake: 6, rem: 14, light: 22, deep: 31 };
 /** A pointer nearer the middle than this reads nothing: that is where the words are. */
 const READ_FROM = 28;
 
 const MINUTE_MS = 60_000;
-const DAY_MINUTES = 1440;
 
 function point(radius: number, angle: number): [number, number] {
   return [C + radius * Math.sin(angle), C - radius * Math.cos(angle)];
@@ -57,51 +67,23 @@ function Radial({ from, to, angle, className }: { from: number; to: number; angl
   return <line className={className} x1={round(x1)} y1={round(y1)} x2={round(x2)} y2={round(y2)} />;
 }
 
-/** A stretch in minutes from the night's start (`NightStretch`), with its own clock. */
-interface Stretch extends NightStretch {
-  startLocal: number;
-  endLocal: number;
-}
-
-interface Night {
-  /** The night's start as a minute of its day. */
-  startMinute: number;
-  minutes: number;
-  stretches: Stretch[];
+interface Night extends FaceNight {
+  stretches: NightStretch[];
 }
 
 function nightOfPeriod(period: SleepStagePeriod): Night {
-  const startMinute = Math.floor(period.startLocal / MINUTE_MS) % DAY_MINUTES;
-  const minutes = Math.min(FACE_MINUTES, Math.round((period.endLocal - period.startLocal) / MINUTE_MS));
-  const stretches = period.intervals
-    .map((interval) => ({
-      stage: interval.stage,
-      from: (interval.startLocal - period.startLocal) / MINUTE_MS,
-      to: (interval.endLocal - period.startLocal) / MINUTE_MS,
-      startLocal: interval.startLocal,
-      endLocal: interval.endLocal
-    }))
-    .filter((stretch) => stretch.to > stretch.from && stretch.from < minutes);
-  return { startMinute, minutes, stretches };
-}
-
-function minuteOfClock(clock: string | undefined): number | undefined {
-  const match = clock ? /^(\d{1,2}):(\d{2})/.exec(clock) : null;
-  return match ? Number(match[1]) * 60 + Number(match[2]) : undefined;
+  const face = faceOfPeriod(period);
+  return { ...face, stretches: periodStretches(period).filter((stretch) => stretch.from < face.minutes) };
 }
 
 /** The record's own window, for a night drawn without its stages. */
 function nightOfRecord(record: TrainingHubSleepRecord): Night | undefined {
-  const startMinute = minuteOfClock(record.sleepStart);
-  const minutes = record.windowMinutes;
-  if (startMinute === undefined || minutes === undefined || !Number.isFinite(minutes) || minutes <= 0) {
-    return undefined;
-  }
-  return { startMinute, minutes: Math.min(FACE_MINUTES, Math.round(minutes)), stretches: [] };
+  const face = faceOfRecord(record);
+  return face ? { ...face, stretches: [] } : undefined;
 }
 
 function reachOf(stage: SleepStageName): number {
-  return REACH[stageTone(stage) as keyof typeof REACH];
+  return REACH[tickStage(stage)];
 }
 
 /**
@@ -206,6 +188,7 @@ export function SleepClock({
   /** The night's main sleep, stage by stage; absent while on its way or when COROS has none. */
   period?: SleepStagePeriod;
 }) {
+  useI18n();
   const staged = useMemo(() => (period && period.intervals.length > 0 ? nightOfPeriod(period) : undefined), [period]);
   const plain = useMemo(() => (staged ? undefined : nightOfRecord(record)), [staged, record]);
   const [reading, setReading] = useState<Reading | null>(null);

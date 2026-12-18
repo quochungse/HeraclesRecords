@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
-import { HEART_MINUTES_PER_DAY } from "../../../electron/stressHeartParser";
+import { BRIDGED_HEART_MINUTES, HEART_MINUTES_PER_DAY } from "../../../electron/stressHeartParser";
 import type { HeartDaySeries } from "../../../electron/types";
 import { useI18n } from "../../i18n/useI18n";
 import { HEART_DAY_SCALE, clockOf, lastHeartMinute, type LanePiece, type LaneSession } from "../stressHeartModel";
@@ -28,8 +28,6 @@ interface HeartDayTimelineProps {
   live: boolean;
 }
 
-/** A gap longer than this between readings breaks the curve rather than bridging it. */
-const BRIDGED_MINUTES = 3;
 
 interface Hover {
   x: number;
@@ -86,14 +84,14 @@ export function HeartDayTimeline({ series, resting, sleep, sessions, live }: Hea
   const drawing = useMemo(() => {
     if (width === 0) return null;
     const minutes = series?.minutes ?? [];
-    // The curve as runs of readings no further apart than `BRIDGED_MINUTES`.
+    // The curve as runs of readings no further apart than `BRIDGED_HEART_MINUTES`.
     const paths: string[] = [];
     let path = "";
     let previous = -Infinity;
     minutes.forEach((value, minute) => {
       if (value === null) return;
       const point = `${x(minute + 0.5).toFixed(1)},${y(value).toFixed(1)}`; // i18n-ignore: SVG path coordinates
-      if (minute - previous > BRIDGED_MINUTES) {
+      if (minute - previous > BRIDGED_HEART_MINUTES) {
         if (path) paths.push(path);
         path = `M${point}`;
       } else {
@@ -139,7 +137,7 @@ export function HeartDayTimeline({ series, resting, sleep, sessions, live }: Hea
                 resting,
                 restingLabelWidth || restingText.length * 6,
                 { left: LEFT, right: width - RIGHT, top: PLOT_TOP, bottom: PLOT_BOTTOM, dayMinutes: DAY_MINUTES, y },
-                BRIDGED_MINUTES
+                BRIDGED_HEART_MINUTES
               );
               return (
                 <text

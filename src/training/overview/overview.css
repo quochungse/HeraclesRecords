@@ -230,7 +230,7 @@
   font-weight: 600;
 }
 
-/* The week's status on its bands, in the row the night's figures take. */
+/* The week's status on its bands, in the second row (the face spans it in the Sleep column). */
 .overview-today-status {
   grid-row: 2;
   align-self: end;

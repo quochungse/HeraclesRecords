@@ -48,7 +48,7 @@ export function placeRestingLabel(
   resting: number,
   labelWidth: number,
   frame: RestingLabelFrame,
-  /** A gap between readings longer than this breaks the curve (`BRIDGED_MINUTES`). */
+  /** A gap between readings longer than this breaks the curve (`BRIDGED_HEART_MINUTES`). */
   bridged: number
 ): RestingLabelPlace {
   const span = Math.max(1, frame.right - frame.left);

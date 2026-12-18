@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import type { SleepNightSeries, SleepNightStages } from "../../../electron/types";
 import { formatSleepDurationMinutes } from "../../training/formatters";
 import { t } from "../../i18n/core";
+import { useI18n } from "../../i18n/useI18n";
 import type { SleepStageSlice } from "../sleepStages";
 import type { NightHeartPoint } from "../useSleepNightHeart";
 import { SleepHypnogram, stageName, stageTone } from "./SleepHypnogram";
@@ -55,6 +56,7 @@ export function SleepNightTimeline({
   bounds,
   breakdown
 }: SleepNightTimelineProps) {
+  useI18n();
   const frameRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   const [cursor, setCursor] = useState<Cursor | null>(null);
@@ -72,11 +74,25 @@ export function SleepNightTimeline({
   // must not lend their window.
   const ownSeries = !seriesLoading && series?.happenDay === happenDay ? series : null;
   const ownStages = stages?.happenDay === happenDay ? stages : null;
-  const window = nightWindowOf(ownSeries, ownStages, bounds);
-  const heartInWindow =
-    !heartLoading && heart && window
-      ? heart.filter((point) => point.localAt >= window.start && point.localAt <= window.end)
-      : [];
+  // Kept across a moving pointer: two days of heart rate a minute are filtered once, not per move.
+  const boundsStart = bounds?.startLocal;
+  const boundsEnd = bounds?.endLocal;
+  const window = useMemo(
+    () =>
+      nightWindowOf(
+        ownSeries,
+        ownStages,
+        boundsStart !== undefined && boundsEnd !== undefined ? { startLocal: boundsStart, endLocal: boundsEnd } : undefined
+      ),
+    [ownSeries, ownStages, boundsStart, boundsEnd]
+  );
+  const heartInWindow = useMemo(
+    () =>
+      !heartLoading && heart && window
+        ? heart.filter((point) => point.localAt >= window.start && point.localAt <= window.end)
+        : [],
+    [heartLoading, heart, window]
+  );
   const hrvDrawn = !!ownSeries && ownSeries.hrv.length > 0;
   const curveDrawn = hrvDrawn || heartInWindow.length > 0;
   // As the curve decides it: waiting on its samples, or on the heart rate with no HRV to draw.
@@ -181,7 +197,7 @@ function NightReadout({
         key: "hr",
         label: t("sleep.curve.hr"),
         color: hrColor,
-        value: beat ? `${beat.point.bpm} bpm` : t("sleep.curve.noSample"),
+        value: beat ? t("sleep.curve.bpmValue", { bpm: beat.point.bpm }) : t("sleep.curve.noSample"),
         note:
           beat && beat.offsetMs > 30_000 ? t("sleep.curve.at", { time: nightClock(beat.point.minuteAt) }) : undefined
       });
@@ -190,9 +206,9 @@ function NightReadout({
       const hrv = nearestSample(series.hrv, cursor.at);
       rows.push({
         key: "hrv",
-        label: "HRV",
+        label: t("sleep.curve.hrv"),
         color: hrvColor,
-        value: hrv ? `${Math.round(hrv.point.value)} ms` : t("sleep.curve.noSample"),
+        value: hrv ? t("sleep.curve.msValue", { ms: Math.round(hrv.point.value) }) : t("sleep.curve.noSample"),
         note: hrv && hrv.offsetMs >= 60_000 ? t("sleep.curve.at", { time: hrv.point.clock }) : undefined
       });
     }

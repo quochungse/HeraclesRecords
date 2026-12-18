@@ -130,7 +130,7 @@ export function useStressSeries(
 }
 
 export interface HeartSeriesState {
-  /** Every day answered so far, kept across reads, so going back to a day asks for nothing. */
+  /** Every day answered so far, kept across reads, so going back to a day draws it at once (main answers again from its cache). */
   byDay: ReadonlyMap<string, HeartDaySeries>;
   loading: boolean;
   mcpState?: McpAvailability;

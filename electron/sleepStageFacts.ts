@@ -19,10 +19,6 @@ export const REM_PERIOD_GAP_MINUTES = 15;
 
 const SLEPT: ReadonlySet<SleepStageName> = new Set<SleepStageName>(["light", "deep", "rem"]);
 
-export function isAsleepStage(stage: SleepStageName): boolean {
-  return SLEPT.has(stage);
-}
-
 export function stageMinutesOf(interval: Pick<SleepStageInterval, "startLocal" | "endLocal">): number {
   return Math.round((interval.endLocal - interval.startLocal) / 60_000);
 }

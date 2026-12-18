@@ -6,8 +6,9 @@ import type { SleepStagePeriod } from "../../electron/types";
 /**
  * Pages of stages one opening of the screen may ask COROS for. A page is seven
  * nights and a settled night is kept for good (`sleepStagesService.ts`), so the
- * first visit draws the last ten weeks and each later one reaches further back
- * only by what is not on this machine yet.
+ * list's month is about five pages on a first visit, and each later one asks
+ * only for what is not on this machine yet. A bound, should a page answer
+ * fewer nights than it holds.
  */
 export const LIST_STAGE_PAGES = 10;
 
@@ -20,6 +21,9 @@ export const LIST_STAGE_PAGES = 10;
  * the tool missing): every night after it would say the same.
  *
  * A night with no stages maps to null, and its row keeps the stage totals' bar.
+ * The list is drawn again once per page COROS answers and once at the end, not
+ * once per night: each night held in main answers at once, and every answer
+ * redrew the whole screen, charts and all.
  */
 export function useSleepListStages(
   api: HeraclesRecordsApi | null,
@@ -33,7 +37,13 @@ export function useSleepListStages(
   useEffect(() => {
     if (!api || days.length === 0) return undefined;
     let cancelled = false;
-    void (async () => {
+    let changed = false;
+    const publish = () => {
+      if (cancelled || !changed) return;
+      changed = false;
+      setKnown(new Map(answered.current));
+    };
+    const walk = async () => {
       for (const day of days) {
         if (cancelled) return;
         if (answered.current.has(day)) continue;
@@ -54,9 +64,11 @@ export function useSleepListStages(
         // Last night with nothing yet may be a sync still to come: asked again next time.
         if (!main && isLastNightHappenDay(day)) continue;
         answered.current.set(day, main);
-        if (!cancelled) setKnown(new Map(answered.current));
+        changed = true;
+        if (next.source === "network") publish();
       }
-    })();
+    };
+    void walk().finally(publish);
     return () => {
       cancelled = true;
     };
