@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.6] - 2026-12-18
+
+Sleep shows each night's stages, Heart rate draws the whole day a minute at a time, and Stress level and Heart rate load new days again.
+
 ### What's new
 - **Heart rate through the day** - the Heart rate screen draws the chosen day's heart rate a minute at a time, with the sleep and sessions behind it and your resting heart rate through it, as Stress level draws stress. Pointing at the day draws a line down to the reading, on Stress level too.
 - **Sleep stages** - the Sleep screen draws each night's stages as COROS recorded them, awake, REM, light and deep in order, each named beside its lane with its total, over your heart rate a minute at a time and your HRV on one clock. Point at either and a line crosses both at that moment, with the stage you were in, or the heart rate and HRV nearest it. Under the night: when you fell asleep, how long deep sleep took to come and its longest stretch, the REM periods, the wake-ups and efficiency. Each night in the list shows its own stages in order. Older nights have them too.
