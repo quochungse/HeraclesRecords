@@ -9,17 +9,19 @@ import { t } from "../../i18n/core";
 import { useI18n } from "../../i18n/useI18n";
 import { TodayPhysique } from "./TodayPhysique";
 import { TodaySleep } from "./TodaySleep";
+import type { HeraclesRecordsApi } from "../../heraclesrecords-api";
 import { TodayWeek } from "./TodayWeek";
 
 /**
  * Readiness: the body, last night and this week in one panel — what decides
  * how ready the athlete is today, which is more than today itself. One grid
  * rather than three cards, so the Sleep and This week columns share their
- * rows — the night's figures beside the week's status, the ring beside the
- * week's columns, footer beside footer — and the figure's column takes
+ * rows — the night's face as tall as the week's status and columns
+ * together, footer beside footer — and the figure's column takes
  * whatever height they come to.
  */
 export function OverviewToday({
+  api = null,
   summary,
   snapshot,
   activities,
@@ -33,6 +35,8 @@ export function OverviewToday({
   refreshing,
   onOpenSleepDetails
 }: {
+  /** For last night's stages, drawn on the Sleep column's face. */
+  api?: HeraclesRecordsApi | null;
   summary: TrainingSummaryMetrics;
   snapshot: TrainingHubSnapshot | null;
   activities: TrainingHubActivity[];
@@ -61,11 +65,13 @@ export function OverviewToday({
           vo2Readings={vo2Readings}
         />
         <TodaySleep
+          api={api}
           sleep={snapshot?.sleep}
           points={snapshot?.trendPoints}
           connecting={sleepConnecting}
           // The first snapshot still on its way is not "no sleep recorded".
           refreshing={refreshing || snapshotLoading}
+          refreshRequested={refreshing}
           onOpenDetails={onOpenSleepDetails}
         />
         <TodayWeek

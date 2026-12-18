@@ -2,7 +2,9 @@
 import type {
   SleepHistorySnapshot,
   SleepNightSeries,
+  SleepNightStages,
   SleepSeriesPoint,
+  SleepStageInterval,
   TrainingHubDailyHealthRecord,
   TrainingHubSleepRecord
 } from "../../electron/types";
@@ -147,6 +149,57 @@ export function nightSeries(happenDay: string): SleepNightSeries {
     assessment: { happenDay, avg, normalLow: 56, normalHigh: 74, baseline: 65, evaluation: "Balanced" },
     windowStart: startLocal,
     windowEnd: endLocal,
+    fetchedAt: Date.now(),
+    source: "cache",
+    mcpState: "ready"
+  };
+}
+
+/**
+ * A night's stages as COROS states them, laid out from its totals: cycles of
+ * about ninety minutes, light either side of deep (most of it early) and REM
+ * at each cycle's end (most of it late), a brief wake between some cycles.
+ */
+export function nightStages(happenDay: string): SleepNightStages {
+  const daysAgo = Math.round((daysAgoDate(0).getTime() - new Date(Number(happenDay.slice(0, 4)), Number(happenDay.slice(4, 6)) - 1, Number(happenDay.slice(6, 8))).getTime()) / 86_400_000);
+  const n = night(Math.max(0, daysAgo));
+  const { deepMinutes = 0, remMinutes = 0, lightMinutes = 0, awakeMinutes = 0 } = n.record;
+  const y = Number(happenDay.slice(0, 4));
+  const mo = Number(happenDay.slice(4, 6)) - 1;
+  const d = Number(happenDay.slice(6, 8));
+  const startLocal = Date.UTC(y, mo, d - 1, 0, 0) + Math.round(n.startMin) * 60_000;
+  const endLocal = Date.UTC(y, mo, d, 0, 0) + Math.round(n.endMin) * 60_000;
+  const r = seededRandom(`stages-${happenDay}`);
+  const cycles = Math.max(3, Math.round((endLocal - startLocal) / 60_000 / 90));
+  const share = (weights: number[], total: number) => {
+    const sum = weights.reduce((a, b) => a + b, 0);
+    return weights.map((w) => (w / sum) * total);
+  };
+  const deep = share(Array.from({ length: cycles }, (_, i) => Math.max(0.05, 1 - i * 0.28)), deepMinutes);
+  const rem = share(Array.from({ length: cycles }, (_, i) => 0.4 + i * 0.3), remMinutes);
+  const light = share(Array.from({ length: cycles }, () => 0.8 + r() * 0.4), lightMinutes);
+  const wakes = Array.from({ length: cycles }, (_, i) => (i > 0 && r() < 0.6 ? 1 : 0));
+  const awake = share(wakes.some(Boolean) ? wakes : wakes.map((_, i) => (i === cycles - 1 ? 1 : 0)), awakeMinutes);
+  const intervals: SleepStageInterval[] = [];
+  let at = startLocal;
+  const push = (stage: SleepStageInterval["stage"], minutes: number) => {
+    const length = Math.round(minutes) * 60_000;
+    if (length <= 0) return;
+    intervals.push({ stage, startLocal: at, endLocal: at + length });
+    at += length;
+  };
+  for (let i = 0; i < cycles; i += 1) {
+    if (awake[i]! > 0) push("awake", awake[i]!);
+    push("light", light[i]! * 0.55);
+    push("deep", deep[i]!);
+    push("light", light[i]! * 0.45);
+    push("rem", rem[i]!);
+  }
+  const last = intervals[intervals.length - 1];
+  if (last) last.endLocal = endLocal;
+  return {
+    happenDay,
+    periods: [{ kind: "main", startLocal, endLocal, intervals }],
     fetchedAt: Date.now(),
     source: "cache",
     mcpState: "ready"

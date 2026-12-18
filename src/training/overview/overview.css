@@ -105,8 +105,8 @@
 /* ── Readiness ──────────────────────────────────────────────────────────── */
 
 /* One grid for the three columns, so the Sleep and This week columns share
-   their rows: head, the night's figures beside the week's status, ring beside
-   chart, footer. The physique column is a subgrid spanning all four, its
+   their rows: head, the night's face through the rows of the week's status
+   and chart, footer. The physique column is a subgrid spanning all four, its
    stage taking the last three. */
 .overview-today {
   /* Done in the accent, planned hatched in it. */
@@ -209,19 +209,7 @@
   outline-offset: 2px;
 }
 
-/* A figure's column is never narrower than its name, which keeps to one
-   line: the panel goes to two rows before a name has to wrap. */
-.overview-today-hero {
-  grid-row: 2;
-  display: grid;
-  grid-template-columns: minmax(auto, 1.15fr) minmax(auto, 1fr) minmax(auto, 1fr);
-  align-items: end;
-  gap: 14px;
-  padding-top: 12px;
-  padding-bottom: 2px;
-}
-
-.overview-today-hero dt,
+.overview-sleep-pair dt,
 .overview-today-foot dt {
   color: var(--text-secondary);
   font-size: 12px;
@@ -229,21 +217,11 @@
   white-space: nowrap;
 }
 
-.overview-today-hero dd,
+.overview-sleep-pair dd,
 .overview-today-foot dd {
   margin-top: 6px;
   font-size: 18px;
   line-height: 1;
-}
-
-.overview-today-lead dd {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.overview-today-lead .figure {
-  font-size: 28px;
 }
 
 /* The score's band in COROS's word, in the score's colour. */
@@ -258,17 +236,6 @@
   align-self: end;
   padding-top: 12px;
   padding-bottom: 2px;
-}
-
-/* A hairline after the score, the height of the row: a border on the next
-   figure, since a <dl> holds nothing but its groups. */
-.overview-today-hero > div:nth-child(2) {
-  align-self: stretch;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding-left: 14px;
-  border-left: 1px solid var(--overview-rule);
 }
 
 .overview-today-unit {
@@ -287,12 +254,38 @@
   padding-bottom: 12px;
 }
 
-/* The ring at the column's left edge, under the score, and the stages with
-   their figures at its right edge, as wide as their words. */
+/* The night's face at the column's left edge, through the rows the week's
+   status and chart take, and its figures beside it, always beside it. The
+   face gives way first, down to a size its words still read at. */
 .overview-today-vis.is-sleep {
-  justify-content: space-between;
-  gap: 36px;
-  padding-top: 6px;
+  grid-row: 2 / span 2;
+  display: block;
+  container: overview-sleep / inline-size;
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+
+.overview-sleep-layout {
+  display: grid;
+  /* The figures keep the width of their names; only the face gives way. */
+  grid-template-columns: minmax(160px, 236px) minmax(152px, 1fr);
+  align-items: center;
+  gap: 26px;
+  height: 100%;
+}
+
+/* Too narrow for the two figures side by side beside the smallest face: a
+   closer gap, and the heart rate under the HRV. */
+@container overview-sleep (max-width: 338px) {
+  .overview-sleep-layout {
+    grid-template-columns: minmax(160px, 236px) minmax(108px, 1fr);
+    gap: 18px;
+  }
+
+  /* Scoped to the layout to outrank the pair's own rule, which comes later. */
+  .overview-sleep-layout .overview-sleep-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Clear of the status bar above it, which would otherwise read as the top of
@@ -551,72 +544,173 @@
 .overview-scale [data-band="optimized"] { --band: var(--overview-status-optimized); }
 .overview-scale [data-band="excessive"] { --band: var(--overview-status-excessive); }
 
-/* Sleep: the score and its word in its band's colour, the ring, the stages. */
+/* Sleep: the score and its word in its band's colour, the face, the figures. */
 .overview-sleep-score.tone-low { color: var(--overview-sleep-low); }
 .overview-sleep-score.tone-mid { color: var(--overview-sleep-mid); }
 .overview-sleep-score.tone-good { color: var(--overview-sleep-good); }
 .overview-sleep-score.tone-high { color: var(--overview-sleep-high); }
 
-.overview-sleep-night {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.overview-sleep-ring {
+/* The face's 220 units, drawn as wide as its column allows. Its words are
+   sized in those units. */
+.overview-sleep-clock {
   display: block;
-  width: 144px;
-  height: 144px;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  cursor: crosshair;
 }
 
-.overview-sleep-ring circle {
-  fill: none;
-  stroke-width: 9;
+.overview-sleep-clock line {
+  stroke-linecap: round;
 }
 
-.overview-sleep-ring-track {
+.overview-clock-track line {
   stroke: var(--overview-rule);
 }
 
-.overview-sleep-ring-figure {
+.overview-clock-mark {
+  stroke: var(--overview-rule);
+}
+
+.overview-clock-mark.is-hour {
+  stroke: var(--text-muted);
+  stroke-width: 1.2;
+}
+
+.overview-clock-numeral {
+  fill: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 500;
+  dominant-baseline: central;
+  text-anchor: middle;
+}
+
+/* A tick every two minutes, in its stage's colour; the window alone in plain ink. */
+.overview-clock-tick { stroke-width: 1.25; }
+.overview-clock-tick.is-awake { stroke: var(--sleep-awake); }
+.overview-clock-tick.is-rem { stroke: var(--sleep-rem); }
+.overview-clock-tick.is-light { stroke: var(--sleep-light); }
+.overview-clock-tick.is-deep { stroke: var(--sleep-deep); }
+
+.overview-clock-window line {
+  stroke: var(--text-secondary);
+  stroke-width: 1.25;
+}
+
+.overview-clock-stretch {
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.overview-sleep-clock.is-reading .overview-clock-stretch:not(.is-current) {
+  opacity: 0.38;
+}
+
+.overview-clock-hand {
+  stroke: var(--text-secondary);
+}
+
+.overview-sleep-clock text {
+  text-anchor: middle;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The score in the display face, its band in the body's (the text's own). */
+.overview-clock-score {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.overview-clock-score-figure {
+  font-family: var(--font-display);
+}
+
+.overview-clock-score.tone-low { fill: var(--overview-sleep-low); }
+.overview-clock-score.tone-mid { fill: var(--overview-sleep-mid); }
+.overview-clock-score.tone-good { fill: var(--overview-sleep-good); }
+.overview-clock-score.tone-high { fill: var(--overview-sleep-high); }
+.overview-clock-score.tone-neutral { fill: var(--text-secondary); }
+
+.overview-clock-band {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.overview-clock-asleep {
   fill: var(--text-primary);
   font-family: var(--font-display);
-  font-size: 18px;
-  font-variant-numeric: tabular-nums;
+  font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.02em;
-  text-anchor: middle;
 }
 
-.overview-sleep-ring-caption {
+.overview-clock-clock {
   fill: var(--text-secondary);
+  font-size: 11px;
+}
+
+.overview-clock-time {
+  fill: var(--text-muted);
   font-size: 10px;
-  text-anchor: middle;
+  font-weight: 600;
+  letter-spacing: 0.06em;
 }
 
-.overview-sleep-clock {
+.overview-clock-stage {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.overview-clock-stage.is-awake { fill: var(--sleep-awake); }
+.overview-clock-stage.is-rem { fill: var(--sleep-rem); }
+.overview-clock-stage.is-light { fill: var(--sleep-light); }
+.overview-clock-stage.is-deep { fill: var(--sleep-deep); }
+
+/* A day of naps alone: its score and a word where the face would be. */
+.overview-sleep-naps {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.overview-sleep-naps .overview-sleep-score {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   margin: 0;
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1;
-  white-space: nowrap;
 }
 
+.overview-sleep-naps .figure {
+  font-size: 28px;
+  line-height: 1;
+}
+
+/* The night's two recovery figures over its stages, a rule between, the
+   block centred on the face's height. */
 .overview-sleep-side {
-  flex: 0 1 176px;
   min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 10px;
+  gap: 18px;
+}
+
+.overview-sleep-pair {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(auto, 1fr));
+  gap: 14px;
 }
 
 .overview-sleep-stages {
   margin: 0;
   display: grid;
-  gap: 14px;
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--overview-rule);
 }
 
 .overview-sleep-stages div {
@@ -644,6 +738,8 @@
 
 .overview-sleep-stages dd {
   color: var(--text-primary);
+  font-size: 13px;
+  white-space: nowrap;
 }
 
 /* This week: a column a day, every session a block. The axis, the gridlines

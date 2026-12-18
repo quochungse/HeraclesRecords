@@ -104,6 +104,7 @@ export function TrainingOverview({
       {connected ? (
         <>
           <OverviewToday
+            api={api}
             summary={summary}
             snapshot={snapshot}
             activities={activities}

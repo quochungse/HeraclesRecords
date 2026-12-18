@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Loader2 } from "lucide-react";
 import type { TrainingHubSleepRecord, TrainingHubSleepSummary } from "../../../electron/types";
 import { isNapOnlyRecord, isSleepDayRecord, totalSleepMinutes } from "../../../electron/sleepMetrics";
@@ -6,9 +6,11 @@ import { pickLastNightSleep } from "../../sleep/sleepFreshness";
 import { formatSleepNightDates } from "../../sleep/sleepNightDates";
 import { sleepScoreLabel, sleepScoreTone } from "../../sleep/sleepScore";
 import { drawableStages } from "../../sleep/sleepStages";
+import { useSleepNightStages } from "../../sleep/useSleepNightStages";
+import type { HeraclesRecordsApi } from "../../heraclesrecords-api";
+import { SleepClock } from "./SleepClock";
 import { MCP_SLEEP_SUBJECT, mcpTextOr } from "../../mcp/mcpNotice";
 import {
-  formatSleepClockRange,
   formatSleepDurationMinutes,
   formatSleepNightLabel,
   getLocalHappenDayKey
@@ -20,60 +22,11 @@ import { useI18n } from "../../i18n/useI18n";
 
 const NO_POINTS: TrainingTrendPoint[] = [];
 
-/** Deep first, as a night is read; the ring and the list go round the same way. */
+/** Deep first, as a night is read. */
 const STAGE_ORDER = ["deep", "light", "rem", "awake"];
 
 function formatWholeMinutes(minutes: number | undefined): string {
   return minutes !== undefined && minutes > 0 ? formatSleepDurationMinutes(minutes) : "–";
-}
-
-function SleepRing({ record }: { record: TrainingHubSleepRecord }) {
-  const slices = drawableStages(record).sort(
-    (left, right) => STAGE_ORDER.indexOf(left.key) - STAGE_ORDER.indexOf(right.key)
-  );
-  const total = slices.reduce((sum, slice) => sum + slice.weight, 0);
-  const radius = 48;
-  const circumference = 2 * Math.PI * radius;
-  // A hairline of the panel between slices, so two dark stages stay countable.
-  const gap = 2;
-  let offset = 0;
-
-  return (
-    <svg
-      className="overview-sleep-ring"
-      viewBox="0 0 120 120"
-      role="img"
-      aria-label={`${formatWholeMinutes(record.totalMinutes)} ${t("overview.today.asleep")}`}
-    >
-      <circle className="overview-sleep-ring-track" cx="60" cy="60" r={radius} />
-      {total > 0
-        ? slices.map((slice) => {
-            const length = (slice.weight / total) * circumference;
-            const dash = Math.max(0, length - gap);
-            const start = offset;
-            offset += length;
-            return (
-              <circle
-                key={slice.key}
-                cx="60"
-                cy="60"
-                r={radius}
-                style={{ stroke: `var(--sleep-${slice.key})` }}
-                strokeDasharray={`${dash} ${circumference}`}
-                strokeDashoffset={-start}
-                transform="rotate(-90 60 60)"
-              />
-            );
-          })
-        : null}
-      <text className="overview-sleep-ring-figure" x="60" y="61">
-        {formatWholeMinutes(record.totalMinutes)}
-      </text>
-      <text className="overview-sleep-ring-caption" x="60" y="78">
-        {t("overview.today.asleep")}
-      </text>
-    </svg>
-  );
 }
 
 function SleepStages({ record }: { record: TrainingHubSleepRecord }) {
@@ -113,25 +66,36 @@ function roundOr(value: number | undefined): string {
 }
 
 /**
- * Last night, as the Readiness panel's middle column: the score in COROS's
- * words and the night's two recovery figures, the stages round a ring with
- * the night's clock under it, and the seven days the night ends.
+ * Last night, as the Readiness panel's middle column: the night on a watch
+ * face (`SleepClock`) with its score, time asleep and clock in the middle,
+ * beside it the night's two recovery figures over its time in each stage,
+ * and the seven days the night ends. The face spans the rows the week's
+ * status and chart take, so it stands as tall as both.
  *
  * The heart rate is the one slept at (the sleep record's average), never
  * COROS's daytime resting HR: a resting figure moves with the whole day, a
  * night's does not.
  */
 export function TodaySleep({
+  api = null,
   sleep,
   points = NO_POINTS,
   connecting = false,
   refreshing = false,
+  refreshRequested = false,
   onOpenDetails
 }: {
+  api?: HeraclesRecordsApi | null;
   sleep?: TrainingHubSleepSummary | null;
   points?: TrainingTrendPoint[];
   connecting?: boolean;
   refreshing?: boolean;
+  /**
+   * The athlete's own refresh is in flight. Only its end asks COROS for the
+   * night's stages again: the first snapshot arriving is not a refresh, and
+   * main already asks again for a night still settling.
+   */
+  refreshRequested?: boolean;
   onOpenDetails?: () => void;
 }) {
   useI18n();
@@ -159,7 +123,23 @@ export function TodaySleep({
     () => buildSleepWeekTotals(sleep?.records ?? [], points, endKey),
     [sleep, points, endKey]
   );
-  const clock = night ? formatSleepClockRange(night.sleepStart, night.sleepEnd) : undefined;
+  // The face draws the night's stages from the Sleep screen's own source and
+  // cache; the athlete's refresh of the Overview asks COROS for them again.
+  const [stagesRefresh, setStagesRefresh] = useState(0);
+  const wasRequested = useRef(refreshRequested);
+  useEffect(() => {
+    if (wasRequested.current && !refreshRequested) setStagesRefresh((count) => count + 1);
+    wasRequested.current = refreshRequested;
+  }, [refreshRequested]);
+  const { stages } = useSleepNightStages(
+    api,
+    night && !napOnly ? night.happenDay : null,
+    stagesRefresh
+  );
+  const mainPeriod =
+    stages && night && stages.happenDay === night.happenDay
+      ? stages.periods.find((period) => period.kind === "main")
+      : undefined;
 
   return (
     <>
@@ -184,54 +164,47 @@ export function TodaySleep({
       </div>
 
       {night ? (
-        <>
-          <dl className="overview-today-cell overview-today-hero is-sleep">
-            <div className="overview-today-lead">
-              <dt>{t("overview.today.sleepScore")}</dt>
-              <dd className={`overview-sleep-score tone-${tone}`}>
-                <span className="figure">{score ?? "–"}</span>
-                {score !== undefined ? <span className="overview-sleep-band">{sleepScoreLabel(score)}</span> : null}
-              </dd>
-            </div>
-            <div>
-              <dt>{t("overview.today.overnightHrv")}</dt>
-              <dd>
-                <span className="figure">{roundOr(nightPoint?.avgSleepHrv)}</span>
-                <span className="overview-today-unit">ms</span>
-              </dd>
-            </div>
-            <div>
-              <dt>{t("overview.today.sleepHr")}</dt>
-              <dd>
-                <span className="figure">{roundOr(night.avgHr)}</span>
-                <span className="overview-today-unit">bpm</span>
-              </dd>
-            </div>
-          </dl>
-
-          <div className="overview-today-cell overview-today-vis is-sleep">
+        <div className="overview-today-cell overview-today-vis is-sleep">
+          <div className="overview-sleep-layout">
             {napOnly ? (
-              <p className="overview-today-note">{t("overview.sleep.napsOnlyNote")}</p>
+              <div className="overview-sleep-naps">
+                <p className={`overview-sleep-score tone-${tone}`}>
+                  <span className="figure">{score ?? "–"}</span>
+                  {score !== undefined ? <span className="overview-sleep-band">{sleepScoreLabel(score)}</span> : null}
+                </p>
+                <p className="overview-today-note">{t("overview.sleep.napsOnlyNote")}</p>
+              </div>
             ) : (
-              <>
-                <div className="overview-sleep-night">
-                  <SleepRing record={night} />
-                  {clock ? <p className="overview-sleep-clock figure">{clock}</p> : null}
-                </div>
-                <div className="overview-sleep-side">
-                  <SleepStages record={night} />
-                  {night.completeness === "partial" ? (
-                    <p className="overview-today-note">
-                      {t("overview.sleep.partial", {
-                        reason: night.partialReason ?? t("overview.sleep.stillSyncing")
-                      })}
-                    </p>
-                  ) : null}
-                </div>
-              </>
+              <SleepClock record={night} period={mainPeriod} />
             )}
+            <div className="overview-sleep-side">
+              <dl className="overview-sleep-pair">
+                <div>
+                  <dt>{t("overview.today.overnightHrv")}</dt>
+                  <dd>
+                    <span className="figure">{roundOr(nightPoint?.avgSleepHrv)}</span>
+                    <span className="overview-today-unit">ms</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t("overview.today.sleepHr")}</dt>
+                  <dd>
+                    <span className="figure">{roundOr(night.avgHr)}</span>
+                    <span className="overview-today-unit">bpm</span>
+                  </dd>
+                </div>
+              </dl>
+              {napOnly ? null : <SleepStages record={night} />}
+              {night.completeness === "partial" ? (
+                <p className="overview-today-note">
+                  {t("overview.sleep.partial", {
+                    reason: night.partialReason ?? t("overview.sleep.stillSyncing")
+                  })}
+                </p>
+              ) : null}
+            </div>
           </div>
-        </>
+        </div>
       ) : (
         <div className="overview-today-cell overview-today-body is-sleep">
           <p className="overview-today-message">

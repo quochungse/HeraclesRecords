@@ -147,6 +147,12 @@ cells share rows; the Recovery column is a subgrid. It stays one row until a fig
 would wrap (under 840px the week moves below; under 620px all stack).
 - **Sleep** is last night (`pickLastNightSleep`): score in the Sleep screen's band colour,
   overnight HRV, and **Sleep HR from the sleep record's `avgHr`**, never COROS's resting HR.
+  The night is a twelve-hour watch face (`SleepClock`) through the rows of the week's status
+  and chart: a tick every two minutes, reaching further in the deeper the stage, from the
+  night's stages (`useSleepNightStages`, the Sleep screen's source and cache), the record's
+  window in plain ticks without them. Score, time asleep and clock in the middle; a pointer
+  reads the stage at its angle. The face never goes under 160px and the figures stay beside
+  it; a column too narrow for both figures in a row puts the heart rate under the HRV.
 - **This week** is COROS's training status — the Intensity Trend (`trainingLoadRatio` × 100)
   on the COROS app's five bands (Decreasing < 50, Resuming 50–79, Maintaining 80–99, Optimized
   100–149, Excessive ≥ 150) — over a column a day, a block a session; from today on the
