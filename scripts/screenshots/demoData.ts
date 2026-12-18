@@ -136,11 +136,30 @@ function minimalDetail(a: TrainingHubActivity): TrainingHubActivityDetail {
   } as TrainingHubActivityDetail;
 }
 
+/**
+ * Heart rate after the stop, as COROS's detail states it: a reading a second
+ * for two minutes, falling from a little over the session's average towards
+ * an easy rate. Read off the id, so every shot of the session says the same.
+ */
+function withRecoveryHr(id: string, detail: TrainingHubActivityDetail): TrainingHubActivityDetail {
+  if (detail.recoveryHr || detail.avgHr === undefined) return detail;
+  const r = seededRandom(`recovery-${id}`);
+  const atStop = Math.round(detail.avgHr + 0.4 * ((detail.maxHr ?? detail.avgHr + 15) - detail.avgHr));
+  const floor = 78;
+  const fallOneMinute = Math.min(atStop - floor - 6, 22 + r() * 10);
+  if (fallOneMinute <= 0) return detail;
+  const seconds = -60 / Math.log(1 - fallOneMinute / (atStop - floor));
+  const bpm = Array.from({ length: 120 }, (_, second) =>
+    Math.round(floor + (atStop - floor) * Math.exp(-second / seconds) + (r() - 0.5) * 1.5)
+  );
+  return { ...detail, recoveryHr: { bpm } };
+}
+
 export function activityDetail(id: string): TrainingHubActivityDetail {
-  if (isSampleRideId(id)) return sampleRideDetail(id);
-  if (isSampleHikeId(id)) return sampleHikeDetail(id);
-  if (isSampleTrailRunId(id)) return sampleTrailRunDetail(id);
-  if (isSampleRoadRunId(id)) return sampleRoadRunDetail(id);
+  if (isSampleRideId(id)) return withRecoveryHr(id, sampleRideDetail(id));
+  if (isSampleHikeId(id)) return withRecoveryHr(id, sampleHikeDetail(id));
+  if (isSampleTrailRunId(id)) return withRecoveryHr(id, sampleTrailRunDetail(id));
+  if (isSampleRoadRunId(id)) return withRecoveryHr(id, sampleRoadRunDetail(id));
   if (isSampleSwimId(id)) return sampleSwimDetail(id);
   if (isSampleClimbId(id)) return sampleClimbDetail(id);
   const a = findActivity(id);

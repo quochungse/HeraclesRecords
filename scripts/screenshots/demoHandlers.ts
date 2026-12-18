@@ -15,7 +15,7 @@ import { librarySnapshot, workoutForEdit, planById, EDITOR_CONTEXT } from "./dem
 import { exerciseOptions } from "./demoExercises";
 import { version as APP_VERSION } from "../../package.json";
 import { sleepHistory, sleepSummary, dailyHealth, nightSeries, nightStages } from "./demoSleep";
-import { stressHeartDays, stressSeries } from "./demoStressHeart";
+import { heartSeries, stressHeartDays, stressSeries } from "./demoStressHeart";
 import { buildSampleStrengthSessions } from "../../src/strength/sampleSessions";
 import { runHeraclesLoads } from "../../electron/heraclesLoad";
 import { allActivities, dayKey, daysAgoDate, realisticInput, TODAY } from "./demoData";
@@ -302,6 +302,7 @@ export function demoHandlers(): Record<string, unknown> {
     getSleepNightStages: async (req: { happenDay: string }) => nightStages(req.happenDay),
     getStressHeartDays: async () => stressHeartDays(),
     getStressSeries: async (req: { fromDay: string; toDay: string }) => stressSeries(req),
+    getHeartSeries: async (req: { fromDay: string; toDay: string }) => heartSeries(req),
     syncStrengthHistory: async (req?: { days?: number }) => { const days = req?.days ?? 90; const sessions = strengthHistory(days); return { sessions, pending: 0, fetched: sessions.length, days, source: "coros" }; },
     listCoachAnalysisRuns: async () => [],
     getChatSettings: async () => CHAT_SETTINGS,

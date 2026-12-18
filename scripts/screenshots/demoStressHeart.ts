@@ -3,6 +3,8 @@
 // day's readings stop for its sessions, run low through its sleep, and its
 // highest heart rate is its hardest session's.
 import type {
+  HeartDaySeries,
+  HeartSeriesSnapshot,
   StressDaySeries,
   StressHeartDay,
   StressHeartSnapshot,
@@ -121,10 +123,87 @@ export function stressHeartDays(): StressHeartSnapshot {
   return { days: snapshot, mcpState: "ready", fetchedAt: Date.now(), source: "cache" };
 }
 
-export function stressSeries(request: { fromDay: string; toDay: string }): StressSeriesSnapshot {
+/** Where heart rate sits awake over resting at a time of day. */
+function awakeLift(minute: number, weekend: boolean): number {
+  const hour = minute / 60;
+  const lift = hour < 9 ? 14 : hour < 12 ? 20 : hour < 13.5 ? 16 : hour < 17.5 ? 22 : hour < 21 ? 15 : 10;
+  return weekend ? lift - 4 : lift;
+}
+
+const heartByDay = new Map<string, HeartDaySeries>();
+
+/** A heart rate a minute: low through the night, each session at its own
+ *  average up to its highest, falling back after it, off the wrist now and then. */
+function heartDay(daysAgo: number): HeartDaySeries {
+  const day = dayKey(daysAgoDate(daysAgo));
+  const known = heartByDay.get(day);
+  if (known) return known;
+
+  const r = seededRandom(`heart-minutes-${day}`);
+  const weekday = daysAgoDate(daysAgo).getDay();
+  const weekend = weekday === 0 || weekday === 6;
+  const resting = dayFigures(daysAgo).restingHr ?? 50;
+  const night = nights()[daysAgo];
+  const nightAvg = night?.avgHr ?? resting + 2;
+  const nightMin = night?.minHr ?? resting - 4;
+  const sleep = sleepOnDay(day, nights());
+  const sessions = sessionsOnDay(day, allActivities());
+  const offFrom = r() < 0.45 ? 1140 + Math.round(r() * 90) : -1;
+  const offTo = offFrom + 25 + Math.round(r() * 30);
+  const until = daysAgo === 0 ? minutesNow() : 24 * 60;
+
+  const minutes: Array<number | null> = Array.from({ length: 24 * 60 }, () => null);
+  let wander = 0;
+  let walk = 0;
+  for (let minute = 0; minute < 24 * 60 && minute < until; minute += 1) {
+    wander = wander * 0.9 + (r() - 0.5) * 3;
+    if (minute >= offFrom && minute < offTo) continue;
+    const session = sessions.find((piece) => minute >= piece.from && minute < piece.to);
+    const awake = resting + awakeLift(minute, weekend);
+    if (session) {
+      const average = session.activity.avgHr ?? 140;
+      const highest = session.activity.maxHr ?? average + 15;
+      const into = minute - session.from;
+      const drift = (into / Math.max(1, session.to - session.from)) * 6;
+      const level = into < 6 ? awake + ((average - awake) * into) / 6 : average - 3 + drift + wander * 2;
+      minutes[minute] = Math.round(Math.min(highest, level));
+      continue;
+    }
+    const asleep = sleep.find((piece) => minute >= piece.from && minute < piece.to);
+    if (asleep) {
+      const through = (minute - asleep.from) / Math.max(1, asleep.to - asleep.from);
+      minutes[minute] = Math.round(Math.max(nightMin, nightAvg + 1 - 4 * Math.sin(Math.PI * through) + wander * 0.6));
+      continue;
+    }
+    // After a session the rate falls fast for a minute or two, then slowly.
+    const after = sessions.reduce((most, piece) => {
+      const since = minute - piece.to;
+      if (since < 0 || since >= 90) return most;
+      const above = (piece.activity.avgHr ?? 140) - awake;
+      return Math.max(most, above * (0.55 * Math.exp(-since / 1.5) + 0.45 * Math.exp(-since / 25)));
+    }, 0);
+    if (walk === 0 && minute > 7 * 60 && minute < 21 * 60 && r() < 0.012) walk = 3 + Math.floor(r() * 8);
+    const walking = walk > 0 ? 24 + r() * 10 : 0;
+    if (walk > 0) walk -= 1;
+    minutes[minute] = Math.round(Math.max(resting, awake + wander * 1.2 + after + walking));
+  }
+
+  const series = { day, minutes };
+  heartByDay.set(day, series);
+  return series;
+}
+
+/** A day's distance from today is the days from it to today, less one. */
+function daysOf<T>(request: { fromDay: string; toDay: string }, read: (daysAgo: number) => T): T[] {
   const today = dayKey(daysAgoDate(0));
   const to = request.toDay > today ? today : request.toDay;
-  // A day's distance from today is the days from it to today, less one.
-  const days = daysBetween(request.fromDay, to).map((day) => daySeries(daysBetween(day, today).length - 1));
-  return { days, mcpState: "ready" };
+  return daysBetween(request.fromDay, to).map((day) => read(daysBetween(day, today).length - 1));
+}
+
+export function stressSeries(request: { fromDay: string; toDay: string }): StressSeriesSnapshot {
+  return { days: daysOf(request, daySeries), mcpState: "ready" };
+}
+
+export function heartSeries(request: { fromDay: string; toDay: string }): HeartSeriesSnapshot {
+  return { days: daysOf(request, heartDay), mcpState: "ready" };
 }
