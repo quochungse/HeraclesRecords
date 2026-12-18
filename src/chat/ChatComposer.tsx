@@ -153,14 +153,15 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
             value={draft}
             onChange={(event) => updateDraft(event.target.value)}
             onKeyDown={(event) => {
-              if (
-                event.key === "Enter" &&
-                !event.shiftKey &&
-                !event.nativeEvent.isComposing
-              ) {
-                event.preventDefault();
-                void submitDraft();
+              if (event.key !== "Enter" || event.nativeEvent.isComposing || event.shiftKey) return;
+              event.preventDefault();
+              if (event.altKey) {
+                // Alt/Option + Enter is a new line, as Shift + Enter is. Written
+                // through the editing command so undo keeps it and onChange sees it.
+                document.execCommand("insertText", false, "\n");
+                return;
               }
+              void submitDraft();
             }}
             placeholder={
               waitingForCoachAnswer

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Stress level and Heart rate load new days again. COROS MCP changed on 17 December and dropped the three tools they read, so both screens showed only what was already on the computer.
 - Mentor can no longer reach the new tools COROS added that write to your account (logging your weight, uploading an activity, sending COROS feedback). Changes to COROS still go through a draft you apply.
+- In Mentor, Alt+Enter (Option+Enter on a Mac) starts a new line, as Shift+Enter does, instead of sending.
 
 ## [1.6.5] - 2026-12-16
 
