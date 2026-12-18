@@ -162,8 +162,29 @@ struct WidgetSnapshot: Decodable {
     let hrv: String?
     let stages: [Stage]
     let sleepHr: String?
-    /// "11:39 PM – 7:19 AM".
-    let window: String?
+    /// The main sleep on a twelve-hour face; absent for a day of naps alone.
+    let night: Night?
+
+    /// From `start` (a minute of its day), `minutes` long; `ticks` its stages two minutes a
+    /// letter (a, r, l, d; "." for none) once read, else the window alone.
+    struct Night: Decodable {
+      let start: Int
+      let minutes: Int
+      let ticks: String?
+
+      /// Each tick's stage key ("awake", "rem", "light", "deep"), nil where none was recorded.
+      var stages: [String?] {
+        (ticks ?? "").map { letter in
+          switch letter {
+          case "a": return "awake"
+          case "r": return "rem"
+          case "l": return "light"
+          case "d": return "deep"
+          default: return nil
+          }
+        }
+      }
+    }
 
     struct Stage: Decodable {
       let key: String

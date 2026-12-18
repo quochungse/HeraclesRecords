@@ -154,8 +154,19 @@ export interface MacWidgetSleep {
   stages: Array<{ key: "deep" | "light" | "rem" | "awake"; weight: number; name: string; value: string }>;
   /** The night's average heart rate in bpm, as shown: "53". */
   sleepHr?: string;
-  /** "11:39 PM – 7:19 AM". */
-  window?: string;
+  /** The main sleep on a twelve-hour face, as Overview's Sleep column draws it. */
+  night?: MacWidgetSleepNight;
+}
+
+/**
+ * The main sleep from `start`, a minute of its day, `minutes` long (twelve hours
+ * at most); its stages two minutes a letter once read (`nightTickLetters`: a, r, l,
+ * d, "." for none), else the window alone.
+ */
+export interface MacWidgetSleepNight {
+  start: number;
+  minutes: number;
+  ticks?: string;
 }
 
 /**

@@ -106,6 +106,12 @@ What else the snapshot keeps to:
   training effect) — the newest of any sport and of each of the four,
   `macWidgetLatestActivities` — are read once per activity by the publisher; until then their
   stored zone seconds stand in.
+- **Last night is drawn as Overview draws it** (`night`): its stages two minutes a letter, the
+  shallower of each two (`src/sleep/nightTicks.ts`, the rule Overview's `SleepClock` uses), read
+  by the publisher from the Sleep screen's cache once a widget is placed, and again with every
+  new reading and on focus (a night read half-synced must not stay). Sleep's face
+  (`SleepFace`) and Readiness's row (`SleepSkyline`) draw them; until they are read the face
+  draws the record's window in plain ticks and Readiness the stages' shares.
 - **Only one session is drawn on a map**: Latest session's route (`track`, `src/widget/polyline.ts`).
   A stretch of Training has no map: a year of routes would mean reading every session's detail.
 - **The body chart is the Strength screen's heat** (`macWidgetStrength.ts`, imported only when

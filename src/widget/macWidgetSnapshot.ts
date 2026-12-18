@@ -3,7 +3,9 @@ import type {
   StrengthLoadSource,
   TrainingHubActivity,
   TrainingHubActivityDetail,
+  SleepNightStages,
   TrainingHubDailyMetric,
+  TrainingHubSleepRecord,
   TrainingHubStatus,
   TrainingHubUpcomingWorkout,
   UnitSystem
@@ -31,6 +33,7 @@ import {
   type MacWidgetRunningEngine,
   type MacWidgetRunningFitness,
   type MacWidgetSession,
+  type MacWidgetSleepNight,
   type MacWidgetSnapshot,
   type MacWidgetSport,
   type MacWidgetStepKind,
@@ -53,6 +56,7 @@ import { pickLastNightSleep } from "../sleep/sleepFreshness";
 import { formatSleepNightDates } from "../sleep/sleepNightDates";
 import { sleepScoreLabel, sleepScoreTone } from "../sleep/sleepScore";
 import { drawableStages } from "../sleep/sleepStages";
+import { nightTickLetters } from "../sleep/nightTicks";
 import {
   filterUpcomingWorkoutsFromToday,
   formatDistanceMeters,
@@ -61,7 +65,6 @@ import {
   formatHappenDayLabel,
   formatOptionalNumber,
   formatPaceSecondsPerKm,
-  formatSleepClockRange,
   formatSleepDurationMinutes,
   formatUpcomingWorkoutRowStats,
   formatUpcomingWorkoutStats,
@@ -150,6 +153,8 @@ export interface MacWidgetInput {
   athlete?: { birthday?: number; sex?: number };
   /** The Strength screen's sessions, once read (`macWidgetStrength.ts`). */
   strength?: MacWidgetStrengthReader;
+  /** Last night's stages, once read: the Sleep widgets draw them as Overview's face does. */
+  lastNightStages?: SleepNightStages;
 }
 
 /** What the strength sessions say, as the Strength screen reads them. */
@@ -286,7 +291,7 @@ function readiness(input: MacWidgetInput): MacWidgetReadiness {
   if (night) {
     const score = night.score !== undefined && Number.isFinite(night.score) ? Math.round(night.score) : undefined;
     const hrv = snapshot?.trendPoints.find((point) => point.date === night.happenDay)?.avgSleepHrv;
-    const window = formatSleepClockRange(night.sleepStart, night.sleepEnd);
+    const face = isNapOnlyRecord(night) ? undefined : sleepNight(night, input.lastNightStages);
     result.sleep = {
       dates: formatSleepNightDates(night),
       total:
@@ -298,7 +303,7 @@ function readiness(input: MacWidgetInput): MacWidgetReadiness {
       ...(hrv !== undefined && Number.isFinite(hrv) && hrv > 0 ? { hrv: String(Math.round(hrv)) } : {}),
       // The sleep record's own average, never COROS's resting heart rate (as Overview reads it).
       ...(night.avgHr !== undefined && night.avgHr > 0 ? { sleepHr: String(Math.round(night.avgHr)) } : {}),
-      ...(window ? { window } : {}),
+      ...(face ? { night: face } : {}),
       stages: isNapOnlyRecord(night)
         ? []
         : drawableStages(night)
@@ -317,8 +322,36 @@ function readiness(input: MacWidgetInput): MacWidgetReadiness {
   return result;
 }
 
-/** Deep first, as a night is read (Overview's ring goes round the same way). */
+/** Deep first, as a night is read (Overview's stage list reads the same way). */
 const STAGE_ORDER = ["deep", "light", "rem", "awake"];
+
+/** Twelve hours: the face goes round once. */
+const FACE_MINUTES = 720;
+
+/**
+ * The main sleep for the face: its stages where they have been read for this
+ * night, else the record's own window, else nothing.
+ */
+function sleepNight(record: TrainingHubSleepRecord, stages: SleepNightStages | undefined): MacWidgetSleepNight | undefined {
+  const period =
+    stages?.happenDay === record.happenDay
+      ? stages.periods.find((candidate) => candidate.kind === "main" && candidate.intervals.length > 0)
+      : undefined;
+  if (period) {
+    return {
+      start: Math.floor(period.startLocal / 60_000) % 1440,
+      minutes: Math.min(FACE_MINUTES, Math.round((period.endLocal - period.startLocal) / 60_000)),
+      ticks: nightTickLetters(period, FACE_MINUTES)
+    };
+  }
+  const clock = record.sleepStart ? /^(\d{1,2}):(\d{2})$/.exec(record.sleepStart) : null;
+  const minutes = record.windowMinutes;
+  if (!clock || minutes === undefined || !Number.isFinite(minutes) || minutes <= 0) return undefined;
+  return {
+    start: Number(clock[1]) * 60 + Number(clock[2]),
+    minutes: Math.min(FACE_MINUTES, Math.round(minutes))
+  };
+}
 
 /** A day's words: "Today", "Tomorrow", else its weekday; with its weekday and date. */
 function dayWords(happenDay: string, now: Date): Pick<MacWidgetSession, "when" | "weekday" | "dayOfMonth"> {

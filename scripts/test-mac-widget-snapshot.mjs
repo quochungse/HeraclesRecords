@@ -208,9 +208,39 @@ function build(overrides = {}) {
     sleep.stages.map((stage) => [stage.key, stage.weight, stage.name, stage.value]),
     [["deep", 91, "Deep", "1h 31m"], ["light", 246, "Light", "4h 06m"], ["rem", 115, "REM", "1h 55m"], ["awake", 9, "Awake", "9m"]]
   );
-  // The night's own heart rate, and when it was slept.
+  // The night's own heart rate.
   assert.equal(sleep.sleepHr, "53");
-  assert.match(sleep.window, /11:39\s?PM\s?[–-]\s?7:19\s?AM/);
+  // No stages and no window: the face draws nothing of the night.
+  assert.equal(sleep.night, undefined);
+  const windowed = { ...snapshot, sleep: { ...snapshot.sleep, latest: { ...snapshot.sleep.latest, windowMinutes: 460 } } };
+  assert.deepEqual(build({ snapshot: windowed }).readiness.sleep.night, { start: 23 * 60 + 39, minutes: 460 }, "the window alone");
+
+  // The night's stages, two minutes a letter, the shallower of each two (as Overview's face).
+  const at = (hours, minutes) => Date.UTC(2026, 11, 9, hours, minutes);
+  const stage = (name, from, to) => ({ stage: name, startLocal: at(...from), endLocal: at(...to) });
+  const main = {
+    kind: "main",
+    startLocal: at(23, 39),
+    endLocal: at(23, 50),
+    intervals: [
+      stage("light", [23, 39], [23, 42]),
+      stage("awake", [23, 42], [23, 43]),
+      stage("deep", [23, 43], [23, 47]),
+      stage("rem", [23, 47], [23, 50])
+    ]
+  };
+  const nap = { kind: "nap", startLocal: at(13, 0), endLocal: at(13, 20), intervals: [stage("light", [13, 0], [13, 20])] };
+  const stages = (happenDay, periods) => ({ happenDay, periods, source: "cache", mcpState: "ready" });
+  assert.deepEqual(
+    build({ snapshot: windowed, lastNightStages: stages("20261210", [nap, main]) }).readiness.sleep.night,
+    { start: 23 * 60 + 39, minutes: 11, ticks: "laddrr" },
+    "the main sleep's, never a nap's"
+  );
+  assert.deepEqual(
+    build({ snapshot: windowed, lastNightStages: stages("20261209", [main]) }).readiness.sleep.night,
+    { start: 23 * 60 + 39, minutes: 460 },
+    "another night's stages are not this one's"
+  );
   assert.equal(build({ snapshot: { ...snapshot, sleep: { records: [] } } }).readiness.sleep, undefined);
 }
 

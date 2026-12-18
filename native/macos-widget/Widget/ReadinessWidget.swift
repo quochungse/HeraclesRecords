@@ -242,7 +242,11 @@ struct ReadinessMediumView: View {
             .lineLimit(1)
           }
         }
-        if !sleep.stages.isEmpty {
+        // The night in order where its stages are read, as the Sleep widget's face draws it; else
+        // the stages' shares.
+        if let night = sleep.night, night.ticks != nil {
+          SleepSkyline(night: night).frame(height: 14)
+        } else if !sleep.stages.isEmpty {
           SleepStageBar(stages: sleep.stages)
         }
       } else {

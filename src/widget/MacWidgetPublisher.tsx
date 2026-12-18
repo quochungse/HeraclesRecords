@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
+  SleepNightStages,
   TrainingHubActivity,
   TrainingHubActivityDetail,
   TrainingHubStatus,
@@ -8,6 +9,8 @@ import type {
 import type { HallOfRecordsState } from "../records/useHallOfRecords";
 import type { HeraclesRecordsApi } from "../heraclesrecords-api";
 import { useI18n } from "../i18n/useI18n";
+import { isNapOnlyRecord } from "../../electron/sleepMetrics";
+import { pickLastNightSleep } from "../sleep/sleepFreshness";
 import { useLoadSource } from "../training/loadSource";
 import { readStoredSportColors, sportColorCategory } from "../training/sportColors";
 import type { TrainingHubLoadStatus, TrainingHubSnapshot } from "../training/types";
@@ -152,6 +155,27 @@ export function MacWidgetPublisher({
     };
   }, [api, placed, newestStrength]);
 
+  // Last night's stages, for the Sleep widgets' face: read from the Sleep screen's cache (Overview
+  // has usually asked already) once a widget is placed, and read again whenever Overview's reading
+  // changes or the window comes to the front — a night read half-synced is not kept all day. Main
+  // asks COROS again only for a night not yet settled, past its time-to-live.
+  const lastNight = pickLastNightSleep(snapshot?.sleep);
+  const stagedDay = lastNight && !isNapOnlyRecord(lastNight) ? lastNight.happenDay : undefined;
+  const [lastNightStages, setLastNightStages] = useState<SleepNightStages>();
+  useEffect(() => {
+    if (!api || !placed || stagedDay === undefined) return;
+    let live = true;
+    api.getSleepNightStages({ happenDay: stagedDay }).then(
+      (stages) => {
+        if (live && stages.happenDay === stagedDay) setLastNightStages(stages);
+      },
+      () => undefined
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, placed, stagedDay, snapshot, focusCount]);
+
   useEffect(() => {
     const onFocus = () => setFocusCount((count) => count + 1);
     window.addEventListener("focus", onFocus);
@@ -179,7 +203,8 @@ export function MacWidgetPublisher({
         lastDetails,
         summaries,
         athlete: { birthday, sex },
-        strength
+        strength,
+        lastNightStages
       });
       api.publishMacWidget(built).then(
         (result) => {
@@ -210,6 +235,7 @@ export function MacWidgetPublisher({
     lastDetails,
     summaries,
     strength,
+    lastNightStages,
     birthday,
     sex,
     locale,

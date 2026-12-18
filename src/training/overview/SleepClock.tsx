@@ -2,6 +2,7 @@ import { memo, useMemo, useState, type PointerEvent } from "react";
 import type { SleepStageName, SleepStagePeriod, TrainingHubSleepRecord } from "../../../electron/types";
 import { stageName, stageTone } from "../../sleep/components/SleepHypnogram";
 import { nightClock } from "../../sleep/components/nightFrame";
+import { stretchOfTick, TICK_MINUTES, type NightStretch } from "../../sleep/nightTicks";
 import { sleepScoreLabel, sleepScoreTone } from "../../sleep/sleepScore";
 import { formatSleepClockRange, formatSleepDurationMinutes } from "../formatters";
 import { getIntlLocale, t } from "../../i18n/core";
@@ -11,7 +12,8 @@ import { getIntlLocale, t } from "../../i18n/core";
  * from falling asleep to waking, a tick every two minutes, longer the deeper
  * the sleep (awake at the rim, deep reaching in), in its stage's colour. A
  * brief wake keeps its tick: of a tick's two minutes the shallower is drawn
- * (`stretchOfTick`), and the pointer reads the same stretch.
+ * (`stretchOfTick`, shared with the Mac's widgets), and the pointer reads the
+ * same stretch.
  *
  * The middle holds the score and its band in a small line, the time asleep,
  * and the night's clock. A pointer on the face reads the moment its angle
@@ -28,12 +30,9 @@ const SIZE = 220;
 const C = SIZE / 2;
 const RIM = 95;
 const FACE_MINUTES = 720;
-const TICK_MINUTES = 2;
 const QUARTERS = [12, 3, 6, 9];
 /** How far a stage's tick reaches in from the rim. */
 const REACH: Record<"awake" | "rem" | "light" | "deep", number> = { awake: 6, rem: 14, light: 22, deep: 31 };
-/** Shallowest first, for picking a tick's stage. */
-const DEPTH: Record<string, number> = { awake: 0, rem: 1, light: 2, deep: 3 };
 /** A pointer nearer the middle than this reads nothing: that is where the words are. */
 const READ_FROM = 28;
 
@@ -58,11 +57,8 @@ function Radial({ from, to, angle, className }: { from: number; to: number; angl
   return <line className={className} x1={round(x1)} y1={round(y1)} x2={round(x2)} y2={round(y2)} />;
 }
 
-interface Stretch {
-  stage: SleepStageName;
-  /** Minutes from the night's start. */
-  from: number;
-  to: number;
+/** A stretch in minutes from the night's start (`NightStretch`), with its own clock. */
+interface Stretch extends NightStretch {
   startLocal: number;
   endLocal: number;
 }
@@ -102,24 +98,6 @@ function nightOfRecord(record: TrainingHubSleepRecord): Night | undefined {
     return undefined;
   }
   return { startMinute, minutes: Math.min(FACE_MINUTES, Math.round(minutes)), stretches: [] };
-}
-
-function stretchAt(stretches: readonly Stretch[], minute: number): number {
-  return stretches.findIndex((stretch) => minute >= stretch.from && minute < stretch.to);
-}
-
-/**
- * The stretch a tick stands for: of its two minutes the shallower stage, so a
- * brief wake keeps its tick. The pointer reads through this too, so what it
- * names is what is drawn under it. -1 for a tick with no stage.
- */
-function stretchOfTick(stretches: readonly Stretch[], minute: number): number {
-  const first = Math.floor(minute / TICK_MINUTES) * TICK_MINUTES;
-  const candidates = [stretchAt(stretches, first), stretchAt(stretches, first + 1)].filter((index) => index >= 0);
-  if (candidates.length === 0) return -1;
-  return candidates.reduce((best, next) =>
-    DEPTH[stageTone(stretches[next]!.stage)]! < DEPTH[stageTone(stretches[best]!.stage)]! ? next : best
-  );
 }
 
 function reachOf(stage: SleepStageName): number {
