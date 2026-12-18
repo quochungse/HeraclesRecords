@@ -207,6 +207,12 @@ async function main() {
   // the resting rate through it, and today's last reading marked.
   await waitFor(() => js("document.querySelectorAll('.heart-timeline-curve').length === 2"), "the curve, in two runs around the gap");
   assert.ok(await js("Boolean(document.querySelector('.heart-timeline-resting'))"), "the resting rate drawn through the curve");
+  // Its label is drawn over the curve, where no reading crosses it (restingLabel.ts).
+  assert.ok(
+    await js(`(() => { const label = document.querySelector('.heart-timeline-resting-label'); const curve = document.querySelector('.heart-timeline-curve');
+      return Boolean(label && !label.classList.contains('is-crossed') && curve.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING); })()`),
+    "the resting label, clear and over the curve"
+  );
   assert.match(await js("document.querySelector('.heart-timeline .stress-timeline-svg').textContent"), /last reading 08:59/);
   // A pointer over the curve draws a line down the plot at the reading it names.
   await js(`(() => { const svg = document.querySelector('.heart-timeline .stress-timeline-svg'); const box = svg.getBoundingClientRect();

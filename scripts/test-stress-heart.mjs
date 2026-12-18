@@ -383,4 +383,37 @@ const asked = (calls) => calls.map((call) => `${call.args.metrics} ${call.args.s
   assert.match(missing.error ?? "", /queryHeartRateTimeSeries: not offered/);
 }
 
+// --- The day curve's resting label ------------------------------------------
+// It stands beside the dashed line where no reading crosses it: the evening
+// sits a few beats over the resting rate and once drew straight over it.
+{
+  const { placeRestingLabel } = await import(`${pathToFileURL(path.join(repoRoot, "src/stressHeart/restingLabel.ts")).href}${bust}`);
+  const frame = { left: 32, right: 990, top: 10, bottom: 158, dayMinutes: 1440 };
+  frame.y = (bpm) => frame.bottom - Math.min(1, Math.max(0, (bpm - 30) / 180)) * (frame.bottom - frame.top);
+  const day = (valueAt) => Array.from({ length: 1440 }, (_, minute) => valueAt(minute));
+  const place = (minutes, resting = 53, width = 64) => placeRestingLabel(minutes, resting, width, frame, 3);
+
+  const empty = place(day(() => null));
+  assert.deepEqual([empty.x, empty.side, empty.clear], [986, "below", true], "nothing read: the right end, under the line");
+
+  // An evening a few beats over the resting rate: over the line is crossed, under it is clear.
+  const evening = place(day((minute) => (minute < 420 ? 50 + (minute % 6) : 54 + (minute % 6))));
+  assert.deepEqual([evening.x, evening.side, evening.clear], [986, "below", true]);
+  assert.ok(evening.baseline > frame.y(53), "under the line");
+
+  // A night either side of the line until midnight: the label moves left to the day, clear of both.
+  const night = place(day((minute) => (minute >= 1260 ? (minute % 2 ? 42 : 60) : minute >= 480 ? 75 + (minute % 10) : null)));
+  assert.equal(night.clear, true);
+  assert.ok(night.x < frame.left + (1260 / 1440) * (frame.right - frame.left), "left of the night");
+
+  // Crossed everywhere: the right end, marked for its halo.
+  const everywhere = place(day((minute) => (minute % 2 ? 35 : 75)));
+  assert.deepEqual([everywhere.x, everywhere.clear], [986, false]);
+
+  // A resting rate near the plot's floor leaves no room under the line.
+  const low = place(day(() => null), 34);
+  assert.equal(low.side, "above");
+  assert.ok(low.baseline < frame.y(34));
+}
+
 console.log("stress & heart tests passed");

@@ -34,6 +34,9 @@ share), `heart.*`.
   the minute; a session's minutes are its average workout heart rate). Read for the chosen day
   only (`useHeartSeries`, `getHeartSeries`, a request a day, at most `MAX_HEART_SPAN_DAYS`), on
   `HEART_DAY_SCALE` with the resting rate through it; a gap over `BRIDGED_MINUTES` breaks it.
+  Its "resting N" label stands beside the line where no reading crosses it, under it first
+  (`restingLabel.ts`): the evening sits a few beats over resting and buried a label pinned
+  over the right end.
   COROS keeps months of it (2026-07-10 answered on 2026-12-18).
 - **Under the curve, a ladder** of ranges on the same scale — whole day, asleep (the night's
   `avgHr`/`minHr`/`maxHr`, from the sleep records), each session's avg to max — with the

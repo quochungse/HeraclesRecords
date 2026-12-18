@@ -3,6 +3,7 @@ import { HEART_MINUTES_PER_DAY } from "../../../electron/stressHeartParser";
 import type { HeartDaySeries } from "../../../electron/types";
 import { useI18n } from "../../i18n/useI18n";
 import { HEART_DAY_SCALE, clockOf, lastHeartMinute, type LanePiece, type LaneSession } from "../stressHeartModel";
+import { placeRestingLabel } from "../restingLabel";
 import {
   BADGE_R,
   DAY_MINUTES,
@@ -54,6 +55,10 @@ export function HeartDayTimeline({ series, resting, sleep, sessions, live }: Hea
   const frameRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<Hover | null>(null);
+  const restingLabelRef = useRef<SVGTextElement | null>(null);
+  const restingText = resting !== undefined ? t("heart.timeline.resting", { bpm: Math.round(resting) }) : "";
+  // The label's own width, measured once drawn; a guess until then.
+  const [restingLabelWidth, setRestingLabelWidth] = useState(0);
 
   useLayoutEffect(() => {
     const frame = frameRef.current;
@@ -63,6 +68,11 @@ export function HeartDayTimeline({ series, resting, sleep, sessions, live }: Hea
     observer.observe(frame);
     return () => observer.disconnect();
   }, []);
+
+  useLayoutEffect(() => {
+    const label = restingLabelRef.current;
+    if (label) setRestingLabelWidth(label.getComputedTextLength());
+  }, [restingText, width]);
 
   const plotWidth = Math.max(0, width - LEFT - RIGHT);
   const x = (minute: number) => LEFT + (minute / DAY_MINUTES) * plotWidth;
@@ -113,17 +123,37 @@ export function HeartDayTimeline({ series, resting, sleep, sessions, live }: Hea
         ))}
 
         {resting !== undefined ? (
-          <g>
-            <line className="heart-timeline-resting" x1={LEFT} x2={width - RIGHT} y1={y(resting)} y2={y(resting)} />
-            <text className="heart-timeline-resting-label" x={width - RIGHT - 4} y={y(resting) - 5} textAnchor="end">
-              {t("heart.timeline.resting", { bpm: Math.round(resting) })}
-            </text>
-          </g>
+          <line className="heart-timeline-resting" x1={LEFT} x2={width - RIGHT} y1={y(resting)} y2={y(resting)} />
         ) : null}
 
         {paths.map((d, index) => (
           <path key={index} className="heart-timeline-curve" d={d} />
         ))}
+
+        {resting !== undefined
+          ? (() => {
+              // Beside the line where no reading crosses it, over the curve
+              // (with a halo) only where every place is crossed.
+              const place = placeRestingLabel(
+                minutes,
+                resting,
+                restingLabelWidth || restingText.length * 6,
+                { left: LEFT, right: width - RIGHT, top: PLOT_TOP, bottom: PLOT_BOTTOM, dayMinutes: DAY_MINUTES, y },
+                BRIDGED_MINUTES
+              );
+              return (
+                <text
+                  ref={restingLabelRef}
+                  className={`heart-timeline-resting-label${place.clear ? "" : " is-crossed"}`}
+                  x={place.x}
+                  y={place.baseline}
+                  textAnchor="end"
+                >
+                  {restingText}
+                </text>
+              );
+            })()
+          : null}
 
         {laneMarks({
           x,
@@ -150,7 +180,7 @@ export function HeartDayTimeline({ series, resting, sleep, sessions, live }: Hea
       </>
     );
     // x and y read nothing but the width-derived numbers named here.
-  }, [width, plotWidth, series, resting, sleep, sessions, live, until, lastMinute, t, locale]);
+  }, [width, plotWidth, series, resting, restingText, restingLabelWidth, sleep, sessions, live, until, lastMinute, t, locale]);
 
   function onPointerMove(event: PointerEvent<SVGSVGElement>) {
     const box = event.currentTarget.getBoundingClientRect();

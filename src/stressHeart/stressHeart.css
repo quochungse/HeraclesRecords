@@ -609,6 +609,15 @@
   fill: var(--heart-rate-resting);
 }
 
+/* No place beside the line was clear of the curve (restingLabel.ts): the label
+   is drawn over it, ringed in the ground as the reading's dot is. */
+.stress-timeline-svg .heart-timeline-resting-label.is-crossed {
+  paint-order: stroke;
+  stroke: var(--bg-base);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
 .heart-timeline-dot {
   fill: var(--heart-rate);
   stroke: var(--bg-base);
