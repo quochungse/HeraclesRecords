@@ -25,6 +25,7 @@ import {
 } from "../training/formatters";
 import { useUnitSystem } from "../units/UnitSystemProvider";
 import { formatTemperatureValue, formatVerticalRate } from "../units/units";
+import { HeartRateRecovery } from "../training/components/HeartRateRecovery";
 import { ActivitySeriesChart } from "../training/components/ActivitySeriesChart";
 import {
   altitudeRange,
@@ -333,6 +334,9 @@ export function RunDetailView({
     if (detail?.weather?.humidityPct !== undefined) {
       stats.push({ id: "run.detail.humidity", label: t("run.detail.humidity"), value: `${Math.round(detail.weather.humidityPct)}%` });
     }
+    if (detail?.gear && detail.gear.length > 0) {
+      stats.push({ id: "run.detail.gear", label: t("run.detail.gear"), value: detail.gear.map((item) => item.name).join(", ") });
+    }
     return stats;
   }, [detail, locale]);
 
@@ -497,6 +501,8 @@ export function RunDetailView({
           motion={trail ? "trail" : "pace"}
         />
       ) : null}
+
+      <HeartRateRecovery recovery={detail?.recoveryHr} variant="page" />
 
       {ground && ground.legs.length > 0 ? <ClimbsPanel legs={ground.legs} /> : null}
 

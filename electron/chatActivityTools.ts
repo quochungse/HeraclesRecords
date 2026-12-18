@@ -1,3 +1,4 @@
+import { recoveryFigures } from "./heartRateRecovery";
 import { summarizeActivityWindow, type ActivityWindow } from "./activityMetrics";
 import {
   activityReading,
@@ -195,7 +196,8 @@ export function getChatActivityTools(): CorosMcpTool[] {
       description:
         "One activity in depth. Always returns the summary: local start and " +
         "weekday, pace or speed, grade-adjusted pace, HR, ascent/descent, load, " +
-        "aerobic/anaerobic training effect, VO2max, weather, and the average and " +
+        "aerobic/anaerobic training effect, VO2max, weather, heart rate 1 and 2 " +
+        "min after the stop, gear and watch, and the average and " +
         "peak of cadence, stride, ground contact, vertical oscillation/ratio and " +
         "power. Optional sections: laps (per-lap table with structured-workout " +
         "phase), zones (this activity's HR zone time), trend (first → last third " +
@@ -1384,7 +1386,10 @@ export function formatActivityDetailForChat(
   const context = [
     readsMovement(reading) ? formatActivityDynamics(detail.dynamics, cycling) : undefined,
     formatActivityEffect(detail.effect),
-    formatActivityWeather(detail.weather)
+    formatActivityWeather(detail.weather),
+    formatRecoveryHr(detail),
+    detail.gear && detail.gear.length > 0 ? `Gear: ${detail.gear.map((item) => item.name).join(", ")}` : undefined,
+    detail.devices && detail.devices.length > 0 ? `Recorded with: ${detail.devices.join(", ")}` : undefined
   ].filter(Boolean);
   if (context.length > 0) {
     sections.push("", context.join("\n"));
@@ -1546,6 +1551,21 @@ function formatActivityEffect(
   ].filter(Boolean);
 
   return parts.length > 0 ? `Training effect: ${parts.join(" · ")}` : undefined;
+}
+
+/** The heart rate after the stop, as COROS's app states it: at the stop, 1 and 2 minutes on. */
+function formatRecoveryHr(detail: TrainingHubActivityDetail): string | undefined {
+  const figures = recoveryFigures(detail.recoveryHr);
+  if (!figures) {
+    return undefined;
+  }
+  const change = (drop: number | undefined) =>
+    drop === undefined ? "" : drop >= 0 ? ` (−${drop})` : ` (+${-drop}, it rose)`;
+  const after = [
+    figures.oneMinute !== undefined ? `${figures.oneMinute} after 1 min${change(figures.dropOneMinute)}` : undefined,
+    figures.twoMinutes !== undefined ? `${figures.twoMinutes} after 2 min${change(figures.dropTwoMinutes)}` : undefined
+  ].filter(Boolean);
+  return `Heart rate after the stop: ${figures.atStop} bpm at the stop` + (after.length > 0 ? `, ${after.join(", ")}` : "");
 }
 
 function formatActivityWeather(

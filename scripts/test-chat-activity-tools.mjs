@@ -261,6 +261,14 @@ const dynamicsChatFixture = {
     currentVo2Max: 47
   },
   weather: { temperature: 304, bodyFeelTemp: 317, humidity: 610 },
+  // As COROS sent them for a run on 2026-12-17: two minutes a second after the
+  // stop (0 a gap), the shoes linked to it, the watch.
+  recoveryHr: {
+    stopTimestamp: 1797510209,
+    hrList: [164, 164, 163, 0, 0, ...Array.from({ length: 54 }, () => 150), 146, ...Array.from({ length: 59 }, () => 141), 139]
+  },
+  usedGearList: [{ brandName: "Adidas Evo SL", gearId: "482209312102875136", gearName: "Adidas Evo SL", type: 1 }],
+  deviceList: [{ name: "COROS PACE 4 C831DC", type: 41, vendorId: 0, version: "" }],
   zoneList: [
     {
       type: 126,
@@ -340,6 +348,16 @@ assert.match(dynamicsText, /vertical ratio 10\.0%/);
 assert.match(dynamicsText, /power 160 W \(max 201\)/);
 assert.match(dynamicsText, /Training effect: aerobic 3\.8\/5 · anaerobic 0\.2\/5 · VO2max 47/);
 assert.match(dynamicsText, /Conditions: 30\.4 °C · feels like 31\.7 °C · humidity 61%/);
+assert.match(dynamicsText, /Heart rate after the stop: 164 bpm at the stop, 146 after 1 min \(−18\), 139 after 2 min \(−25\)/);
+assert.match(dynamicsText, /Gear: Adidas Evo SL\nRecorded with: COROS PACE 4 C831DC/);
+{
+  const parsed = parseActivityDetail(dynamicsChatFixture);
+  assert.equal(parsed.recoveryHr.stoppedAt, 1797510209000);
+  assert.equal(parsed.recoveryHr.bpm.length, 120);
+  assert.deepEqual(parsed.recoveryHr.bpm.slice(2, 6), [163, null, null, 150], "COROS's 0 is a gap");
+  assert.deepEqual(parsed.gear, [{ name: "Adidas Evo SL", type: 1 }]);
+  assert.deepEqual(parsed.devices, ["COROS PACE 4 C831DC"]);
+}
 assert.match(dynamicsText, /HR zones \(this activity\):/);
 // COROS's numbering, as get_training_zones prints it: bucket 0 is Z1.
 assert.match(dynamicsText, /- Z1 <133 bpm: 1:06 \(1%\)/);

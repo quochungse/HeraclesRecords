@@ -8,7 +8,8 @@
 // - A past day leads with its average and draws a bar for every reading.
 // - The day's levels are one bar with no legend; a part names itself when
 //   pointed at.
-// - Heart rate draws the night's heart rate and each session on the day's
+// - Heart rate draws the day's curve a minute (read for the day chosen), and
+//   the night's heart rate and each session on the day's
 //   ladder — the session's highest from its detail, which the list lacks; a
 //   day's range takes in the night inside it, which COROS's own can miss —
 //   each session's own time in its zones, and the period's in the account's.
@@ -165,7 +166,12 @@ async function main() {
     minHr: 48,
     maxHr: 85
   };
+  // Today's heart rate a minute: 00:00–09:00, a gap at 03:00–03:10.
+  const heartMinutes = Array.from({ length: 1440 }, (_, minute) =>
+    minute < 540 && !(minute >= 180 && minute < 190) ? 50 + (minute % 30) : null
+  );
   await harness("mount", "HeartRateView", { activities: [RUN] }, {
+    getHeartSeries: { days: [{ day: TODAY, minutes: heartMinutes }], mcpState: "ready" },
     getStressHeartDays: { days: HEART_DAYS, mcpState: "ready", source: "cache", fetchedAt: Date.now() },
     getSleepHistory: { records: [TONIGHT, night(YESTERDAY, 52), night(RUN_DAY, 53)], mcpState: "ready", source: "cache" },
     getActivityDetailSummaries: [
@@ -197,6 +203,27 @@ async function main() {
   });
 
   await waitFor(() => js("document.querySelectorAll('.heart-ladder-row').length > 0"), "the day's ladder is drawn");
+  // The day's curve, a reading a minute: broken where the watch read nothing,
+  // the resting rate through it, and today's last reading marked.
+  await waitFor(() => js("document.querySelectorAll('.heart-timeline-curve').length === 2"), "the curve, in two runs around the gap");
+  assert.ok(await js("Boolean(document.querySelector('.heart-timeline-resting'))"), "the resting rate drawn through the curve");
+  assert.match(await js("document.querySelector('.heart-timeline .stress-timeline-svg').textContent"), /last reading 08:59/);
+  // A pointer over the curve draws a line down the plot at the reading it names.
+  await js(`(() => { const svg = document.querySelector('.heart-timeline .stress-timeline-svg'); const box = svg.getBoundingClientRect();
+    svg.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: box.left + 32 + (box.width - 42) * (8.5 / 24), clientY: box.top + 80 })); })()`);
+  await waitFor(() => js("Boolean(document.querySelector('.heart-timeline .stress-timeline-cursor'))"), "the cursor's line");
+  assert.equal(
+    await js("document.querySelector('.heart-timeline .stress-timeline-cursor').getAttribute('x1')"),
+    await js("document.querySelector('.heart-timeline .heart-timeline-dot').getAttribute('cx')"),
+    "the line stands on the reading"
+  );
+  await js(`document.querySelector('.heart-timeline .stress-timeline-svg').dispatchEvent(new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body }))`);
+  // StrictMode asks twice; main's queue answers the second from its cache.
+  assert.deepEqual(
+    [...new Set((await harness("calls", "getHeartSeries")).map((call) => `${call.args[0].fromDay}-${call.args[0].toDay}`))],
+    [`${TODAY}-${TODAY}`],
+    "the chosen day alone"
+  );
   // The month, as Sleep and Stress level list it.
   assert.equal(await js("document.querySelectorAll('.stress-day-row').length"), 30);
   const todayRecord = DAYS.find((record) => record.day === TODAY);
@@ -248,6 +275,16 @@ async function main() {
 
   await js("document.querySelectorAll('.stress-day-row')[2].click()");
   await waitFor(() => js("document.querySelectorAll('.heart-ladder-row.is-session').length === 1"), "the run is on its day's ladder");
+  assert.equal((await harness("calls", "getHeartSeries")).at(-1).args[0].fromDay, dayKey(-2), "a day chosen is read");
+  // Refresh reads the chosen day's curve again past main's cache, with the figures.
+  const curveReads = (await harness("calls", "getHeartSeries")).length;
+  await js("document.querySelector('.stress-refresh-button').click()");
+  await waitFor(async () => (await harness("calls", "getHeartSeries")).length > curveReads, "the curve is read again");
+  assert.deepEqual(
+    (await harness("calls", "getHeartSeries")).at(-1).args[0],
+    { fromDay: dayKey(-2), toDay: dayKey(-2), refresh: true },
+    "refresh asks past the cache"
+  );
   assert.match(await js("document.querySelector('.stress-day-figure dd > span').textContent"), /^avg \d+ bpm$/, "a past day's average under its range");
   // The session's range on the ladder, avg to max from its detail; its zones
   // folded until the session is pressed.

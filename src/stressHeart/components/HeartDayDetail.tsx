@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 import type {
   ActivityDetailSummary,
   CorosProfileZoneFamily,
+  HeartDaySeries,
   StressHeartDay,
   TrainingHubActivityDetail,
   TrainingHubSleepRecord
@@ -19,9 +20,11 @@ import {
   dayDate,
   heartScaleAt,
   restingAgainstWeek,
+  type LanePiece,
   type LaneSession
 } from "../stressHeartModel";
 import { BPM, DayTip, bpm, type TipRow } from "./trendParts";
+import { HeartDayTimeline } from "./HeartDayTimeline";
 import { ZoneRows } from "./ZoneRows";
 
 interface HeartDayDetailProps {
@@ -30,6 +33,11 @@ interface HeartDayDetailProps {
   byDay: ReadonlyMap<string, StressHeartDay>;
   /** The night that ended this morning, when it carries a heart rate. */
   night: TrainingHubSleepRecord | undefined;
+  /** The day's heart rate a minute, once read. */
+  series: HeartDaySeries | undefined;
+  seriesLoading: boolean;
+  /** The sleep on the day's line. */
+  sleep: LanePiece[];
   sessions: LaneSession[];
   /** Each session's detail: its highest heart rate and its own zones. */
   details: ReadonlyMap<string, TrainingHubActivityDetail | null>;
@@ -63,11 +71,10 @@ interface LadderRow {
 
 /**
  * One day's heart rate: its resting heart rate (set by the night, so stated
- * even for today), COROS's range for the day, and a ladder of where it sat —
- * the whole day, asleep and each session — on one scale, with the resting rate
- * drawn through it. A row says what it holds when pointed at. COROS sends no
- * heart rate through the day, only these figures. Today states no average
- * (`stressHeartModel.ts`).
+ * even for today), COROS's range for the day, the day's curve a minute, and a
+ * ladder of where it sat — the whole day, asleep and each session — on the
+ * curve's scale, with the resting rate drawn through both. A row says what it
+ * holds when pointed at. Today states no average (`stressHeartModel.ts`).
  *
  * Each session below carries its own time in its zones, folded until opened.
  */
@@ -76,6 +83,9 @@ export function HeartDayDetail({
   record,
   byDay,
   night,
+  series,
+  seriesLoading,
+  sleep,
   sessions,
   details,
   summaries,
@@ -251,6 +261,12 @@ export function HeartDayDetail({
           </div>
         </dl>
       </header>
+
+      {series || !seriesLoading ? (
+        <HeartDayTimeline series={series} resting={resting} sleep={sleep} sessions={sessions} live={isToday} />
+      ) : (
+        <div className="stress-timeline is-loading">{t("heart.timeline.loading")}</div>
+      )}
 
       {rows.length > 0 ? (
         <div

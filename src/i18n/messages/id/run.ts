@@ -65,6 +65,7 @@ const run: RunMessages = {
   "run.detail.anaerobic": "Efek anaerobik",
   "run.detail.temperature": "Suhu",
   "run.detail.humidity": "Kelembapan",
+  "run.detail.gear": "Perlengkapan",
   "run.run": "Lari",
   "run.detail.untitled.road": "Lari jalan raya",
   "run.detail.untitled.trail": "Trail run",

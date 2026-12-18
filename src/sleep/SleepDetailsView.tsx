@@ -5,6 +5,10 @@ import { SleepNightList } from "./components/SleepNightList";
 import { SleepTrendChart } from "./components/SleepTrendChart";
 import { SLEEP_HISTORY_DAYS, useSleepHistory } from "./useSleepHistory";
 import { useSleepNightSeries } from "./useSleepNightSeries";
+import { useSleepNightStages } from "./useSleepNightStages";
+import { useSleepNightHeart } from "./useSleepNightHeart";
+import { useSleepListStages } from "./useSleepListStages";
+import { isNapOnlyRecord } from "../../electron/sleepMetrics";
 import { HrvBaselineChart } from "../training/components/HrvBaselineChart";
 import { MCP_SLEEP_SUBJECT, mcpNotice } from "../mcp/mcpNotice";
 import type { HeraclesRecordsApi } from "../heraclesrecords-api";
@@ -79,6 +83,20 @@ export function SleepDetailsView({
     loading: seriesLoading,
     refresh: refreshSeries
   } = useSleepNightSeries(api, selectedDay);
+  const [stagesRefresh, setStagesRefresh] = useState(0);
+  const { stages, loading: stagesLoading } = useSleepNightStages(api, selectedDay, stagesRefresh);
+  const stagedDays = useMemo(
+    () => records.filter((record) => !isNapOnlyRecord(record)).map((record) => record.happenDay),
+    [records]
+  );
+  const listStages = useSleepListStages(api, stagedDays);
+  // A day of naps alone has no night to lay a heart rate over.
+  const { points: heart, loading: heartLoading } = useSleepNightHeart(
+    api,
+    selectedDay,
+    !!selected && !isNapOnlyRecord(selected),
+    stagesRefresh
+  );
 
   // One button, the whole screen: refreshing the nights but leaving the curve
   // on a cached copy would have the two halves of the panel describing
@@ -86,6 +104,7 @@ export function SleepDetailsView({
   const refreshAll = useCallback(() => {
     refresh();
     refreshSeries();
+    setStagesRefresh((count) => count + 1);
   }, [refresh, refreshSeries]);
   const fetchedAtLabel = formatFetchedAt(snapshot?.fetchedAt);
 
@@ -172,6 +191,7 @@ export function SleepDetailsView({
                 onSelect={setSelectedDay}
                 loading={loading}
                 mcpState={mcpState}
+                stagesByDay={listStages}
               />
             </div>
           </div>
@@ -181,6 +201,10 @@ export function SleepDetailsView({
               record={selected}
               series={series}
               seriesLoading={seriesLoading}
+              stages={stages}
+              stagesLoading={stagesLoading}
+              heart={heart}
+              heartLoading={heartLoading}
               pending={loading && records.length === 0}
               hasNights={records.length > 0}
               mcpState={mcpState}

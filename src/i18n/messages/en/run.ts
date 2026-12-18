@@ -66,6 +66,7 @@ const run = {
   "run.detail.anaerobic": "Anaerobic effect",
   "run.detail.temperature": "Temperature",
   "run.detail.humidity": "Humidity",
+  "run.detail.gear": "Gear",
   "run.run": "Run",
   "run.detail.untitled.road": "Road run",
   "run.detail.untitled.trail": "Trail run",

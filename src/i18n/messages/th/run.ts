@@ -65,6 +65,7 @@ const run: RunMessages = {
   "run.detail.anaerobic": "ผลการฝึกแอนแอโรบิก",
   "run.detail.temperature": "อุณหภูมิ",
   "run.detail.humidity": "ความชื้น",
+  "run.detail.gear": "อุปกรณ์",
   "run.run": "การวิ่ง",
   "run.detail.untitled.road": "วิ่งถนน",
   "run.detail.untitled.trail": "วิ่งเทรล",

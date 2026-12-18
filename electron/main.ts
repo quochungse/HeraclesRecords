@@ -347,8 +347,11 @@ import {
   getSleepHistory
 } from "./sleepHistoryService";
 import { clearSleepSeriesCache, getSleepNightSeries } from "./sleepSeriesService";
+import { clearSleepStagesCache, getSleepNightStages } from "./sleepStagesService";
+import { clearRecoveryHistory } from "./evoLabService";
 import {
   clearStressHeartCache,
+  getHeartSeries,
   getStressHeartDays,
   getStressSeries
 } from "./stressHeartService";
@@ -2233,7 +2236,9 @@ function registerIpcHandlers(): void {
     // The cached nights belong to the account that just left.
     clearSleepHistoryCache();
     clearSleepSeriesCache();
+    clearSleepStagesCache();
     clearStressHeartCache();
+    clearRecoveryHistory();
     // Sync belongs to an account, so signing out has to stop it. Without this
     // the loop keeps publishing into the vault of the account that just left —
     // and anything done on this machine afterwards would land in their data.
@@ -2700,9 +2705,13 @@ function registerIpcHandlers(): void {
     (_event, request: { happenDay: string; refresh?: boolean }) =>
       getSleepNightSeries(request)
   );
+  ipcMain.handle("sleep:getNightStages", (_event, request: { happenDay: string; refresh?: boolean }) =>
+    getSleepNightStages(request)
+  );
 
-  // Stress level and Heart rate: their days, and a run of days' five-minute
-  // stress readings. Both are cached by day in the main process.
+  // Stress level and Heart rate: their days, a run of days' five-minute
+  // stress readings, and a day's heart rate a minute. All are cached by day in
+  // the main process.
   ipcMain.handle("stressHeart:getDays", (_event, request?: { refresh?: boolean }) =>
     getStressHeartDays(request ?? {})
   );
@@ -2711,6 +2720,12 @@ function registerIpcHandlers(): void {
     "stressHeart:getSeries",
     (_event, request: { fromDay: string; toDay: string; refresh?: boolean }) =>
       getStressSeries(request)
+  );
+
+  ipcMain.handle(
+    "stressHeart:getHeartSeries",
+    (_event, request: { fromDay: string; toDay: string; refresh?: boolean }) =>
+      getHeartSeries(request)
   );
 
   ipcMain.handle("trainingHub:getDailyHealthData", (_event, days?: number) =>

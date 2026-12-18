@@ -63,10 +63,6 @@ function toOptionalNumber(value: unknown): number | undefined {
   return undefined;
 }
 
-function happenDayToIso(happenDay: string): string {
-  return `${happenDay.slice(0, 4)}-${happenDay.slice(4, 6)}-${happenDay.slice(6, 8)}`;
-}
-
 function isoToHappenDay(value: string): string | undefined {
   const match = value.match(/^(\d{4})[-/](\d{2})[-/](\d{2})/);
   if (!match) {
@@ -378,12 +374,16 @@ function parseProseDailyHealthSection(
     ? parseLabeledNumber(sleepHrLine, [/\bmax(?:imum)?\b\s*[:=]?\s*([\d,.]+)/i])
     : undefined;
 
-  // "Steps: 23,316 | Calories: 1,649 kcal | Exercise: 1h 47min" and
-  // "Stress: Avg 40", which Coach's fitness trends read beside the load.
+  // "Steps: 23,316 | Calories: 1,649 kcal | Exercise: 1h 47min" and the
+  // day's stress, which Coach's fitness trends read beside the load: "Stress:
+  // Avg 40" until COROS MCP of 2026-12-17, "Average Stress: 16" since.
   const exerciseMinutes = parseDurationLineMinutes(
     section.match(/\bExercise\s*:\s*([^|\n]+)/i)?.[1]
   );
-  const stressAvg = parseLabeledNumber(section, [/\bStress\s*:\s*Avg\s*([\d.]+)/i]);
+  const stressAvg = parseLabeledNumber(section, [
+    /\bStress\s*:\s*Avg\s*([\d.]+)/i,
+    /^\s*Average Stress\s*:\s*([\d.]+)/im
+  ]);
 
   // "Total: 4h 58min | Deep: 40 min | Light: 3h 3min | REM: 59 min | Awake: 16 min"
   const stageLine = section.match(/^\s*Total\s*:[^\n]*\bDeep\s*:[^\n]*/im)?.[0];
@@ -542,10 +542,11 @@ function schemaPropertyNames(schema: Record<string, unknown>): string[] {
  * The arguments for one daily-health query, built from the schema the tool
  * publishes rather than from twenty guesses.
  *
- * The live COROS tool declares exactly one property — `days` — with
- * `additionalProperties: false`, and ignores a date range if one is sent. The
- * old builder fired every spelling of a date at it and paid a round trip for
- * each, which is the same bill `sleepDataService` used to run up.
+ * The COROS tool declared only `days` until its release of 2026-12-17, which
+ * added `startDate`/`endDate` (`yyyyMMdd`, over `days` when sent) and
+ * `metrics` (default `all`, the segments read here). The old builder fired
+ * every spelling of a date at it and paid a round trip for each, which is the
+ * same bill `sleepDataService` used to run up.
  */
 function buildDailyHealthToolArgs(
   tool: CorosMcpTool,
@@ -566,8 +567,8 @@ function buildDailyHealthToolArgs(
     };
 
     set("days", days);
-    set("startDate", happenDayToIso(startDay));
-    set("endDate", happenDayToIso(endDay));
+    set("startDate", startDay);
+    set("endDate", endDay);
     set("startDay", startDay);
     set("endDay", endDay);
     set("start_day", startDay);

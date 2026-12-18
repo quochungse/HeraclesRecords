@@ -4256,13 +4256,13 @@ td span {
   right: 0;
 }
 
-.sleep-detail-metric:hover > .sleep-metric-note,
-.sleep-detail-metric:focus-within > .sleep-metric-note {
+.sleep-detail-fact:hover > .sleep-metric-note,
+.sleep-detail-fact:focus-within > .sleep-metric-note {
   opacity: 1;
   transform: translateY(0);
 }
 
-.sleep-detail-metric dd.has-note:focus-visible {
+.sleep-detail-fact dd.has-note:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 2px;
 }

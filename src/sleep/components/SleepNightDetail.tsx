@@ -12,16 +12,22 @@ import {
   timeInBedMinutes
 } from "../sleepStages";
 import { SleepNightCurve } from "./SleepNightCurve";
-import { SleepStageDonut } from "./SleepStageDonut";
+import { SleepNightTimeline } from "./SleepNightTimeline";
 import { mcpShortTextOr, type McpConnectionState } from "../../mcp/mcpNotice";
 import {
   isNapOnlyRecord,
+  napMinutes,
   totalSleepMinutes
 } from "../../../electron/sleepMetrics";
+import { nightCourse, stageMinutesOf } from "../../../electron/sleepStageFacts";
+import { sleepWindowBounds } from "../../../electron/sleepSeriesParser";
 import { formatNapValue, napClocks, napHover } from "../napSummary";
 import { SleepMetricValue } from "./SleepMetricValue";
+import { nightClock } from "./nightFrame";
+import type { NightHeartPoint } from "../useSleepNightHeart";
 import type {
   SleepNightSeries,
+  SleepNightStages,
   TrainingHubSleepRecord
 } from "../../../electron/types";
 import type { TrainingTrendPoint } from "../../training/types";
@@ -31,6 +37,12 @@ interface SleepNightDetailProps {
   record: TrainingHubSleepRecord | null;
   series: SleepNightSeries | null;
   seriesLoading: boolean;
+  /** The night's stages, interval by interval (`querySleepStages`). */
+  stages?: SleepNightStages | null;
+  stagesLoading?: boolean;
+  /** The heart rate a minute across the days the night touches (`useSleepNightHeart`). */
+  heart?: readonly NightHeartPoint[] | null;
+  heartLoading?: boolean;
   /** The night list is still loading, so there is nothing to pick yet. */
   pending?: boolean;
   /** False when COROS returned no nights at all — a different empty to a
@@ -87,27 +99,116 @@ function Figure({
   );
 }
 
-function Metric({
-  label,
-  value,
-  hover
-}: {
+interface NightFact {
+  key: string;
   label: string;
   value: string;
   hover?: string;
-}) {
+}
+
+function Fact({ label, value, hover }: Omit<NightFact, "key">) {
   return (
-    <div className="sleep-detail-metric">
+    <div className="sleep-detail-fact">
       <dt>{label}</dt>
       <SleepMetricValue label={label} value={value} hover={hover} />
     </div>
   );
 }
 
+/**
+ * What the night's course says, read off its stages (`nightCourse`, the one
+ * reading Coach gives too): when sleep came, how long deep took to come and its
+ * longest stretch, the REM periods. Then COROS's own wake-ups and efficiency,
+ * and the naps on a day that had them. A fact the night cannot answer — no
+ * stages yet, or none at all for an old night — is left out rather than shown
+ * as a dash: a row of dashes reads as a broken night, not a missing one.
+ */
+function nightFacts(record: TrainingHubSleepRecord, stages: SleepNightStages | null | undefined): NightFact[] {
+  const facts: NightFact[] = [];
+  const period =
+    stages?.happenDay === record.happenDay ? stages.periods.find((item) => item.kind === "main") : undefined;
+  const course = period ? nightCourse(period) : undefined;
+  const onset = course?.onset;
+
+  if (period && onset) {
+    const latency = stageMinutesOf({ startLocal: period.startLocal, endLocal: onset.startLocal });
+    facts.push({
+      key: "asleep",
+      label: t("sleep.fact.fellAsleep"),
+      value: nightClock(onset.startLocal),
+      hover: latency > 0 ? t("sleep.fact.fellAsleepNote", { duration: formatSleepDurationMinutes(latency) }) : undefined
+    });
+  }
+  if (onset && course?.firstDeep) {
+    facts.push({
+      key: "toDeep",
+      label: t("sleep.fact.toDeep"),
+      value: formatSleepDurationMinutes(
+        stageMinutesOf({ startLocal: onset.startLocal, endLocal: course.firstDeep.startLocal })
+      ),
+      hover: t("sleep.fact.toDeepNote", { time: nightClock(course.firstDeep.startLocal) })
+    });
+  }
+  if (course && course.longestDeep > 0) {
+    const longest = period!.intervals.find(
+      (interval) => interval.stage === "deep" && stageMinutesOf(interval) === course.longestDeep
+    );
+    facts.push({
+      key: "longestDeep",
+      label: t("sleep.fact.longestDeep"),
+      value: formatSleepDurationMinutes(course.longestDeep),
+      hover: longest ? `${nightClock(longest.startLocal)}–${nightClock(longest.endLocal)}` : undefined
+    });
+  }
+  if (course && course.firstRem) {
+    facts.push({
+      key: "rem",
+      label: t("sleep.fact.remPeriods"),
+      value: String(course.remPeriods),
+      hover: t("sleep.fact.remNote", { time: nightClock(course.firstRem.startLocal) })
+    });
+  }
+
+  // COROS's own count, as its app gives it; the stages say how the time awake fell.
+  const awake = course?.wakes.reduce((total, interval) => total + stageMinutesOf(interval), 0) ?? 0;
+  const wakeNote =
+    course?.longestWake && awake > 0
+      ? t("sleep.fact.wakeNote", {
+          duration: formatSleepDurationMinutes(awake),
+          longest: formatSleepDurationMinutes(stageMinutesOf(course.longestWake)),
+          time: nightClock(course.longestWake.startLocal)
+        })
+      : undefined;
+  const overFive =
+    record.awakeCountOverFiveMinutes ?? course?.wakes.filter((interval) => stageMinutesOf(interval) > 5).length;
+  if (overFive !== undefined) {
+    facts.push({ key: "wakeUps", label: t("sleep.m.wakeUps"), value: String(overFive), hover: wakeNote });
+  }
+
+  const efficiency = sleepEfficiencyPercent(record);
+  if (efficiency !== undefined) {
+    facts.push({ key: "efficiency", label: t("sleep.m.efficiency"), value: formatSleepPercent(efficiency) });
+  }
+
+  // A day with naps: the header's length is the whole day's, so the main
+  // sleep is said apart from them.
+  if ((napMinutes(record) ?? 0) > 0) {
+    if (!isNapOnlyRecord(record) && record.totalMinutes !== undefined) {
+      facts.push({ key: "main", label: t("sleep.m.main"), value: formatSleepDurationMinutes(record.totalMinutes) });
+    }
+    facts.push({ key: "naps", label: t("sleep.m.naps"), value: formatNapValue(record), hover: napHover(record) });
+  }
+  return facts;
+}
+
 export function SleepNightDetail({
   record,
   series,
   seriesLoading,
+  stages: nightStages,
+  stagesLoading,
+  heart = null,
+  heartLoading = false,
   pending = false,
   hasNights = true,
   mcpState,
@@ -156,9 +257,8 @@ export function SleepNightDetail({
   const sleepHr = finite(record.avgHr);
   const sleepHrLow = finite(record.minHr);
   const sleepHrHigh = finite(record.maxHr);
-  const stages = stageBreakdown(record);
   const inBed = timeInBedMinutes(record);
-  const efficiency = sleepEfficiencyPercent(record);
+  const facts = nightFacts(record, nightStages);
 
   return (
     <div className={`sleep-detail tone-${sleepScoreTone(record.score)}`}>
@@ -174,6 +274,11 @@ export function SleepNightDetail({
                 <Moon size={13} aria-hidden="true" />
                 {window}
                 <AlarmClock size={13} aria-hidden="true" />
+                {inBed !== undefined ? (
+                  <span className="sleep-detail-inbed">
+                    {t("sleep.detail.inBed", { duration: formatSleepDurationMinutes(inBed) })}
+                  </span>
+                ) : null}
               </>
             ) : napOnly ? (
               // Deliberately without the moon-and-alarm pair the window line
@@ -235,56 +340,34 @@ export function SleepNightDetail({
         <p className="sleep-detail-naps-only">
           {t("sleep.detail.napsOnlyNote")}
         </p>
+      ) : null}
+
+      {/* The night as COROS staged it over its HRV and heart rate, on one
+          clock with one cursor; each stage's total beside its lane. A day of
+          naps alone has no staged night. */}
+      {napOnly ? (
+        <SleepNightCurve series={series} loading={seriesLoading} />
       ) : (
-        <section className="sleep-detail-stages">
-          <SleepStageDonut record={record} />
-          <dl className="sleep-stage-table">
-            {stages.map((stage) => (
-              <div key={stage.key} className="sleep-stage-row">
-                <dt>
-                  <span
-                    className={`sleep-stage-dot ${stage.className}`}
-                    aria-hidden="true"
-                  />
-                  {stage.label}
-                </dt>
-                <dd>
-                  <strong>{formatSleepDurationMinutes(stage.minutes)}</strong>
-                  <span>({formatSleepPercent(stage.percent)})</span>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        <SleepNightTimeline
+          happenDay={record.happenDay}
+          series={series}
+          seriesLoading={seriesLoading}
+          stages={nightStages}
+          stagesLoading={stagesLoading ?? false}
+          heart={heart}
+          heartLoading={heartLoading}
+          bounds={sleepWindowBounds(record)}
+          breakdown={stageBreakdown(record)}
+        />
       )}
 
-      {/*
-        COROS's own card draws a hypnogram here. Its feed carries no stages, so
-        what stands in this space is the pair of series it does send inside the
-        window — measured, not inferred from the totals above.
-      */}
-      <SleepNightCurve series={series} loading={seriesLoading} />
-
-      <dl className="sleep-detail-metrics" aria-label={t("sleep.detail.aria")}>
-        <Metric
-          label={t("sleep.m.main")}
-          value={formatSleepDurationMinutes(record.totalMinutes)}
-        />
-        <Metric label={t("sleep.m.inBed")} value={formatSleepDurationMinutes(inBed)} />
-        <Metric
-          label={t("sleep.m.efficiency")}
-          value={efficiency !== undefined ? formatSleepPercent(efficiency) : "–"}
-        />
-        <Metric
-          label={t("sleep.m.wakeUps")}
-          value={
-            record.awakeCountOverFiveMinutes !== undefined
-              ? String(record.awakeCountOverFiveMinutes)
-              : t("sleep.noData")
-          }
-        />
-        <Metric label={t("sleep.m.naps")} value={formatNapValue(record)} hover={napHover(record)} />
-      </dl>
+      {facts.length > 0 ? (
+        <dl className="sleep-detail-facts" aria-label={t("sleep.detail.aria")}>
+          {facts.map((fact) => (
+            <Fact key={fact.key} label={fact.label} value={fact.value} hover={fact.hover} />
+          ))}
+        </dl>
+      ) : null}
     </div>
   );
 }

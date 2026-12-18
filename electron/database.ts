@@ -512,6 +512,22 @@ export function initializeDatabase(userDataPath: string): Database.Database {
       fetched_at INTEGER NOT NULL
     );
 
+    -- A wake-up day's sleep stages, interval by interval (SleepNightStages'
+    -- periods as JSON). COROS keeps them for months; a night over is kept.
+    CREATE TABLE IF NOT EXISTS sleep_night_stages (
+      day        TEXT PRIMARY KEY,
+      payload    TEXT NOT NULL,
+      fetched_at INTEGER NOT NULL
+    );
+
+    -- One day of COROS's heart rate a minute (HeartDaySeries as JSON). COROS
+    -- answers one day a request, so a day once read is kept.
+    CREATE TABLE IF NOT EXISTS heart_day_series (
+      day        TEXT PRIMARY KEY,
+      payload    TEXT NOT NULL,
+      fetched_at INTEGER NOT NULL
+    );
+
     -- The Hall of Records' memory: milestones whose source forgets them.
     -- Almost every milestone is worked out again from the activity list on
     -- every launch, and none of those is here. What is here is what that
@@ -1620,14 +1636,14 @@ export function pruneSleepNightSeries(beforeDay: string): void {
     .run(beforeDay);
 }
 
-/** A row of `stress_heart_days` or `stress_day_series`: one day, as JSON. */
+/** A row of a table of one day as JSON: `stress_heart_days`, `stress_day_series`, `heart_day_series`, `sleep_night_stages`. */
 export interface StressDayRow {
   day: string;
   payload: string;
   fetched_at: number;
 }
 
-type StressDayTable = "stress_heart_days" | "stress_day_series";
+type StressDayTable = "stress_heart_days" | "stress_day_series" | "heart_day_series" | "sleep_night_stages";
 
 function upsertStressRows(table: StressDayTable, rows: StressDayRow[]): void {
   if (!rows.length) {
@@ -1666,6 +1682,13 @@ export const listStressHeartDays = () => listStressRows("stress_heart_days");
 export const upsertStressDaySeries = (rows: StressDayRow[]) => upsertStressRows("stress_day_series", rows);
 export const listStressDaySeries = () => listStressRows("stress_day_series");
 export const pruneStressDaySeries = (beforeDay: string) => pruneStressRows("stress_day_series", beforeDay);
+// A day of heart rate is ~5 KB, so it is kept as long as the stress series.
+export const upsertHeartDaySeries = (rows: StressDayRow[]) => upsertStressRows("heart_day_series", rows);
+export const listHeartDaySeries = () => listStressRows("heart_day_series");
+export const pruneHeartDaySeries = (beforeDay: string) => pruneStressRows("heart_day_series", beforeDay);
+export const upsertSleepNightStages = (rows: StressDayRow[]) => upsertStressRows("sleep_night_stages", rows);
+export const listSleepNightStages = () => listStressRows("sleep_night_stages");
+export const pruneSleepNightStages = (beforeDay: string) => pruneStressRows("sleep_night_stages", beforeDay);
 
 /** Samples from `fromDay` (inclusive) onward, ascending. */
 export function listCoachDailySamples(fromDay: string): CoachDailySampleRow[] {

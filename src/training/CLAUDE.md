@@ -113,6 +113,16 @@ stands out and says its bounds, time and share. Heart rate only: the pace scale 
 label's reason went with the panel. `zoneTime.ts` still reads both scales (`paceZoneTime` draws
 buckets 3 and 4 as one Threshold row) for whoever needs them. `npm run test:zone-time`.
 
+## Heart rate after the stop, gear, watch (`HeartRateRecovery.tsx`)
+
+The detail payload carries `recoveryHr` (`hrList` a reading a second for 120 s from the stop, 0
+a gap; `stopTimestamp` in seconds), `usedGearList` (`type` 1 shoes) and `deviceList`, read by
+`activityRecoveryAndGear` into `detail.recoveryHr`, `gear`, `devices` — the same figures COROS
+MCP's `queryActivityDetail` states, so no MCP call is made for them. `recoveryFigures`
+(`electron/heartRateRecovery.ts`, node-free) is the stop, 1 min (`[59]`) and 2 min (`[119]`),
+a reading within 3 s standing in for a gap. Drawn on the Run, Ride and Hike pages and the
+Activities pane; Coach states it in `get_activity_detail`.
+
 ## Signed out (`TrainingSignIn.tsx`, `signIn.css`)
 
 Overview before COROS is connected is the sign-in alone, with no greeting: one card, the

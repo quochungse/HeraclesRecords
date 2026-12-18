@@ -65,6 +65,7 @@ const run: RunMessages = {
   "run.detail.anaerobic": "Efeito anaeróbico",
   "run.detail.temperature": "Temperatura",
   "run.detail.humidity": "Umidade",
+  "run.detail.gear": "Equipamento",
   "run.run": "Corrida",
   "run.detail.untitled.road": "Corrida de rua",
   "run.detail.untitled.trail": "Corrida de trilha",

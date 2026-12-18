@@ -65,6 +65,7 @@ const run: RunMessages = {
   "run.detail.anaerobic": "Hiệu quả kỵ khí",
   "run.detail.temperature": "Nhiệt độ",
   "run.detail.humidity": "Độ ẩm",
+  "run.detail.gear": "Dụng cụ",
   "run.run": "Chạy bộ",
   "run.detail.untitled.road": "Chạy đường",
   "run.detail.untitled.trail": "Chạy trail",

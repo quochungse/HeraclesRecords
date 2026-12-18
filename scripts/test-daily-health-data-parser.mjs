@@ -160,4 +160,45 @@ assert.equal(wellness.get("20260708").stressAvg, 39);
   assert.equal(wellness.get("20260708").sleepTotalMinutes, undefined, "a day with no sleep line has none");
 }
 
+// COROS MCP of 2026-12-17, captured live 2026-12-18 (`metrics` all): the
+// stress is "Average Stress" over the time in each level, the day's heart rate
+// has a line of its own, and today, not yet synced, says "No data".
+{
+  const live = [
+    "Daily Health Data — Last 2 days | Resting HR (current): 49 bpm | HRV Baseline: 34 ms",
+    "Note: sleep entries are dated by their wake-up day.",
+    "",
+    "--- 20261218 ---",
+    "Steps: 0 | Calories: 0 kcal | Exercise: 0 min",
+    "Average Stress: No data",
+    "Relaxed: No data",
+    "Heart Rate: No data",
+    "Test RHR: No data",
+    "",
+    "--- 20261217 ---",
+    "Steps: 9,404 | Calories: 664 kcal | Exercise: 51 min",
+    "Average Stress: 16",
+    "Relaxed: 7h 45m (89%)",
+    "Low: 15m (3%)",
+    "Medium: 10m (2%)",
+    "High: 30m (6%)",
+    "Heart Rate: Avg 65 bpm | Min 44 bpm | Max 162 bpm",
+    "Test RHR: 52 bpm",
+    "Sleep Summary:",
+    "  Total: 5h 57min | Deep: 51 min | Light: 3h 4min | REM: 1h 32min | Awake: 30 min",
+    "  Sleep HR: Avg 50 bpm | Min 44 bpm | Max 76 bpm"
+  ].join("\n");
+  const days = new Map(parseDailyHealthDataResponse(live).map((record) => [record.happenDay, record]));
+  const day = days.get("20261217");
+  assert.equal(day.stressAvg, 16, "Average Stress, not Stress: Avg");
+  assert.equal(day.steps, 9404);
+  assert.equal(day.exerciseMinutes, 51);
+  assert.equal(day.sleepAvgHr, 50, "the night's heart rate, not the day's");
+  assert.equal(day.sleepMinHr, 44);
+  assert.equal(day.sleepMaxHr, 76);
+  assert.equal(day.sleepTotalMinutes, 357);
+  assert.equal(day.sleepRemMinutes, 92);
+  assert.equal(days.get("20261218")?.stressAvg, undefined, "No data is no figure");
+}
+
 console.log("daily health data parser tests passed");

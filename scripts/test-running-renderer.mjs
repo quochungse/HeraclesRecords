@@ -471,7 +471,12 @@ async function main() {
           avgPower: 210
         },
         effect: { aerobic: 3.1, anaerobic: 0.4, vo2max: 50 },
-        weather: { temperatureC: 27, humidityPct: 80 }
+        weather: { temperatureC: 27, humidityPct: 80 },
+        gear: [{ name: "Adidas Evo SL", type: 1 }],
+        recoveryHr: {
+          stoppedAt: Date.now(),
+          bpm: [164, 164, 163, null, null, ...Array.from({ length: 54 }, () => 150), 146, ...Array.from({ length: 59 }, () => 141), 139]
+        }
       }
     });
     await win.webContents.executeJavaScript(
@@ -482,6 +487,21 @@ async function main() {
     await settle();
     assert.equal(await harness("count", ".run-lap-table tbody tr"), laps.length);
     assert.equal(await harness("exists", ".run-detail-cover"), false, "no track, no cover");
+    // The heart rate after the stop: three figures, the falls signed, the
+    // curve broken where the watch read nothing; the shoes among the conditions.
+    assert.equal(await harness("count", ".hr-recovery-figures > div"), 3);
+    assert.deepEqual(
+      await win.webContents.executeJavaScript(`[...document.querySelectorAll(".hr-recovery-drop")].map((n) => n.textContent)`, true),
+      ["−18", "−25"]
+    );
+    assert.equal(await harness("count", ".hr-recovery-line"), 2, "a gap breaks the line");
+    assert.ok(
+      await win.webContents.executeJavaScript(
+        `[...document.querySelectorAll(".running-stat")].some((n) => n.textContent === "GearAdidas Evo SL")`,
+        true
+      ),
+      "the shoes are among the conditions"
+    );
     backOffsetWithoutCover =
       (await harness("rect", ".run-detail-back")).top - (await harness("rect", ".running-view")).top;
     assert.equal(

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### What's new
+- **Heart rate through the day** - the Heart rate screen draws the chosen day's heart rate a minute at a time, with the sleep and sessions behind it and your resting heart rate through it, as Stress level draws stress. Pointing at the day draws a line down to the reading, on Stress level too.
+- **Sleep stages** - the Sleep screen draws each night's stages as COROS recorded them, awake, REM, light and deep in order, each named beside its lane with its total, over your heart rate a minute at a time and your HRV on one clock. Point at either and a line crosses both at that moment, with the stage you were in, or the heart rate and HRV nearest it. Under the night: when you fell asleep, how long deep sleep took to come and its longest stretch, the REM periods, the wake-ups and efficiency. Each night in the list shows its own stages in order. Older nights have them too.
+- **Heart rate after the stop** - a run, ride or hike, and any session in Activities, shows where your heart rate stood when you stopped, one and two minutes later, and how far it fell. The gear linked to the session in COROS (your shoes, say) is listed with the conditions.
+- Mentor can read a day's heart rate hour by hour, a night's stages, COROS's recovery % day by day, and a session's heart rate after the stop, gear and watch.
+
+### Fixed
+- Stress level and Heart rate load new days again. COROS MCP changed on 17 December and dropped the three tools they read, so both screens showed only what was already on the computer.
+- Mentor can no longer reach the new tools COROS added that write to your account (logging your weight, uploading an activity, sending COROS feedback). Changes to COROS still go through a draft you apply.
+
 ## [1.6.5] - 2026-12-16
 
 The Mac's widgets keep up with the app again, and a strength session shows where its sets went.

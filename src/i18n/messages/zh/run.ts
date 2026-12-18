@@ -65,6 +65,7 @@ const run: RunMessages = {
   "run.detail.anaerobic": "无氧效果",
   "run.detail.temperature": "气温",
   "run.detail.humidity": "湿度",
+  "run.detail.gear": "装备",
   "run.run": "跑步",
   "run.detail.untitled.road": "路跑",
   "run.detail.untitled.trail": "越野跑",

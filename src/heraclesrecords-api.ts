@@ -49,8 +49,10 @@ import type {
   TrainingHubDashboard,
   SleepHistorySnapshot,
   SleepNightSeries,
+  SleepNightStages,
   StressHeartSnapshot,
   StressSeriesSnapshot,
+  HeartSeriesSnapshot,
   TrainingHubSleepSummary,
   TrainingHubRacePredictor,
   TrainingHubSportType,
@@ -416,6 +418,11 @@ export interface HeraclesRecordsApi {
     happenDay: string;
     refresh?: boolean;
   }) => Promise<SleepNightSeries>;
+  /** A night's stages, interval by interval; the six nights before it come along. */
+  getSleepNightStages: (request: {
+    happenDay: string;
+    refresh?: boolean;
+  }) => Promise<SleepNightStages>;
   /** The days Stress level and Heart rate read, oldest first. */
   getStressHeartDays: (request?: { refresh?: boolean }) => Promise<StressHeartSnapshot>;
   /** Five-minute stress readings for a run of days (at most six weeks). */
@@ -424,6 +431,12 @@ export interface HeraclesRecordsApi {
     toDay: string;
     refresh?: boolean;
   }) => Promise<StressSeriesSnapshot>;
+  /** A heart rate a minute for a run of days (at most a week; a day a request to COROS). */
+  getHeartSeries: (request: {
+    fromDay: string;
+    toDay: string;
+    refresh?: boolean;
+  }) => Promise<HeartSeriesSnapshot>;
   getTrainingDailyHealthData: (
     days?: number
   ) => Promise<TrainingHubDailyHealthSummary>;

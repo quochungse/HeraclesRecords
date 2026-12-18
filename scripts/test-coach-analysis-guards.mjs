@@ -270,35 +270,36 @@ assert.deepEqual(
 // COROS MCP connected with Training Hub signed out keeps its own tools.
 {
   const surface = named(
-    "coros__querySleepData",
-    "coros__getActivityDetail",
+    "coros__querySleepOverview",
+    "coros__queryActivitySummary",
     "coros__queryActivityLapData",
     "coros__queryTrainingSchedule",
-    "coros__queryStressLevel",
+    "coros__queryActivityDetail",
     "get_sleep_summary",
     "get_activity_detail",
     "list_scheduled_workouts",
-    "freddy__querySleepData"
+    "freddy__querySleepOverview"
   );
   assert.deepEqual(namesOf(narrowCorosMcpTools(surface)), [
-    "coros__queryStressLevel",
+    "coros__queryActivityDetail",
     "get_sleep_summary",
     "get_activity_detail",
     "list_scheduled_workouts",
-    "freddy__querySleepData"
+    "freddy__querySleepOverview"
   ]);
   assert.deepEqual(
     namesOf(
-      narrowCorosMcpTools(named("coros__querySleepData", "coros__getActivityDetail"))
+      narrowCorosMcpTools(named("coros__querySleepOverview", "coros__queryActivitySummary"))
     ),
-    ["coros__querySleepData", "coros__getActivityDetail"],
+    ["coros__querySleepOverview", "coros__queryActivitySummary"],
     "without the local tool the remote one is the only route, so it stays"
   );
 
-  // The four a chat turn cannot act on at all: two answer with a binary
-  // resource or an S3 URL, one is firmware and battery, and one is COROS's own
-  // coach-style write-up over the detail this app already reads. These go
-  // whether or not any local tool is on offer.
+  // The ones a chat turn cannot act on at all: two answer with a binary
+  // resource or an S3 URL, one is firmware and battery, one is COROS's own
+  // coach-style write-up over the detail this app already reads, and two are
+  // the routes and pins of a map this app no longer draws. These go whether or
+  // not any local tool is on offer.
   assert.deepEqual(
     namesOf(
       narrowCorosMcpTools(
@@ -307,17 +308,21 @@ assert.deepEqual(
           "coros__queryDevices",
           "coros__downloadActivityFitFiles",
           "coros__queryActivityFitFileDownloadUrls",
-          "coros__queryStressLevel",
+          "coros__queryRoutes",
+          "coros__queryMapMarkers",
+          "coros__queryActivityDetail",
           "freddy__queryDevices"
         )
       )
     ),
-    ["coros__queryStressLevel", "freddy__queryDevices"],
+    ["coros__queryActivityDetail", "freddy__queryDevices"],
     "another server's tool of the same name is not ours to judge"
   );
 
-  // COROS MCP's own writes (added September 2026) go whatever is on offer:
-  // Coach writes through drafts and change sets, never straight to the account.
+  // COROS MCP's own writes go whatever is on offer: Coach writes through
+  // drafts and change sets, never straight to the account. The seven of
+  // September 2026, the route upload of October, the three of 2026-12-17 — and
+  // one it adds tomorrow, which is not a read until its name says so.
   const writes = [
     "coros__createScheduledWorkout",
     "coros__updateScheduledWorkout",
@@ -325,7 +330,12 @@ assert.deepEqual(
     "coros__updateWorkoutDetails",
     "coros__scheduleWorkout",
     "coros__createTrainingPlan",
-    "coros__updateTrainingPlan"
+    "coros__updateTrainingPlan",
+    "coros__uploadRouteFile",
+    "coros__uploadActivityFile",
+    "coros__saveWeight",
+    "coros__submitFeedback",
+    "coros__deleteActivity"
   ];
   assert.deepEqual(
     namesOf(narrowCorosMcpTools(named(...writes, "coros__queryWorkoutLibrary"))),
@@ -343,6 +353,8 @@ assert.deepEqual(
       narrowCorosMcpTools(
         named(
           "coros__querySleepOverview",
+          "coros__querySleepStages",
+          "coros__queryHeartRateTimeSeries",
           "coros__queryScheduledWorkoutDetails",
           "coros__queryTrainingPlanLibrary",
           "coros__queryTrainingPlanDetails",
@@ -359,15 +371,17 @@ assert.deepEqual(
 
 // --- With the local tools on offer, COROS MCP is left only what it alone has --
 // SpO2 and respiration, and — for an account COROS knows as female — the
-// menstrual cycle. Everything else has a local tool or the snapshot behind it.
+// menstrual cycle (the detail's gear and post-stop heart rate, COROS's own
+// records and an activity's markers have no local tool either, and are not in
+// this list). Everything else has a local tool or the snapshot behind it.
 {
   const remoteReads = [
-    "querySleepOverview", "querySleepHrv", "queryStressTimeSeries", "queryStressLevel",
-    "getActivityDetail", "queryActivityLapData", "queryCustomActivityLapData", "querySportRecords",
+    "querySleepOverview", "querySleepStages", "querySleepHrv", "queryStressTimeSeries",
+    "queryHeartRateTimeSeries", "queryActivitySummary", "queryActivityLapData",
+    "queryCustomActivityLapData", "querySportRecords",
     "queryTrainingSchedule", "queryScheduledWorkoutDetails", "queryTrainingPlanLibrary",
     "queryTrainingPlanDetails", "queryWorkoutLibrary", "queryWorkoutDetails",
-    "queryDailyHealthData", "queryAvgHeartRate", "queryRestingHeartRate", "queryTrainingLoadAssessment",
-    "queryFitnessAssessmentOverview", "queryRecoveryStatus", "queryUserInfo",
+    "queryDailyHealthData", "queryEvoLab", "queryUserInfo",
     "queryHealthCheckTimeSeries", "queryMenstruationCycles"
   ].map((name) => `coros__${name}`);
   const locals = [

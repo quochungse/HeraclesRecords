@@ -3241,44 +3241,38 @@ function getAllChatTools(): CorosMcpTool[] {
  * `analyzeActivityDetail` is COROS's own coach-style write-up: it fetches the
  * same activity detail underneath, then adds an opinion — and the opinion is
  * the one thing this app is not short of.
+ * `queryRoutes` answers a route with a GPX attachment, and its list and
+ * `queryMapMarkers` are the saved routes and pins of a map this app no longer
+ * draws (the Maps screen was removed on purpose).
  */
 const UNUSABLE_COROS_MCP_TOOLS: ReadonlySet<string> = new Set([
   "analyzeActivityDetail",
   "queryDevices",
   "downloadActivityFitFiles",
-  "queryActivityFitFileDownloadUrls"
+  "queryActivityFitFileDownloadUrls",
+  "queryRoutes",
+  "queryMapMarkers"
 ]);
 
 /**
- * COROS MCP's own writes, added to the server in September 2026 — hidden from
- * every chat turn and refused by name in `executeChatTool`.
+ * Whether a COROS MCP tool only reads, by its name: the server names its reads
+ * `query…` and `get…`. Everything else is one of its writes — the seven
+ * calendar, workout and plan writes of September 2026, `uploadRouteFile` of
+ * October, and `uploadActivityFile`, `saveWeight` and `submitFeedback` of
+ * 2026-12-17 — or whatever it adds tomorrow, which is not assumed to be a read.
  *
- * Coach writes to COROS through the app, never past it: a plan is a draft the
- * athlete saves, a change to the calendar is a change set applied line by
- * line, and every write reads COROS again first and is checked after. These
- * write straight to the account with none of that — nothing in the transcript,
- * no card, no plan cache, no running-copy rules — and an analysis run, which
- * may never write, reached them because the read-only policy let every
- * `coros__` tool through. They are also the heaviest schemas the server has:
- * the seven cost ~160k characters, some 40k tokens, on every request round.
- */
-const COROS_MCP_WRITE_TOOLS: ReadonlySet<string> = new Set([
-  "createScheduledWorkout",
-  "updateScheduledWorkout",
-  "createSingleWorkout",
-  "updateWorkoutDetails",
-  "scheduleWorkout",
-  "createTrainingPlan",
-  "updateTrainingPlan"
-]);
-
-/**
- * Whether a COROS MCP tool only reads, by its name. The server names its
- * reads `query…` and `get…`; anything else — the writes above, and whatever it
- * adds tomorrow — is not assumed to be one.
+ * A write is hidden from every chat turn and refused by name in
+ * `executeChatTool`. Coach writes to COROS through the app, never past it: a
+ * plan is a draft the athlete saves, a change to the calendar is a change set
+ * applied line by line, and every write reads COROS again first and is checked
+ * after. These write straight to the account with none of that — nothing in
+ * the transcript, no card, no plan cache, no running-copy rules — and a
+ * blocklist of them let each new one through to an interactive turn until
+ * somebody listed it. They are also the heaviest schemas the server has: the
+ * first seven cost ~160k characters, some 40k tokens, on every request round.
  */
 function isCorosMcpRead(toolName: string): boolean {
-  return /^(?:query|get)/.test(toolName) && !COROS_MCP_WRITE_TOOLS.has(toolName);
+  return /^(?:query|get)/.test(toolName);
 }
 
 /**
@@ -3297,15 +3291,20 @@ function isCorosMcpRead(toolName: string): boolean {
  * is `get_fitness_trends`, which is on offer exactly when the snapshot has
  * them: both need Training Hub, and both ride with the training-metrics
  * permission for Claude Code. What is left for COROS MCP alone is SpO2 and
- * respiration (`queryHealthCheckTimeSeries`) and the menstrual cycle.
+ * respiration (`queryHealthCheckTimeSeries`), the menstrual cycle, COROS's own
+ * personal records, an activity's markers, and the detail's device, gear and
+ * heart rate after the stop (`queryActivityDetail`).
  */
 const SUPERSEDED_COROS_MCP_TOOLS: Readonly<Record<string, string>> = {
   querySleepOverview: "get_sleep_summary",
-  querySleepData: "get_sleep_summary",
   querySleepHrv: "get_sleep_summary",
+  // A night's stages are part of `night`, read from the stages this machine keeps.
+  querySleepStages: "get_sleep_summary",
   // A day's stress by hour (`stress_day`), not 21k characters of samples.
   queryStressTimeSeries: "get_sleep_summary",
-  getActivityDetail: "get_activity_detail",
+  // A day's heart rate by hour (`heart_day`), not 1,440 one-minute samples.
+  queryHeartRateTimeSeries: "get_sleep_summary",
+  queryActivitySummary: "get_activity_detail",
   queryActivityLapData: "get_activity_detail",
   // A stretch of one activity (`window`), read off the cached detail.
   queryCustomActivityLapData: "get_activity_detail",
@@ -3317,17 +3316,12 @@ const SUPERSEDED_COROS_MCP_TOOLS: Readonly<Record<string, string>> = {
   queryTrainingPlanDetails: "get_training_plan",
   queryWorkoutLibrary: "get_workout_library",
   queryWorkoutDetails: "get_workout_library",
-  // Steps, exercise minutes and average stress are columns of the trend.
+  // Steps, exercise minutes, average stress and the day's heart rate are
+  // columns of the trend.
   queryDailyHealthData: "get_fitness_trends",
-  queryStressLevel: "get_fitness_trends",
-  queryAvgHeartRate: "get_fitness_trends",
-  // Kept from Coach on purpose: the daytime resting HR moves with the day, and
-  // the trend's sleeping HR is the recovery heart rate (`sleepHeartRate.ts`).
-  queryRestingHeartRate: "get_fitness_trends",
-  queryTrainingLoadAssessment: "get_fitness_trends",
-  // In the snapshot: VO2max and threshold pace, the race predictions, recovery.
-  queryFitnessAssessmentOverview: "get_fitness_trends",
-  queryRecoveryStatus: "get_fitness_trends",
+  // In the snapshot and the trend: VO2max and threshold pace, the race
+  // predictions, the load and its ratio, and recovery day by day.
+  queryEvoLab: "get_fitness_trends",
   // In the snapshot's athlete profile.
   queryUserInfo: "get_fitness_trends"
 };
@@ -3350,7 +3344,7 @@ export function narrowCorosMcpTools(
     if (remote?.serverId !== "coros") {
       return true;
     }
-    if (UNUSABLE_COROS_MCP_TOOLS.has(remote.toolName) || COROS_MCP_WRITE_TOOLS.has(remote.toolName)) {
+    if (UNUSABLE_COROS_MCP_TOOLS.has(remote.toolName) || !isCorosMcpRead(remote.toolName)) {
       return false;
     }
     if (remote.toolName === "queryMenstruationCycles" && profileSex !== COROS_SEX_FEMALE) {
@@ -3369,21 +3363,20 @@ export function narrowCorosMcpTools(
  * that answers them is on offer — they are here for a machine where it is not
  * (Training Hub signed out). What a conversation withholds is taken out after,
  * by name (`toolReadsWithheldSource`), as for every provider. A write is never
- * listed: `COROS_MCP_WRITE_TOOLS` refuses them regardless.
+ * listed: `isCorosMcpRead` refuses them regardless.
  */
 const CLAUDE_REMOTE_READ_TOOLS: ReadonlySet<string> = new Set([
   // Activities.
-  "getActivityDetail",
+  "queryActivitySummary",
+  // The recording device, gear, weather and the heart rate after the stop.
+  "queryActivityDetail",
   "queryActivityLapData",
   "queryCustomActivityLapData",
   "querySportRecords",
-  // Training metrics.
-  "queryFitnessAssessmentOverview",
-  "queryTrainingLoadAssessment",
-  "queryRecoveryStatus",
+  "queryPersonalRecords",
+  // Training metrics: fitness, recovery and load, now and day by day.
+  "queryEvoLab",
   "queryDailyHealthData",
-  "queryAvgHeartRate",
-  "queryRestingHeartRate",
   "queryUserInfo",
   // Offered only to an account COROS knows as female (`narrowCorosMcpTools`).
   "queryMenstruationCycles",
@@ -3394,12 +3387,12 @@ const CLAUDE_REMOTE_READ_TOOLS: ReadonlySet<string> = new Set([
   "queryTrainingPlanDetails",
   "queryWorkoutLibrary",
   "queryWorkoutDetails",
-  // Sleep and recovery.
+  // Sleep, stress and the day's heart rate.
   "querySleepOverview",
-  "querySleepData",
+  "querySleepStages",
   "querySleepHrv",
-  "queryStressLevel",
   "queryStressTimeSeries",
+  "queryHeartRateTimeSeries",
   // A wellness check's HRV, stress, SpO2 and respiration: the recovery
   // readings the sleep source covers.
   "queryHealthCheckTimeSeries"
@@ -3551,7 +3544,7 @@ async function runChatTool(
     );
   }
   const remote = splitToolName(name);
-  if (remote?.serverId === "coros" && COROS_MCP_WRITE_TOOLS.has(remote.toolName)) {
+  if (remote?.serverId === "coros" && !isCorosMcpRead(remote.toolName)) {
     throw new Error(
       `${name} is not available: Coach writes to COROS through draft_workout, draft_training_plan and propose_schedule_changes, which the athlete applies.`
     );

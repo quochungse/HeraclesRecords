@@ -1279,7 +1279,7 @@ const harness = {
   metricTile(
     label: string
   ): { label: string; value: string; note: string | null } | null {
-    const tile = query(".sleep-metric, .sleep-detail-metric").find(
+    const tile = query(".sleep-metric, .sleep-detail-fact").find(
       (element) =>
         (element.querySelector("dt")?.textContent ?? "").trim().toLowerCase() ===
         label.toLowerCase()

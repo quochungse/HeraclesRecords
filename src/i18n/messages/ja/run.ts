@@ -65,6 +65,7 @@ const run: RunMessages = {
   "run.detail.anaerobic": "無酸素効果",
   "run.detail.temperature": "気温",
   "run.detail.humidity": "湿度",
+  "run.detail.gear": "ギア",
   "run.run": "ラン",
   "run.detail.untitled.road": "ロードラン",
   "run.detail.untitled.trail": "トレイルラン",

@@ -53,8 +53,10 @@ import type {
   TrainingHubDashboard,
   SleepHistorySnapshot,
   SleepNightSeries,
+  SleepNightStages,
   StressHeartSnapshot,
   StressSeriesSnapshot,
+  HeartSeriesSnapshot,
   TrainingHubSleepSummary,
   TrainingHubRacePredictor,
   TrainingHubSportType,
@@ -470,6 +472,11 @@ const api = {
     refresh?: boolean;
   }): Promise<SleepNightSeries> =>
     ipcRenderer.invoke("sleep:getNightSeries", request),
+  getSleepNightStages: (request: {
+    happenDay: string;
+    refresh?: boolean;
+  }): Promise<SleepNightStages> =>
+    ipcRenderer.invoke("sleep:getNightStages", request),
   getStressHeartDays: (request?: {
     refresh?: boolean;
   }): Promise<StressHeartSnapshot> =>
@@ -480,6 +487,12 @@ const api = {
     refresh?: boolean;
   }): Promise<StressSeriesSnapshot> =>
     ipcRenderer.invoke("stressHeart:getSeries", request),
+  getHeartSeries: (request: {
+    fromDay: string;
+    toDay: string;
+    refresh?: boolean;
+  }): Promise<HeartSeriesSnapshot> =>
+    ipcRenderer.invoke("stressHeart:getHeartSeries", request),
   getTrainingDailyHealthData: (
     days?: number
   ): Promise<TrainingHubDailyHealthSummary> =>

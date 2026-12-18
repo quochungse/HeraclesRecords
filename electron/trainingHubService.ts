@@ -8172,6 +8172,55 @@ export function parseActivityWeather(
     : undefined;
 }
 
+/**
+ * What the detail says beyond the session itself: the heart rate after the
+ * stop (`recoveryHr`: `hrList` a reading a second, 0 a gap; `stopTimestamp` in
+ * seconds), the gear linked to it (`usedGearList`) and the watch that recorded
+ * it (`deviceList`). Probed 2026-12-18 against COROS MCP's
+ * `queryActivityDetail`, which states the same three ("164 → 139 bpm; 1 min
+ * 146 bpm, 2 min 139 bpm" is `hrList[0]`, `[59]`, `[119]`).
+ */
+export function activityRecoveryAndGear(raw: Record<string, unknown>): Pick<
+  TrainingHubActivityDetail,
+  "recoveryHr" | "gear" | "devices"
+> {
+  const result: Pick<TrainingHubActivityDetail, "recoveryHr" | "gear" | "devices"> = {};
+
+  const recovery = pickObject(raw, ["recoveryHr"]);
+  const list = recovery && Array.isArray(recovery.hrList) ? recovery.hrList : [];
+  const bpm = list.map((value) => {
+    const reading = toOptionalNumber(value);
+    return reading !== undefined && reading >= 25 && reading <= 250 ? Math.round(reading) : null;
+  });
+  if (bpm.some((value) => value !== null)) {
+    const stop = toOptionalNumber(recovery?.stopTimestamp);
+    result.recoveryHr = {
+      ...(stop !== undefined && stop > 0 ? { stoppedAt: stop * 1000 } : {}),
+      bpm
+    };
+  }
+
+  const gear = (Array.isArray(raw.usedGearList) ? raw.usedGearList : []).flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const item = entry as Record<string, unknown>;
+    const name = [item.gearName, item.brandName].find(
+      (value): value is string => typeof value === "string" && value.trim() !== ""
+    );
+    if (!name) return [];
+    const type = toOptionalNumber(item.type);
+    return [{ name: name.trim(), ...(type !== undefined ? { type } : {}) }];
+  });
+  if (gear.length > 0) result.gear = gear;
+
+  const devices = (Array.isArray(raw.deviceList) ? raw.deviceList : []).flatMap((entry) => {
+    const name = entry && typeof entry === "object" ? (entry as Record<string, unknown>).name : undefined;
+    return typeof name === "string" && name.trim() !== "" ? [name.trim()] : [];
+  });
+  if (devices.length > 0) result.devices = devices;
+
+  return result;
+}
+
 /** Grade-adjusted pace, seconds per kilometre. */
 function parseAdjustedPace(summary: Record<string, unknown>): number | undefined {
   const raw = positiveNumber(summary.adjustedPace);
@@ -8308,6 +8357,7 @@ export function parseActivityDetail(
     adjustedPaceZones: parseActivityPaceZones(raw, COROS_ADJUSTED_PACE_ZONE_TYPE),
     effect: parseActivityEffect(summary),
     weather: parseActivityWeather(raw),
+    ...activityRecoveryAndGear(raw),
     track,
     series: parseActivitySeries(raw, wallClock),
     strength: parseStrengthDetail(raw),

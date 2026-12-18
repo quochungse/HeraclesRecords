@@ -48,6 +48,7 @@ import { ActivityFeelTag } from "./ActivityFeelTag";
 import { ActivitySportBadge } from "./ActivitySportBadge";
 import { ActivityRouteMap } from "./ActivityRouteMap";
 import { ActivitySeriesChart } from "./ActivitySeriesChart";
+import { HeartRateRecovery } from "./HeartRateRecovery";
 import { ActivityZoneBar } from "./ActivityZoneBar";
 import { StrengthDetailPanel } from "./StrengthDetailPanel";
 import { activityLoadNote } from "../loadFigures";
@@ -506,6 +507,7 @@ export function ActivityDetailPane({
   const hasZones = detail.hrZones.some((zone) => (zone.seconds ?? 0) > 0);
 
   const weather = detail.weather;
+  const gearNames = detail.gear?.map((item) => item.name).join(", ");
   const laps = detail.laps.filter(
     (lap) =>
       (lap.distance !== undefined && lap.distance > 0) ||
@@ -551,7 +553,7 @@ export function ActivityDetailPane({
             </span>
           </p>
           <h2>{detail.name ?? listActivity.name ?? t("activity.selected")}</h2>
-          {benefit || feelRating !== undefined || showPaused || weather?.temperatureC !== undefined ? (
+          {benefit || feelRating !== undefined || showPaused || weather?.temperatureC !== undefined || gearNames ? (
             <div className="activity-detail-pane-meta">
               {benefit ? <TrainingBenefitChips reading={benefit} /> : null}
               {feelRating !== undefined ? <ActivityFeelTag rating={feelRating} /> : null}
@@ -569,6 +571,7 @@ export function ActivityDetailPane({
                     : ""}
                 </span>
               ) : null}
+              {gearNames ? <span>{t("activity.pane.gear", { gear: gearNames })}</span> : null}
               {showPaused ? (
                 <span title={t("activity.pane.pausedTitle")}>
                   {t("activity.pane.paused", { time: formatDurationSpan(pausedSeconds) })}
@@ -702,6 +705,8 @@ export function ActivityDetailPane({
               }
             />
           ) : null}
+
+          <HeartRateRecovery recovery={detail.recoveryHr} variant="pane" />
 
           {gpsPoints > 1 ? (
             <section className="activity-detail-block">

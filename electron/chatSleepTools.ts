@@ -3,6 +3,9 @@ import { SLEEP_TARGET_MINUTES } from "./coachThresholdMetrics";
 import { callCorosMcpTool, getCorosMcpTools, isCorosMcpUsable } from "./corosMcpService";
 import { getCachedSleepNight, getSleepHistory } from "./sleepHistoryService";
 import { getSleepNightSeries } from "./sleepSeriesService";
+import { getSleepNightStages } from "./sleepStagesService";
+import { getHeartSeries } from "./stressHeartService";
+import { nightCourse, stageMinutesOf } from "./sleepStageFacts";
 import { parseStressSeries } from "./sleepSeriesParser";
 import {
   isNapOnlyRecord,
@@ -12,9 +15,13 @@ import {
 } from "./sleepMetrics";
 import type {
   CorosMcpTool,
+  HeartSeriesSnapshot,
   SleepHistorySnapshot,
   SleepNightSeries,
+  SleepNightStages,
   SleepSeriesPoint,
+  SleepStageName,
+  SleepStagePeriod,
   TrainingHubSleepRecord
 } from "./types";
 
@@ -61,8 +68,8 @@ export function getChatSleepTools(): CorosMcpTool[] {
         "sleep cache, which keeps nights COROS drops after ~9 weeks. Nights are " +
         "dated by wake-up day, so today's date is last night. Windows over 14 " +
         "nights are rolled up by week with the last 7 nights listed. Pass night " +
-        "for one night's HRV and stress detail instead, or stress_day for a whole " +
-        "day's stress by hour.",
+        "for one night's stages, HRV and stress detail instead, stress_day for a " +
+        "whole day's stress by hour, or heart_day for a whole day's heart rate by hour.",
       inputSchema: {
         type: "object",
         properties: {
@@ -75,15 +82,24 @@ export function getChatSleepTools(): CorosMcpTool[] {
           night: {
             type: "string",
             description:
-              "One night as YYYYMMDD (its wake-up day) for that night's HRV " +
-              "course, COROS's own HRV assessment and sleeping stress. COROS " +
-              "keeps these samples about a week; older nights have none."
+              "One night as YYYYMMDD (its wake-up day) for that night's stages " +
+              "in order (falling asleep, first deep and REM, wake-ups, hour by " +
+              "hour), HRV course, COROS's own HRV assessment and sleeping " +
+              "stress. COROS keeps stages for months, HRV and stress samples " +
+              "about a week."
           },
           stress_day: {
             type: "string",
             description:
               "One calendar day as YYYYMMDD for its stress course, sleep included: " +
               "average, peak, time in COROS's bands and hour by hour. About a week back."
+          },
+          heart_day: {
+            type: "string",
+            description:
+              "One calendar day as YYYYMMDD for its heart rate a minute, sessions " +
+              "included at their average workout heart rate: lowest and highest " +
+              "with their times, and each hour's low, average and high. COROS keeps months."
           }
         }
       }
@@ -101,7 +117,7 @@ export function parseSleepNights(value: unknown): number {
 /** The night asked for, as `yyyyMMdd`, or undefined when the window was asked for. */
 export function parseSleepNightArgument(
   value: unknown,
-  field: "night" | "stress_day" = "night"
+  field: "night" | "stress_day" | "heart_day" = "night"
 ): string | undefined {
   const night = String(value ?? "").trim().replace(/-/g, "");
   if (!night) {
@@ -109,7 +125,7 @@ export function parseSleepNightArgument(
   }
   if (!/^\d{8}$/.test(night)) {
     throw new Error(
-      field === "night" ? "night must be YYYYMMDD (the wake-up day)." : "stress_day must be YYYYMMDD."
+      field === "night" ? "night must be YYYYMMDD (the wake-up day)." : `${field} must be YYYYMMDD.`
     );
   }
   return night;
@@ -155,19 +171,25 @@ export async function handleChatSleepTool(
     // like every other one rather than as a bare message with no tool named.
     const night = parseSleepNightArgument(args.night);
     const stressDay = parseSleepNightArgument(args.stress_day, "stress_day");
+    const heartDay = parseSleepNightArgument(args.heart_day, "heart_day");
     const nights = parseSleepNights(args.days);
     if (stressDay) {
       return formatStressDayForChat(stressDay, await readStressDay(stressDay));
+    }
+    if (heartDay) {
+      return formatHeartDayForChat(heartDay, await getHeartSeries({ fromDay: heartDay, toDay: heartDay }));
     }
     if (night) {
       const today = new Date();
       // The night's own row and its samples are two different caches, and
       // neither can stand in for the other.
-      const [record, series] = await Promise.all([
+      const [record, series, stages] = await Promise.all([
         sleepNightRecord(night, today),
-        getSleepNightSeries({ happenDay: night })
+        getSleepNightSeries({ happenDay: night }),
+        // The stages are a third cache; a failure there leaves the rest.
+        getSleepNightStages({ happenDay: night }).catch(() => undefined)
       ]);
-      return formatSleepNightForChat(night, record, series);
+      return formatSleepNightForChat(night, record, series, stages);
     }
     return formatSleepSummaryForChat(await getSleepHistory({ days: nights }), nights);
   } catch (caught) {
@@ -590,7 +612,8 @@ function seriesStats(points: SleepSeriesPoint[]):
 export function formatSleepNightForChat(
   night: string,
   record: TrainingHubSleepRecord | undefined,
-  series: SleepNightSeries
+  series: SleepNightSeries,
+  stages?: SleepNightStages
 ): string {
   const lines = [`Sleep detail for ${dayLabel(night)} (wake-up day):`];
 
@@ -599,6 +622,9 @@ export function formatSleepNightForChat(
   } else {
     lines.push("- No sleep record for this night.");
   }
+
+  const staged = stages ? stageLines(stages) : [];
+  lines.push(...staged);
 
   const hrv = seriesStats(series.hrv);
   if (hrv) {
@@ -647,6 +673,140 @@ export function formatSleepNightForChat(
   if (series.error) {
     lines.push(`- ${series.error}`);
   }
+  if (stages?.error) {
+    lines.push(`- Stages: ${stages.error}`);
+  }
 
   return lines.join("\n");
+}
+
+// ----- A night's stages -------------------------------------------------------
+
+/** A stage's stretch in the athlete's own clock ("23:41"). */
+function stageClock(localAt: number): string {
+  const date = new Date(localAt);
+  return `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
+}
+
+function minutesOf(start: number, end: number): number {
+  return stageMinutesOf({ startLocal: start, endLocal: end });
+}
+
+/** One period's course: when sleep came, when deep and REM first did, the wake-ups. */
+function periodCourse(period: SleepStagePeriod): string {
+  const course = nightCourse(period);
+  const { onset, firstDeep: deep, firstRem: rem, wakes, longestWake } = course;
+
+  const parts = [
+    onset
+      ? `asleep at ${stageClock(onset.startLocal)} (${minutesOf(period.startLocal, onset.startLocal)} min after the window opened)`
+      : "never scored as asleep",
+    deep ? `first deep ${stageClock(deep.startLocal)}` : "no deep",
+    rem ? `first REM ${stageClock(rem.startLocal)}` : "no REM",
+    wakes.length > 0
+      ? `${wakes.length} wake-up${wakes.length === 1 ? "" : "s"} after falling asleep (${wakes
+          .reduce((total, interval) => total + minutesOf(interval.startLocal, interval.endLocal), 0)} min in all` +
+        (longestWake
+          ? `, longest ${minutesOf(longestWake.startLocal, longestWake.endLocal)} min at ${stageClock(longestWake.startLocal)})`
+          : ")")
+      : "no wake-ups after falling asleep",
+    deep ? `deep in ${course.deepBlocks} blocks, longest ${course.longestDeep} min` : undefined,
+    rem ? `REM in ${course.remBlocks} blocks, longest ${course.longestRem} min` : undefined
+  ].filter(Boolean);
+  return parts.join("; ");
+}
+
+/** Each clock hour's minutes per stage, in the order the night went. */
+function hourTable(period: SleepStagePeriod): string[] {
+  const hours = new Map<number, Partial<Record<SleepStageName, number>>>();
+  for (const interval of period.intervals) {
+    for (let at = interval.startLocal; at < interval.endLocal; ) {
+      const hourStart = Math.floor(at / 3_600_000) * 3_600_000;
+      const until = Math.min(interval.endLocal, hourStart + 3_600_000);
+      const row = hours.get(hourStart) ?? {};
+      row[interval.stage] = (row[interval.stage] ?? 0) + (until - at) / 60_000;
+      hours.set(hourStart, row);
+      at = until;
+    }
+  }
+  const cell = (value: number | undefined) => (value && value >= 0.5 ? String(Math.round(value)) : "–");
+  return [
+    "Hour | Deep | Light | REM | Awake (minutes)",
+    ...[...hours.entries()]
+      .sort(([left], [right]) => left - right)
+      .map(([hourStart, row]) =>
+        [
+          stageClock(hourStart).slice(0, 2),
+          cell(row.deep),
+          cell(row.light),
+          cell(row.rem),
+          cell((row.awake ?? 0) + (row.off ?? 0) + (row.active ?? 0) + (row.unclear ?? 0))
+        ].join(" | ")
+      )
+  ];
+}
+
+function stageLines(stages: SleepNightStages): string[] {
+  if (stages.periods.length === 0) return [];
+  const lines: string[] = [];
+  for (const period of stages.periods) {
+    const window = `${stageClock(period.startLocal)}–${stageClock(period.endLocal)}`;
+    if (period.kind === "main") {
+      lines.push(`- Stages (COROS, interval by interval), main sleep ${window}: ${periodCourse(period)}`);
+      lines.push("", ...hourTable(period), "");
+    } else {
+      const minutes = new Map<SleepStageName, number>();
+      for (const interval of period.intervals) {
+        minutes.set(interval.stage, (minutes.get(interval.stage) ?? 0) + minutesOf(interval.startLocal, interval.endLocal));
+      }
+      lines.push(
+        `- Nap ${window}: ${[...minutes.entries()].map(([stage, value]) => `${stage} ${value} min`).join(", ")}`
+      );
+    }
+  }
+  return lines;
+}
+
+// ----- A day's heart rate -----------------------------------------------------
+
+/**
+ * A day's heart rate a minute, as hour rows: 1,440 readings would be ~10k
+ * characters handed to the model, an hour a row is ~600.
+ */
+export function formatHeartDayForChat(day: string, snapshot: HeartSeriesSnapshot): string {
+  const series = snapshot.days.find((entry) => entry.day === day);
+  const read = series?.minutes.flatMap((bpm, minute) => (bpm === null ? [] : [{ minute, bpm }])) ?? [];
+  if (read.length === 0) {
+    const why = snapshot.error
+      ? ` (${snapshot.error})`
+      : snapshot.mcpState === "unreachable"
+        ? " (the COROS MCP server did not answer)"
+        : snapshot.mcpState === "disconnected"
+          ? " (COROS MCP is not connected)"
+          : "";
+    return `No heart rate readings for ${dayLabel(day)}${why}. A day the watch was off has none.`;
+  }
+  const clock = (minute: number) =>
+    `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+  const low = read.reduce((best, entry) => (entry.bpm < best.bpm ? entry : best));
+  const high = read.reduce((best, entry) => (entry.bpm > best.bpm ? entry : best));
+  const hours = new Map<number, number[]>();
+  for (const entry of read) {
+    const hour = Math.floor(entry.minute / 60);
+    hours.set(hour, [...(hours.get(hour) ?? []), entry.bpm]);
+  }
+  const rows = [...hours.entries()]
+    .sort(([left], [right]) => left - right)
+    .map(([hour, values]) => {
+      const mean = values.reduce((total, value) => total + value, 0) / values.length;
+      return `${String(hour).padStart(2, "0")} | ${Math.min(...values)} | ${Math.round(mean)} | ${Math.max(...values)} | ${values.length}`;
+    });
+  return [
+    `Heart rate on ${dayLabel(day)} (COROS, bpm, a reading a minute — ${read.length} minutes read, ` +
+      `${clock(read[0]!.minute)}–${clock(read[read.length - 1]!.minute)}; a session's minutes are its average workout heart rate):`,
+    `- Lowest ${low.bpm} at ${clock(low.minute)}, highest ${high.bpm} at ${clock(high.minute)}`,
+    "",
+    "Hour | Low | Avg | High | Minutes read",
+    ...rows
+  ].join("\n");
 }

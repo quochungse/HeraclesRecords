@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useMemo, useState, type CSSProperties } from "react";
 import { LockKeyhole } from "lucide-react";
 import type { HeraclesRecordsApi } from "../heraclesrecords-api";
 import type { StressHeartDay, TrainingHubActivity, TrainingHubThresholdZone } from "../../electron/types";
@@ -21,9 +21,10 @@ import {
   heartScaleAt,
   listedDays,
   sessionsOnDay,
-  sleepHeartByDay
+  sleepHeartByDay,
+  sleepOnDay
 } from "./stressHeartModel";
-import { useCachedSleepRecords, useSessionDetails, useStressHeartDays } from "./useStressHeart";
+import { useCachedSleepRecords, useHeartSeries, useSessionDetails, useStressHeartDays } from "./useStressHeart";
 import "./stressHeart.css";
 
 interface HeartRateViewProps {
@@ -36,10 +37,10 @@ interface HeartRateViewProps {
 }
 
 /**
- * Heart rate: the day's resting, average and range from COROS MCP, the heart
- * rate asleep from the nights this machine keeps, and time in the athlete's own
- * heart-rate zones from the sessions' details. COROS sends no heart rate
- * through the day, so a day is these figures, not a curve.
+ * Heart rate: the day's resting, average and range from COROS MCP, its heart
+ * rate a minute (read when the day is chosen), the heart rate asleep from the
+ * nights this machine keeps, and time in the athlete's own heart-rate zones
+ * from the sessions' details.
  */
 export function HeartRateView({ api, connected, activities, lthrZones, onOpenOverview }: HeartRateViewProps) {
   const { t } = useI18n();
@@ -58,6 +59,16 @@ export function HeartRateView({ api, connected, activities, lthrZones, onOpenOve
   const listDays = useMemo(() => listedDays(today), [today]);
   const selectedDay = chosenDay && listDays.includes(chosenDay) ? chosenDay : today;
   const sessions = useMemo(() => sessionsOnDay(selectedDay, activities), [selectedDay, activities]);
+  const sleep = useMemo(() => sleepOnDay(selectedDay, sleepRecords), [selectedDay, sleepRecords]);
+  const curve = useHeartSeries(api, connected, selectedDay);
+  const { refresh: refreshDays } = days;
+  const { refresh: refreshCurve } = curve;
+  // One button, the whole day: the figures and the curve a minute, which keeps
+  // filling today with every sync.
+  const refreshAll = useCallback(() => {
+    refreshDays();
+    refreshCurve();
+  }, [refreshDays, refreshCurve]);
   // Every listed day's sessions, newest first, for their highest heart rate:
   // the list COROS sends has none, so it is read once from each session's
   // detail into its stored summary (`requireHeartRate`) and from there after.
@@ -83,8 +94,9 @@ export function HeartRateView({ api, connected, activities, lthrZones, onOpenOve
   const sessionActivities = useMemo(() => sessions.map((session) => session.activity), [sessions]);
   const { details, answers } = useSessionDetails(api, sessionActivities);
 
-  const mcpState = days.snapshot?.mcpState;
+  const mcpState = days.snapshot?.mcpState ?? curve.mcpState;
   const banner = mcpNotice("heart", mcpState);
+  const errors = [...new Set([days.error, curve.error].filter((error): error is string => Boolean(error)))];
 
   const rows = useMemo(
     () =>
@@ -179,10 +191,14 @@ export function HeartRateView({ api, connected, activities, lthrZones, onOpenOve
         refreshing={days.refreshing}
         refreshLabel={t("heart.refresh")}
         refreshingLabel={t("heart.refreshing")}
-        onRefresh={days.refresh}
+        onRefresh={refreshAll}
       />
 
-      {days.error ? <p className="stress-details-error">{t("stress.corosError", { error: days.error })}</p> : null}
+      {errors.map((error) => (
+        <p key={error} className="stress-details-error">
+          {t("stress.corosError", { error })}
+        </p>
+      ))}
       {banner ? <p className="stress-details-error">{banner}</p> : null}
 
       <section className="panel stress-day-panel">
@@ -212,6 +228,9 @@ export function HeartRateView({ api, connected, activities, lthrZones, onOpenOve
               record={byDay.get(selectedDay)}
               byDay={byDay}
               night={nights.get(selectedDay)}
+              series={curve.byDay.get(selectedDay)}
+              seriesLoading={curve.loading}
+              sleep={sleep}
               sessions={sessions}
               details={details}
               summaries={summaries}

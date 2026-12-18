@@ -218,16 +218,20 @@ const LOCAL_TOOL_SOURCES: Readonly<Record<string, readonly PlanDataSource[]>> = 
 
 /**
  * The COROS MCP server's tools, by what their names say they read — the
- * server's own names (`querySleepData`, `querySportRecords`,
- * `queryRecoveryStatus`…), matched by pattern rather than listed, so a tool
- * it adds later is withheld by what it is about rather than slipping through.
+ * server's own names (`querySleepOverview`, `querySportRecords`,
+ * `queryEvoLab`…), matched by pattern rather than listed, so a tool it adds
+ * later is withheld by what it is about rather than slipping through.
  */
 const REMOTE_TOOL_SOURCES: readonly [RegExp, PlanDataSource][] = [
   // A wellness check (`queryHealthCheckTimeSeries`) is HRV, stress, SpO2 and
-  // respiration — the same readings, by another name.
-  [/sleep|hrv|stress|healthcheck/i, "sleep"],
+  // respiration — the same readings, by another name; the daily health data
+  // carries the night and the day's stress, and the day's heart rate is read
+  // through the night too.
+  [/sleep|hrv|stress|healthcheck|dailyhealth|heartrate/i, "sleep"],
   [/zone|threshold/i, "zones"],
-  [/activit|lap|record|load|fitness|metric|trend|vo2|recovery|workout/i, "activities"]
+  // EvoLab is COROS's fitness, recovery and load; routes and markers are
+  // where the sessions went.
+  [/activit|lap|record|load|fitness|metric|trend|vo2|recovery|workout|evolab|route|marker/i, "activities"]
 ];
 
 /**

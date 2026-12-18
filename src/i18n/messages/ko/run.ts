@@ -65,6 +65,7 @@ const run: RunMessages = {
   "run.detail.anaerobic": "무산소 효과",
   "run.detail.temperature": "기온",
   "run.detail.humidity": "습도",
+  "run.detail.gear": "장비",
   "run.run": "러닝",
   "run.detail.untitled.road": "로드 러닝",
   "run.detail.untitled.trail": "트레일 러닝",

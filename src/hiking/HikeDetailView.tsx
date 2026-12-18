@@ -28,6 +28,7 @@ import {
   formatTemperatureValue,
   formatVerticalRate
 } from "../units/units";
+import { HeartRateRecovery } from "../training/components/HeartRateRecovery";
 import { ActivitySeriesChart } from "../training/components/ActivitySeriesChart";
 import { RunDetailSkeleton } from "../running/RunningSkeleton";
 import { useBackGesture } from "../running/sportPage";
@@ -264,6 +265,9 @@ export function HikeDetailView({
     if (detail?.weather?.humidityPct !== undefined) {
       stats.push({ id: "run.detail.humidity", label: t("run.detail.humidity"), value: `${Math.round(detail.weather.humidityPct)}%` });
     }
+    if (detail?.gear && detail.gear.length > 0) {
+      stats.push({ id: "run.detail.gear", label: t("run.detail.gear"), value: detail.gear.map((item) => item.name).join(", ") });
+    }
     if (detail?.dynamics?.avgCadence !== undefined && detail.dynamics.avgCadence > 0) {
       stats.push({
         id: "activity.m.cadence",
@@ -380,6 +384,8 @@ export function HikeDetailView({
           motion="hike"
         />
       ) : null}
+
+      <HeartRateRecovery recovery={detail?.recoveryHr} variant="page" />
 
       {legs.length > 0 ? <ClimbsPanel legs={legs} /> : null}
 

@@ -1,12 +1,6 @@
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { Activity, Bike, Dumbbell, Moon, Mountain, Waves, type LucideIcon } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { STRESS_SLOTS_PER_DAY, stressLevelOf } from "../../../electron/stressHeartParser";
 import type { StressDaySeries } from "../../../electron/types";
-import { resolveSportName } from "../../training/sportTypes";
-import { sportColorCategory, type SportColorCategory } from "../../training/sportColors";
-import { formatSleepDurationMinutes } from "../../training/formatters";
-import { RunnerIcon } from "../../running/runnerIcon";
-import { ClimbIcon } from "../../climbing/climbIcon";
 import { useI18n } from "../../i18n/useI18n";
 import {
   MINUTES_PER_SLOT,
@@ -16,6 +10,19 @@ import {
   type LaneSession
 } from "../stressHeartModel";
 import { stressLevelName } from "../stressLevelNames";
+import {
+  BADGE_R,
+  DAY_MINUTES,
+  LANE_HEIGHT,
+  LANE_LEFT as LEFT,
+  LANE_RIGHT as RIGHT,
+  LINE_Y,
+  PLOT_BOTTOM,
+  PLOT_TOP,
+  describeLane,
+  laneMarks,
+  laneShades
+} from "./dayLane";
 
 interface StressDayTimelineProps {
   series: StressDaySeries | undefined;
@@ -25,75 +32,12 @@ interface StressDayTimelineProps {
   live: boolean;
 }
 
-const LEFT = 32;
-const RIGHT = 10;
-const PLOT_TOP = 10;
-const PLOT_BOTTOM = 158;
-/** The day's line runs between the plot and the clock. */
-const LINE_Y = 180;
-const BADGE_R = 9;
-const CLOCK_Y = LINE_Y + BADGE_R + 20;
-const HEIGHT = CLOCK_Y + 6;
-const DAY_MINUTES = 24 * 60;
-
-const SPORT_GLYPHS: Record<SportColorCategory, LucideIcon> = {
-  run: RunnerIcon,
-  bike: Bike,
-  hiking: Mountain,
-  swim: Waves,
-  climb: ClimbIcon,
-  strength: Dumbbell,
-  other: Activity
-};
-
-type LineState = "sleep" | "session" | "measured" | "unmeasured";
-
-interface LineRun {
-  state: LineState;
-  from: number;
-  to: number;
-  sport?: SportColorCategory;
-}
-
-/**
- * What each five minutes of the day was, as one line: asleep, in a session,
- * awake and read, or awake and not read. A session outranks sleep, and both
- * outrank a reading. On a day still being lived the line stops at the last
- * reading.
- */
-function dayLine(
-  series: StressDaySeries | undefined,
-  sleep: LanePiece[],
-  sessions: LaneSession[],
-  untilSlot: number
-): LineRun[] {
-  const runs: LineRun[] = [];
-  for (let slot = 0; slot < untilSlot; slot += 1) {
-    const minute = slot * MINUTES_PER_SLOT + MINUTES_PER_SLOT / 2;
-    const session = sessions.find((item) => minute >= item.from && minute < item.to);
-    const reading = series?.slots[slot];
-    const state: LineState = session
-      ? "session"
-      : sleep.some((piece) => minute >= piece.from && minute < piece.to)
-        ? "sleep"
-        : reading !== null && reading !== undefined
-          ? "measured"
-          : "unmeasured";
-    const sport = session ? sportColorCategory(session.activity.sportType) : undefined;
-    const last = runs[runs.length - 1];
-    if (last && last.state === state && last.sport === sport) {
-      last.to = (slot + 1) * MINUTES_PER_SLOT;
-    } else {
-      runs.push({ state, sport, from: slot * MINUTES_PER_SLOT, to: (slot + 1) * MINUTES_PER_SLOT });
-    }
-  }
-  return runs;
-}
-
 interface Hover {
   x: number;
   y: number;
   text: string;
+  /** Where the cursor's line stands: the reading's slot, else the pointer. */
+  line: number;
 }
 
 /**
@@ -130,27 +74,13 @@ export function StressDayTimeline({ series, sleep, sessions, live }: StressDayTi
   const drawing = useMemo(() => {
     if (width === 0) return null;
     const slotWidth = plotWidth / STRESS_SLOTS_PER_DAY;
-    const line = dayLine(series, sleep, sessions, Math.max(0, until));
-    const shade = (from: number, to: number) => ({
-      x: x(from),
-      y: PLOT_TOP,
-      width: Math.max(1, x(to) - x(from)),
-      height: LINE_Y + BADGE_R + 3 - PLOT_TOP,
-      rx: 6
-    });
+    const measuredAt = (minute: number) => {
+      const reading = series?.slots[Math.floor(minute / MINUTES_PER_SLOT)];
+      return reading !== null && reading !== undefined;
+    };
     return (
       <>
-        {sleep.map((piece) => (
-          <rect key={`shade-${piece.kind}-${piece.from}`} className="stress-timeline-sleep-shade" {...shade(piece.from, piece.to)} />
-        ))}
-        {sessions.map((session) => (
-          <rect
-            key={`shade-${session.activity.activityId}`}
-            className="stress-timeline-session-shade"
-            style={{ "--stress-session-color": `var(--sport-${sportColorCategory(session.activity.sportType)})` } as CSSProperties}
-            {...shade(session.from, session.to)}
-          />
-        ))}
+        {laneShades({ x, sleep, sessions })}
 
         {[0, 25, 50, 75, 100].map((value) => (
           <g key={value}>
@@ -182,58 +112,14 @@ export function StressDayTimeline({ series, sleep, sessions, live }: StressDayTi
             )
           : null}
 
-        {line.map((run) => (
-          <line
-            key={`${run.state}-${run.from}`}
-            className={`stress-timeline-line is-${run.state}`}
-            style={
-              run.sport ? ({ "--stress-session-color": `var(--sport-${run.sport})` } as CSSProperties) : undefined
-            }
-            x1={x(run.from) + (run.state === "unmeasured" ? 3 : 1.5)}
-            x2={Math.max(x(run.from) + 1.5, x(run.to) - 1.5)}
-            y1={LINE_Y}
-            y2={LINE_Y}
-          />
-        ))}
-
-        {sleep
-          .filter((piece) => x(piece.to) - x(piece.from) >= BADGE_R * 2)
-          .map((piece) => {
-            const cx = (x(piece.from) + x(piece.to)) / 2;
-            return (
-              <g key={`badge-${piece.kind}-${piece.from}`} className="stress-timeline-badge is-sleep">
-                <circle cx={cx} cy={LINE_Y} r={BADGE_R} />
-                <Moon x={cx - 5.5} y={LINE_Y - 5.5} size={11} strokeWidth={2.4} aria-hidden="true" />
-              </g>
-            );
-          })}
-        {sessions.map((session) => {
-          const sport = sportColorCategory(session.activity.sportType);
-          const Glyph = SPORT_GLYPHS[sport];
-          const cx = (x(session.from) + x(session.to)) / 2;
-          return (
-            <g
-              key={`badge-${session.activity.activityId}`}
-              className="stress-timeline-badge is-session"
-              style={{ "--stress-session-color": `var(--sport-${sport})` } as CSSProperties}
-            >
-              <circle cx={cx} cy={LINE_Y} r={BADGE_R} />
-              <Glyph x={cx - 5.5} y={LINE_Y - 5.5} size={11} strokeWidth={2.4} aria-hidden="true" />
-            </g>
-          );
+        {laneMarks({
+          x,
+          sleep,
+          sessions,
+          measuredAt,
+          untilMinute: Math.max(0, until) * MINUTES_PER_SLOT,
+          stepMinutes: MINUTES_PER_SLOT
         })}
-
-        {[0, 3, 6, 9, 12, 15, 18, 21, 24].map((hour) => (
-          <text
-            key={hour}
-            className="stress-timeline-tick"
-            x={x(hour * 60)}
-            y={CLOCK_Y}
-            textAnchor={hour === 0 ? "start" : hour === 24 ? "end" : "middle"}
-          >
-            {`${String(hour).padStart(2, "0")}:00`}
-          </text>
-        ))}
 
         {live && lastSlot >= 0 ? (
           <g>
@@ -260,20 +146,8 @@ export function StressDayTimeline({ series, sleep, sessions, live }: StressDayTi
   }, [width, plotWidth, series, sleep, sessions, live, until, lastSlot, t, locale]);
 
   function describe(minute: number, onLine: boolean): string | null {
-    const session = sessions.find((item) => minute >= item.from && minute < item.to);
-    const piece = sleep.find((item) => minute >= item.from && minute < item.to);
-    if (onLine && session) {
-      const activity = session.activity;
-      const parts = [
-        `${clockOf(Math.round(session.from))}–${clockOf(Math.round(session.to))}`,
-        activity.duration ? formatSleepDurationMinutes(activity.duration / 60) : undefined,
-        activity.avgHr ? t("stress.tip.avgHr", { bpm: Math.round(activity.avgHr) }) : undefined
-      ].filter(Boolean);
-      return `${activity.name?.trim() || resolveSportName(activity) || ""} · ${parts.join(" · ")}`;
-    }
-    if (onLine && piece) {
-      return t(piece.kind === "nap" ? "stress.tip.nap" : "stress.tip.asleep", { start: piece.start, end: piece.end });
-    }
+    const lane = onLine ? describeLane(minute, sleep, sessions) : null;
+    if (lane) return lane;
     const slot = Math.min(STRESS_SLOTS_PER_DAY - 1, Math.floor(minute / MINUTES_PER_SLOT));
     if (live && slot >= until) return null;
     const value = series?.slots[slot] ?? null;
@@ -296,7 +170,9 @@ export function StressDayTimeline({ series, sleep, sessions, live }: StressDayTi
     }
     const minute = ((px - LEFT) / plotWidth) * DAY_MINUTES;
     const text = describe(minute, onLine);
-    setHover(text ? { x: px, y: py, text } : null);
+    const slot = Math.min(STRESS_SLOTS_PER_DAY - 1, Math.floor(minute / MINUTES_PER_SLOT));
+    const line = onLine ? px : x((slot + 0.5) * MINUTES_PER_SLOT);
+    setHover(text ? { x: px, y: py, text, line } : null);
   }
 
   return (
@@ -304,13 +180,16 @@ export function StressDayTimeline({ series, sleep, sessions, live }: StressDayTi
       <svg
         className="stress-timeline-svg"
         width={width}
-        height={HEIGHT}
+        height={LANE_HEIGHT}
         role="img"
         aria-label={t("stress.timeline.aria")}
         onPointerMove={onPointerMove}
         onPointerLeave={() => setHover(null)}
       >
         {drawing}
+        {hover ? (
+          <line className="stress-timeline-cursor" x1={hover.line} x2={hover.line} y1={PLOT_TOP - 4} y2={PLOT_BOTTOM} />
+        ) : null}
       </svg>
       {hover ? (
         <div

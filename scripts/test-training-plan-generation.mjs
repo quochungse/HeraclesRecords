@@ -447,8 +447,13 @@ await test("a withheld source is behind no tool, local or COROS's own", () => {
   const withheld = (name, sources) => generation.toolReadsWithheldSource(name, sources);
   assert.equal(withheld("get_sleep_summary", undefined), false, "nothing withheld unless the athlete said so");
   assert.equal(withheld("get_sleep_summary", off({ sleep: false })), true);
-  assert.equal(withheld("coros__querySleepData", off({ sleep: false })), true);
+  assert.equal(withheld("coros__querySleepOverview", off({ sleep: false })), true);
+  assert.equal(withheld("coros__querySleepStages", off({ sleep: false })), true);
   assert.equal(withheld("coros__querySleepHrv", off({ sleep: false })), true);
+  // The daily health data carries the night and the day's stress; the day's
+  // heart rate minute by minute is read through the night too.
+  assert.equal(withheld("coros__queryDailyHealthData", off({ sleep: false })), true);
+  assert.equal(withheld("coros__queryHeartRateTimeSeries", off({ sleep: false })), true);
   // A wellness check is HRV, stress, SpO2 and respiration — the one COROS MCP
   // read still offered beside the local tools, and it is sleep data.
   assert.equal(withheld("coros__queryHealthCheckTimeSeries", off({ sleep: false })), true);
@@ -457,7 +462,9 @@ await test("a withheld source is behind no tool, local or COROS's own", () => {
   assert.equal(withheld("list_recent_activities", off({ sleep: false })), false);
   assert.equal(withheld("get_activity_detail", off({ activities: false })), true);
   assert.equal(withheld("coros__querySportRecords", off({ activities: false })), true);
-  assert.equal(withheld("coros__queryRecoveryStatus", off({ activities: false })), true);
+  assert.equal(withheld("coros__queryEvoLab", off({ activities: false })), true, "EvoLab is fitness, recovery and load");
+  assert.equal(withheld("coros__queryPersonalRecords", off({ activities: false })), true);
+  assert.equal(withheld("coros__queryActivitySummary", off({ activities: false })), true);
   assert.equal(withheld("get_training_zones", off({ zones: false })), true);
   assert.equal(withheld("search_coros_exercises", off({ activities: false, sleep: false, zones: false })), false, "the exercise catalogue is nobody's data");
   assert.equal(withheld("draft_training_plan", off({ activities: false })), false);
@@ -474,7 +481,7 @@ await test("another MCP server's tools go whenever anything is withheld, since w
   assert.equal(withheld("strava__get_activity_streams", off({})), false, "everything shared keeps them");
   assert.equal(withheld("strava__get_activity_streams", undefined), false);
   // COROS's stay sorted by name: a zones switch leaves its sleep reads alone.
-  assert.equal(withheld("coros__querySleepData", off({ zones: false })), false);
+  assert.equal(withheld("coros__querySleepOverview", off({ zones: false })), false);
 });
 
 await test("the prompt names only what was shared, and says what was not", () => {

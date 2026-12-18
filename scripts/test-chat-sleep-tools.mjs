@@ -10,6 +10,7 @@ const {
   formatSleepSummaryForChat,
   formatSleepNightForChat,
   formatStressDayForChat,
+  formatHeartDayForChat,
   parseSleepNights,
   parseSleepNightArgument
 } = await import(`${distUrl("chatSleepTools.js")}?cacheBust=${Date.now()}`);
@@ -323,6 +324,77 @@ assert.match(
   assert.match(text, /Hour \| Avg \| Peak\n00 \| 20 \| 30\n01 \| 70 \| 80$/);
   assert.match(formatStressDayForChat("20260927", []), /^No stress samples for 09-27 Sun/);
   assert.throws(() => parseSleepNightArgument("27/09", "stress_day"), /stress_day must be YYYYMMDD/);
+}
+
+// A night's stages, interval by interval (querySleepStages): when sleep came,
+// first deep and REM, the wake-ups after falling asleep, and hour by hour.
+{
+  const t = (clock, day = "2026-09-10") => Date.parse(`${day}T${clock}:00Z`);
+  const interval = (stage, from, to, fromDay, toDay) => ({
+    stage,
+    startLocal: t(from, fromDay ?? (from >= "12:00" ? "2026-09-09" : "2026-09-10")),
+    endLocal: t(to, toDay ?? (to >= "12:00" ? "2026-09-09" : "2026-09-10"))
+  });
+  const stages = {
+    happenDay: key(1),
+    periods: [
+      {
+        kind: "main",
+        startLocal: t("23:30", "2026-09-09"),
+        endLocal: t("01:30"),
+        intervals: [
+          interval("awake", "23:30", "23:42"),
+          interval("light", "23:42", "00:10", "2026-09-09", "2026-09-10"),
+          interval("deep", "00:10", "00:40"),
+          interval("awake", "00:40", "00:45"),
+          interval("rem", "00:45", "01:20"),
+          interval("light", "01:20", "01:30")
+        ]
+      },
+      {
+        kind: "nap",
+        startLocal: t("13:00", "2026-09-10"),
+        endLocal: t("13:20", "2026-09-10"),
+        intervals: [interval("light", "13:00", "13:20", "2026-09-10", "2026-09-10")]
+      }
+    ],
+    source: "cache",
+    mcpState: "ready"
+  };
+  const text = formatSleepNightForChat(key(1), night(1, 420), {
+    happenDay: key(1),
+    hrv: [],
+    stress: [],
+    source: "cache",
+    mcpState: "ready"
+  }, stages);
+  assert.match(
+    text,
+    /- Stages \(COROS, interval by interval\), main sleep 23:30–01:30: asleep at 23:42 \(12 min after the window opened\); first deep 00:10; first REM 00:45; 1 wake-up after falling asleep \(5 min in all, longest 5 min at 00:40\); deep in 1 blocks, longest 30 min; REM in 1 blocks, longest 35 min/
+  );
+  assert.match(text, /Hour \| Deep \| Light \| REM \| Awake \(minutes\)\n23 \| – \| 18 \| – \| 12\n00 \| 30 \| 10 \| 15 \| 5\n01 \| – \| 10 \| 20 \| –/);
+  assert.match(text, /- Nap 13:00–13:20: light 20 min/);
+  // The older samples' note still stands on its own.
+  assert.match(text, /COROS keeps them about a week/);
+  assert.match(formatSleepNightForChat(key(1), undefined, { happenDay: key(1), hrv: [], stress: [], source: "cache", mcpState: "ready" }, { ...stages, periods: [], error: "querySleepStages: timeout" }), /- Stages: querySleepStages: timeout/);
+}
+
+// A day's heart rate a minute, as hour rows.
+{
+  const minutes = Array.from({ length: 1440 }, () => null);
+  minutes[3 * 60 + 12] = 44;
+  minutes[3 * 60 + 13] = 46;
+  minutes[18 * 60 + 47] = 168;
+  minutes[18 * 60 + 48] = 150;
+  const text = formatHeartDayForChat("20260927", { days: [{ day: "20260927", minutes }], mcpState: "ready" });
+  assert.match(text, /^Heart rate on 09-27 Sun \(COROS, bpm, a reading a minute — 4 minutes read, 03:12–18:48;/);
+  assert.match(text, /- Lowest 44 at 03:12, highest 168 at 18:47/);
+  assert.match(text, /Hour \| Low \| Avg \| High \| Minutes read\n03 \| 44 \| 45 \| 46 \| 2\n18 \| 150 \| 159 \| 168 \| 2$/);
+  assert.match(
+    formatHeartDayForChat("20260927", { days: [], mcpState: "ready", error: "queryHeartRateTimeSeries: not offered by the COROS MCP server" }),
+    /^No heart rate readings for 09-27 Sun \(queryHeartRateTimeSeries: not offered/
+  );
+  assert.throws(() => parseSleepNightArgument("27/09", "heart_day"), /heart_day must be YYYYMMDD/);
 }
 
 console.log("test-chat-sleep-tools: ok");

@@ -577,9 +577,43 @@
   fill: var(--stress-session-color);
 }
 
+/* The moment under the pointer, down the plot. */
+.stress-timeline-cursor {
+  stroke: color-mix(in srgb, var(--text-primary) 45%, transparent);
+  stroke-width: 1;
+  pointer-events: none;
+}
+
 .stress-timeline-now {
   stroke: var(--text-muted);
   stroke-dasharray: 2 3;
+}
+
+/* Heart rate's day: the curve a minute in the heart rate's colour, the
+   resting rate a dashed rule through it, as on the ladder below. */
+.heart-timeline-curve {
+  fill: none;
+  stroke: var(--heart-rate);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.heart-timeline-resting {
+  stroke: var(--heart-rate-resting);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.stress-timeline-svg .heart-timeline-resting-label {
+  fill: var(--heart-rate-resting);
+}
+
+.heart-timeline-dot {
+  fill: var(--heart-rate);
+  stroke: var(--bg-base);
+  stroke-width: 1.5;
+  pointer-events: none;
 }
 
 .stress-tip,

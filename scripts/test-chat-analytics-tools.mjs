@@ -10,6 +10,7 @@ const {
   buildFitnessTrendPreview,
   buildHrZonePreview,
   formatFitnessTrendsForChat,
+  withRecovery,
   withSleepHeartRate,
   trendWindow,
   parseTrendDays,
@@ -175,6 +176,19 @@ assert.match(
   assert.match(withWellness, /\| Steps \| Exercise min \| Stress avg\n/, "the wellness columns close the daily table");
   assert.match(withWellness, /09-11 Fri \|.*\| 12000 \| 60 \| 40$/m);
   assert.doesNotMatch(weekText, /Steps|Stress avg/, "without the feed the table is what it was");
+}
+{
+  // COROS's recovery by day (`queryEvoLab`) closes the table beside the
+  // wellness, and makes a day of its own where the feed has none.
+  const wellness = new Map([[key(0), { happenDay: key(0), steps: 12000, stressAvg: 40 }]]);
+  const merged = withRecovery(wellness, new Map([[key(0), 95], [key(1), 78]]));
+  assert.deepEqual(merged.get(key(0)), { happenDay: key(0), steps: 12000, stressAvg: 40, recoveryPct: 95 });
+  assert.deepEqual(merged.get(key(1)), { happenDay: key(1), recoveryPct: 78 });
+  assert.equal(wellness.get(key(0)).recoveryPct, undefined, "the feed's own map is left alone");
+  const withRecoveryText = formatFitnessTrendsForChat(week, 7, today, merged);
+  assert.match(withRecoveryText, /\| Steps \| Stress avg \| Recovery %\n/);
+  assert.match(withRecoveryText, /09-11 Fri \|.*\| 12000 \| 40 \| 95$/m);
+  assert.match(withRecoveryText, /09-10 Thu \|.*\| — \| — \| 78$/m);
 }
 {
   // The feed runs to yesterday; its seven days end there, and say so.

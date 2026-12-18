@@ -165,6 +165,8 @@
     "test:activity-detail": "npm run build:electron && node scripts/test-activity-detail.mjs",
     "test:chat-activity-tools": "npm run build:electron && node scripts/test-chat-activity-tools.mjs",
     "test:chat-analytics-tools": "npm run build:electron && node scripts/test-chat-analytics-tools.mjs",
+    "test:evolab": "npm run build:electron && node scripts/test-evolab.mjs",
+    "test:sleep-stages": "npm run build:electron && node scripts/test-sleep-stages.mjs",
     "test:chat-sleep-tools": "npm run build:electron && node scripts/test-chat-sleep-tools.mjs",
     "test:chat-tool-sources": "npm run build:electron && node scripts/test-chat-tool-sources.mjs",
     "test:provider-usage": "cross-env ELECTRON_RUN_AS_NODE=1 electron --experimental-strip-types scripts/test-provider-usage.mjs",

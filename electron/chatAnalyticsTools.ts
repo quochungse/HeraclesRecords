@@ -6,6 +6,7 @@ import {
   getTrainingHubStatus
 } from "./trainingHubService";
 import { getTrainingDailyHealthData } from "./dailyHealthDataService";
+import { getRecoveryHistory } from "./evoLabService";
 import { getSleepHistory } from "./sleepHistoryService";
 import {
   SLEEP_HR_BASELINE_NIGHTS,
@@ -78,7 +79,7 @@ export function getChatAnalyticsTools(): CorosMcpTool[] {
         "(Load Impact over Base Fitness, ~1.0 = steady), Base Fitness (chronic " +
         "load), VO2max (from runs, recorded " +
         "on run days only) and cycling VO2max (from rides, when COROS has one), " +
-        "plus daily steps, exercise minutes and average stress, led by " +
+        "plus daily steps, exercise minutes, average stress and COROS's recovery %, led by " +
         "a summary of the latest values and 7-day totals. " +
         "Windows over 14 days are rolled up by week with the last 7 days kept " +
         "daily. Pick days to fit the question: 7 for this week, 28 for a block.",
@@ -163,12 +164,14 @@ async function handleGetFitnessTrends(
   try {
     // The dashboard used to be a third read here, for the latest resting HR and
     // recovery — both already in the snapshot every turn carries.
-    const [analytics, dailyMetrics, wellness, nights] = await Promise.all([
+    const [analytics, dailyMetrics, dailyWellness, recovery, nights] = await Promise.all([
       getTrainingAnalytics(),
       getDailyMetrics(recentTrainingHubDateList(days)),
       readDailyWellness(days),
+      readRecovery(days),
       readSleepNights(days)
     ]);
+    const wellness = withRecovery(dailyWellness, recovery);
 
     // In Heracles Training Load while the athlete reads strength in it: the
     // daily load and COROS's figures made from it, by COROS's own formulas.
@@ -205,8 +208,8 @@ async function handleGetFitnessTrends(
 /**
  * Steps, exercise minutes and average stress by day, from the COROS MCP
  * daily-health feed — the one place they exist, and the reason the remote
- * `queryDailyHealthData`, `queryStressLevel` and `queryAvgHeartRate` are not
- * offered beside this tool. Optional: without MCP the trend is what it was.
+ * `queryDailyHealthData` is not offered beside this tool. Optional: without
+ * MCP the trend is what it was.
  */
 async function readDailyWellness(days: number): Promise<Map<string, TrainingHubDailyHealthRecord>> {
   try {
@@ -215,6 +218,30 @@ async function readDailyWellness(days: number): Promise<Map<string, TrainingHubD
   } catch {
     return new Map();
   }
+}
+
+/**
+ * COROS's recovery percentage by day (`queryEvoLab`), the only history of it:
+ * the snapshot carries today's alone. Optional, like wellness.
+ */
+async function readRecovery(days: number): Promise<Map<string, number>> {
+  try {
+    return await getRecoveryHistory(days);
+  } catch {
+    return new Map();
+  }
+}
+
+/** Each day's recovery beside its steps and stress, a day of its own where COROS sent nothing else. */
+export function withRecovery(
+  wellness: ReadonlyMap<string, TrainingHubDailyHealthRecord>,
+  recovery: ReadonlyMap<string, number>
+): Map<string, WellnessDay> {
+  const out = new Map<string, WellnessDay>(wellness);
+  for (const [day, recoveryPct] of recovery) {
+    out.set(day, { ...(out.get(day) ?? { happenDay: day }), recoveryPct });
+  }
+  return out;
 }
 
 /**
@@ -385,7 +412,9 @@ function statusColumns<Row>(
   ];
 }
 
-type Wellness = ReadonlyMap<string, TrainingHubDailyHealthRecord>;
+/** A day of the daily-health feed, with COROS's recovery that day. */
+type WellnessDay = TrainingHubDailyHealthRecord & { recoveryPct?: number };
+type Wellness = ReadonlyMap<string, WellnessDay>;
 type Nights = ReadonlyMap<string, SleepNight>;
 
 /**
@@ -446,7 +475,8 @@ function dailyTable(window: TrainingHubDailyMetric[], wellness: Wellness, nights
     ...statusColumns((day: TrainingHubDailyMetric) => day),
     { header: "Steps", value: (day) => rounded(of(day)?.steps) },
     { header: "Exercise min", value: (day) => rounded(of(day)?.exerciseMinutes) },
-    { header: "Stress avg", value: (day) => rounded(of(day)?.stressAvg) }
+    { header: "Stress avg", value: (day) => rounded(of(day)?.stressAvg) },
+    { header: "Recovery %", value: (day) => rounded(of(day)?.recoveryPct) }
   ]);
 }
 
@@ -494,7 +524,7 @@ function weeklyTable(
       const night = slept(day.happenDay);
       return night ? pick(night) : undefined;
     }));
-  const wellnessMean = (week: TrendWeek, pick: (record: TrainingHubDailyHealthRecord) => number | undefined) =>
+  const wellnessMean = (week: TrendWeek, pick: (record: WellnessDay) => number | undefined) =>
     meanOf(week.days.map((day) => {
       const record = wellness.get(day.happenDay);
       return record ? pick(record) : undefined;
@@ -535,7 +565,8 @@ function weeklyTable(
         cycleVo2max: lastValue(week, (day) => day.cycleVo2max)
       })),
       { header: "Steps/day", value: (week) => rounded(wellnessMean(week, (record) => record.steps)) },
-      { header: "Stress avg", value: (week) => rounded(wellnessMean(week, (record) => record.stressAvg)) }
+      { header: "Stress avg", value: (week) => rounded(wellnessMean(week, (record) => record.stressAvg)) },
+      { header: "Recovery avg %", value: (week) => rounded(wellnessMean(week, (record) => record.recoveryPct)) }
     ]
   );
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { HeraclesRecordsApi } from "../heraclesrecords-api";
 import type {
+  HeartDaySeries,
   McpAvailability,
   StressDaySeries,
   StressHeartSnapshot,
@@ -118,6 +119,60 @@ export function useStressSeries(
       }
     },
     [api, enabled, fromDay, toDay]
+  );
+
+  useEffect(() => {
+    void load(false);
+  }, [load]);
+
+  const refresh = useCallback(() => void load(true), [load]);
+  return { byDay, loading, mcpState, error, refresh };
+}
+
+export interface HeartSeriesState {
+  /** Every day answered so far, kept across reads, so going back to a day asks for nothing. */
+  byDay: ReadonlyMap<string, HeartDaySeries>;
+  loading: boolean;
+  mcpState?: McpAvailability;
+  error: string | null;
+  /** Read the day again past main's cache: today's curve fills with every sync. */
+  refresh: () => void;
+}
+
+/**
+ * A day's heart rate a minute, read when the day is chosen: COROS answers one
+ * day a request, so the month's list does not read them all.
+ */
+export function useHeartSeries(api: HeraclesRecordsApi | null, enabled: boolean, day: string): HeartSeriesState {
+  const [byDay, setByDay] = useState<ReadonlyMap<string, HeartDaySeries>>(() => new Map());
+  const [loading, setLoading] = useState(false);
+  const [mcpState, setMcpState] = useState<McpAvailability>();
+  const [error, setError] = useState<string | null>(null);
+  const sequence = useRef(0);
+
+  const load = useCallback(
+    async (refresh: boolean) => {
+      if (!api || !enabled) return;
+      const mine = ++sequence.current;
+      setLoading(true);
+      try {
+        const answer = await api.getHeartSeries({ fromDay: day, toDay: day, ...(refresh ? { refresh: true } : {}) });
+        // Filed whichever day is on screen now: it is that day's answer.
+        setByDay((current) => {
+          const next = new Map(current);
+          for (const series of answer.days) next.set(series.day, series);
+          return next;
+        });
+        if (sequence.current !== mine) return;
+        setMcpState(answer.mcpState);
+        setError(answer.error ?? null);
+      } catch (caught) {
+        if (sequence.current === mine) setError(messageOf(caught));
+      } finally {
+        if (sequence.current === mine) setLoading(false);
+      }
+    },
+    [api, enabled, day]
   );
 
   useEffect(() => {

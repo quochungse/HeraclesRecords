@@ -1,29 +1,39 @@
 import type {
+  HeartDaySeries,
   StressDaySeries,
   StressHeartDay,
   StressLevelMinutes
 } from "./types";
 
 /**
- * Parsers for the four COROS MCP tools behind Stress level and Heart rate. All
- * four answer in prose, dated `YYYY-MM-DD` in the athlete's COROS timezone.
- * Shapes captured live on 2026-11-23:
+ * Parsers for the COROS MCP answers behind Stress level and Heart rate. All
+ * answer in prose, dated in the athlete's COROS timezone. Shapes captured live
+ * on 2026-12-18 (COROS MCP of 2026-12-17, which folded `queryStressLevel`,
+ * `queryAvgHeartRate` and `queryRestingHeartRate` into `queryDailyHealthData`):
  *
- *   Stress Level — Last 7 days            Average Heart Rate — Last 7 days
- *   ========================              ========================
+ *   Daily Health Data — 20261210 to 20261218      (metrics=stress)
  *
- *   2026-11-23:                           2026-11-23: 57 bpm (Min: 48, Max: 73)
- *   Average Stress: 17
- *   Relaxed: 7h 20m (97%)                 Resting Heart Rate — Last 7 days
- *   Low: 10m (2%)                         ========================
- *   Medium: 5m (1%)
- *   High: 0m (0%)                         2026-11-23: 55 bpm
+ *   --- 20261217 ---
+ *   Average Stress: 16
+ *   Relaxed: 7h 45m (89%)
+ *   Low: 15m (3%)
+ *   Medium: 10m (2%)
+ *   High: 30m (6%)
+ *
+ *   --- 20261217 ---                              (metrics=heartRate)
+ *   Heart Rate: Avg 65 bpm | Min 44 bpm | Max 162 bpm
+ *   Test RHR: 52 bpm
+ *
+ * A day COROS has nothing for yet says "No data" on each line. The series:
  *
  *   Stress Time Series — 2026-11-17 to 2026-11-23
  *   ========================
  *
  *   2026-11-17:
  *     timestamp=1794848690, timezone=28, stress=9, score=1, stressHrv=0, stressHr=0
+ *
+ *   Heart rate 2026-12-17 (UTC+07:00), 1-minute samples, 568 points; "-" = no sample
+ *   00:00 55 60 58 56 … (sixty one-minute slots an hour)
  *
  * Node-free: the renderer reads the level bands and the day keys from here.
  */
@@ -143,12 +153,46 @@ function durationMinutes(value: string): number | undefined {
   return Number(hours?.[1] ?? 0) * 60 + Number(minutes?.[1] ?? 0);
 }
 
-/** `queryStressLevel`: each day's average and the time in each level. */
-export function parseStressLevels(response: string): Map<string, Pick<StressHeartDay, "stressAvg" | "levels">> {
-  const out = new Map<string, Pick<StressHeartDay, "stressAvg" | "levels">>();
+/**
+ * `queryDailyHealthData`'s day blocks, keyed `YYYYMMDD`: each runs from its
+ * `--- YYYYMMDD ---` heading to the next one.
+ */
+function dailyHealthBlocks(response: string): Map<string, string> {
+  const text = unwrap(response);
+  const blocks = new Map<string, string>();
+  const heading = /^\s*---\s*(\d{8})\s*---\s*$/gm;
+  const starts = [...text.matchAll(heading)].map((match) => ({
+    day: match[1],
+    at: match.index ?? 0,
+    from: (match.index ?? 0) + match[0].length
+  }));
 
-  for (const [day, block] of dayBlocks(response)) {
-    const average = block.match(/Average Stress:\s*(-?\d+(?:\.\d+)?)/i);
+  starts.forEach((start, index) => {
+    const end = index + 1 < starts.length ? starts[index + 1].at : text.length;
+    blocks.set(start.day, text.slice(start.from, end));
+  });
+
+  return blocks;
+}
+
+/** What `queryDailyHealthData` says about one day's stress and heart rate. */
+export type DailyHealthFigures = Pick<
+  StressHeartDay,
+  "stressAvg" | "levels" | "avgHr" | "minHr" | "maxHr" | "restingHr"
+>;
+
+/**
+ * `queryDailyHealthData` with `metrics` `stress`, `heartRate` or `all`: each
+ * day's average stress and time in each level, its average, lowest and highest
+ * heart rate, and its resting rate (`Test RHR`, the web's `testRhr`). Only the
+ * day's own lines are read — `all` also carries the night's "Sleep HR: Avg …",
+ * which is not the day's. A day with nothing measured is left out.
+ */
+export function parseDailyHealthFigures(response: string): Map<string, DailyHealthFigures> {
+  const out = new Map<string, DailyHealthFigures>();
+
+  for (const [day, block] of dailyHealthBlocks(response)) {
+    const average = block.match(/^\s*Average Stress:\s*(-?\d+(?:\.\d+)?)/im);
     const level = (name: string) => {
       const match = block.match(new RegExp(`^\\s*${name}:\\s*([^(\\n]*)`, "im"));
       return match ? durationMinutes(match[1]) : undefined;
@@ -161,55 +205,22 @@ export function parseStressLevels(response: string): Map<string, Pick<StressHear
       relaxed !== undefined || low !== undefined || medium !== undefined || high !== undefined
         ? { relaxed: relaxed ?? 0, low: low ?? 0, medium: medium ?? 0, high: high ?? 0 }
         : undefined;
-    const stressAvg = average ? measured(Number(average[1])) : undefined;
-    const anyMeasured = measuredMinutes(levels) > 0;
-
-    if (stressAvg === undefined && !anyMeasured) {
-      continue;
-    }
-
-    out.set(day, {
-      stressAvg,
-      levels: anyMeasured ? levels : undefined
-    });
-  }
-
-  return out;
-}
-
-/** `queryAvgHeartRate`: "57 bpm (Min: 48, Max: 73)" for each day. */
-export function parseAverageHeartRates(
-  response: string
-): Map<string, Pick<StressHeartDay, "avgHr" | "minHr" | "maxHr">> {
-  const out = new Map<string, Pick<StressHeartDay, "avgHr" | "minHr" | "maxHr">>();
-
-  for (const [day, block] of dayBlocks(response)) {
-    const avg = block.match(/(\d+(?:\.\d+)?)\s*bpm/i);
-    const min = block.match(/Min:\s*(\d+(?:\.\d+)?)/i);
-    const max = block.match(/Max:\s*(\d+(?:\.\d+)?)/i);
-    const record = {
-      avgHr: avg ? measured(Number(avg[1])) : undefined,
-      minHr: min ? measured(Number(min[1])) : undefined,
-      maxHr: max ? measured(Number(max[1])) : undefined
+    const heart = block.match(/^\s*Heart Rate:\s*([^\n]*)/im)?.[1] ?? "";
+    const figure = (pattern: RegExp, text: string) => {
+      const match = text.match(pattern);
+      return match ? measured(Number(match[1])) : undefined;
+    };
+    const record: DailyHealthFigures = {
+      stressAvg: average ? measured(Number(average[1])) : undefined,
+      levels: measuredMinutes(levels) > 0 ? levels : undefined,
+      avgHr: figure(/Avg\s*(\d+(?:\.\d+)?)/i, heart),
+      minHr: figure(/Min\s*(\d+(?:\.\d+)?)/i, heart),
+      maxHr: figure(/Max\s*(\d+(?:\.\d+)?)/i, heart),
+      restingHr: figure(/^\s*Test RHR:\s*(\d+(?:\.\d+)?)/im, block)
     };
 
-    if (record.avgHr !== undefined || record.minHr !== undefined || record.maxHr !== undefined) {
+    if (Object.values(record).some((value) => value !== undefined)) {
       out.set(day, record);
-    }
-  }
-
-  return out;
-}
-
-/** `queryRestingHeartRate`: one figure a day. */
-export function parseRestingHeartRates(response: string): Map<string, number> {
-  const out = new Map<string, number>();
-
-  for (const [day, block] of dayBlocks(response)) {
-    const match = block.match(/(\d+(?:\.\d+)?)\s*bpm/i);
-    const value = match ? measured(Number(match[1])) : undefined;
-    if (value !== undefined) {
-      out.set(day, value);
     }
   }
 
@@ -249,4 +260,69 @@ export function parseStressDaySeries(response: string): StressDaySeries[] {
   }
 
   return out.sort((left, right) => left.day.localeCompare(right.day));
+}
+
+/** How many one-minute slots a day of heart rate has. */
+export const HEART_MINUTES_PER_DAY = 24 * 60;
+
+/** A day with no reading yet: every minute `null`. */
+export function emptyHeartMinutes(): Array<number | null> {
+  return Array.from({ length: HEART_MINUTES_PER_DAY }, () => null);
+}
+
+/**
+ * One slot of `queryHeartRateTimeSeries`: `-` is no reading, `/` separates
+ * several readings in the minute (their mean is the minute's), and `+seconds`
+ * after a reading is its offset within the minute, which a one-minute slot
+ * does not need.
+ */
+function heartSlot(token: string): number | null {
+  if (token === "-" || token === "") return null;
+  const readings = token
+    .split("/")
+    .map((part) => Number(part.match(/^\d+(?:\.\d+)?/)?.[0] ?? Number.NaN))
+    .filter((value) => Number.isFinite(value) && value > 0);
+  if (readings.length === 0) return null;
+  return Math.round(readings.reduce((total, value) => total + value, 0) / readings.length);
+}
+
+/**
+ * `queryHeartRateTimeSeries`: a day per page, an hour a row of sixty slots,
+ * read by the wall clock COROS states in the day's heading (its own offset),
+ * so a day is the day COROS filed it as on any machine. A day COROS has
+ * nothing for answers "No heart rate samples on YYYY-MM-DD." and is kept as an
+ * empty day. The cursor lines for further days are not followed here: the
+ * caller asks for a day at a time.
+ */
+export function parseHeartDaySeries(response: string): HeartDaySeries[] {
+  const text = unwrap(response);
+  const heading = /^\s*(?:Heart rate|No heart rate samples on)\s+(\d{4})-(\d{2})-(\d{2})\b.*$/gim;
+  const starts = [...text.matchAll(heading)].map((match) => ({
+    day: `${match[1]}${match[2]}${match[3]}`,
+    at: match.index ?? 0,
+    from: (match.index ?? 0) + match[0].length
+  }));
+  const byDay = new Map<string, HeartDaySeries>();
+
+  starts.forEach((start, index) => {
+    const end = index + 1 < starts.length ? starts[index + 1].at : text.length;
+    const block = text.slice(start.from, end);
+    const minutes = byDay.get(start.day)?.minutes ?? emptyHeartMinutes();
+    for (const row of block.matchAll(/^\s*(\d{2}):(\d{2})[ \t]+([^\n]*)$/gm)) {
+      const first = Number(row[1]) * 60 + Number(row[2]);
+      row[3]
+        .trim()
+        .split(/\s+/)
+        .forEach((token, offset) => {
+          const minute = first + offset;
+          if (minute >= 0 && minute < HEART_MINUTES_PER_DAY) {
+            const value = heartSlot(token);
+            if (value !== null) minutes[minute] = value;
+          }
+        });
+    }
+    byDay.set(start.day, { day: start.day, minutes });
+  });
+
+  return [...byDay.values()].sort((left, right) => left.day.localeCompare(right.day));
 }

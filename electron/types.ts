@@ -611,6 +611,23 @@ export interface TrainingHubActivityEffect {
   vo2max?: number;
 }
 
+/**
+ * The detail's `recoveryHr`: a reading a second for 120 s from the stop, as
+ * COROS's app draws it (and COROS MCP's `queryActivityDetail` states it).
+ */
+export interface TrainingHubActivityRecoveryHr {
+  /** When the session was stopped, epoch ms. */
+  stoppedAt?: number;
+  /** Second 1 first; `null` where the watch read nothing (COROS's 0). */
+  bpm: Array<number | null>;
+}
+
+/** The detail's `usedGearList`. `type` 1 is shoes (probed 2026-12-18). */
+export interface TrainingHubActivityGear {
+  name: string;
+  type?: number;
+}
+
 /** Conditions COROS recorded for the activity. Absent for indoor sports. */
 export interface TrainingHubActivityWeather {
   temperatureC?: number;
@@ -1016,6 +1033,12 @@ export interface TrainingHubActivityDetail {
   adjustedPaceZones?: TrainingHubActivityZoneBucket[];
   effect?: TrainingHubActivityEffect;
   weather?: TrainingHubActivityWeather;
+  /** The heart rate the watch kept reading for two minutes after the stop. */
+  recoveryHr?: TrainingHubActivityRecoveryHr;
+  /** The gear linked to the session in COROS (shoes, a bike). */
+  gear?: TrainingHubActivityGear[];
+  /** What recorded it: the watch, by COROS's name ("COROS PACE 4 C831DC"). */
+  devices?: string[];
   track?: TrainingHubActivityTrack;
   series?: TrainingHubActivitySeriesPoint[];
   strength?: StrengthDetail;
@@ -1437,6 +1460,39 @@ export interface SleepNightSeries {
 }
 
 /**
+ * A stage COROS recorded (`querySleepStages`, COROS MCP of 2026-12-17). The
+ * four sleep stages, and the other states its docs name, kept as sent.
+ */
+export type SleepStageName = "awake" | "light" | "deep" | "rem" | "off" | "active" | "unclear";
+
+export interface SleepStageInterval {
+  stage: SleepStageName;
+  /** The athlete's own wall clock, as epoch ms read as UTC (as `localAt`). */
+  startLocal: number;
+  endLocal: number;
+  /** Entered by hand in COROS's app rather than recorded. */
+  manual?: boolean;
+}
+
+export interface SleepStagePeriod {
+  kind: "main" | "nap";
+  startLocal: number;
+  endLocal: number;
+  intervals: SleepStageInterval[];
+}
+
+/** One wake-up day's stages, main sleep first. */
+export interface SleepNightStages {
+  happenDay: string;
+  /** Empty when COROS has no stages for the day. */
+  periods: SleepStagePeriod[];
+  fetchedAt?: number;
+  source: "cache" | "network";
+  mcpState: McpAvailability;
+  error?: string;
+}
+
+/**
  * Whether a snapshot cost a request. `"cache"` means it did not — the line the
  * screen shows says "cached" rather than "updated" on the strength of it.
  */
@@ -1455,10 +1511,10 @@ export interface StressLevelMinutes {
 }
 
 /**
- * One calendar day of Stress level and Heart rate, from three COROS MCP tools
- * (`queryStressLevel`, `queryAvgHeartRate`, `queryRestingHeartRate`). Every
- * figure is optional: each tool answers on its own, and a day the watch was
- * off the wrist has none of them.
+ * One calendar day of Stress level and Heart rate, from COROS MCP's
+ * `queryDailyHealthData` (its `stress` and `heartRate` segments; until
+ * 2026-12-17 three tools of their own). Every figure is optional: each segment
+ * is read on its own, and a day the watch was off the wrist has none of them.
  */
 export interface StressHeartDay {
   /** "YYYYMMDD", the calendar day in the athlete's COROS timezone. */
@@ -1494,6 +1550,25 @@ export interface StressDaySeries {
   slots: Array<number | null>;
 }
 
+/**
+ * One day of COROS's heart rate through the day (`queryHeartRateTimeSeries`,
+ * COROS MCP of 2026-12-17): a slot a minute from the day's local midnight, a
+ * session's minutes at that minute's average workout heart rate.
+ */
+export interface HeartDaySeries {
+  day: string;
+  /** 1,440 one-minute slots, bpm; `null` where COROS has no reading. */
+  minutes: Array<number | null>;
+}
+
+export interface HeartSeriesSnapshot {
+  /** The days asked for that could be answered, oldest first. A day missing
+   *  here failed to load; a day present with every slot `null` had no reading. */
+  days: HeartDaySeries[];
+  mcpState: McpAvailability;
+  error?: string;
+}
+
 export interface StressSeriesSnapshot {
   /** The days asked for that could be answered, oldest first. A day missing
    *  here failed to load; a day present with every slot `null` had no reading. */
@@ -1520,17 +1595,17 @@ export interface TrainingHubDailyHealthRecord {
   steps?: number;
   calories?: number;
   /**
-   * Heart rate through the night, which arrives here and nowhere else:
-   * `querySleepData` sends no heart rate at all, and every other COROS surface
-   * averages over the whole day. Dated by wake-up day, like the sleep it
-   * belongs to.
+   * Heart rate through the night ("Sleep HR"), which arrives here and nowhere
+   * else: the sleep feed sends no heart rate at all, and every other COROS
+   * surface averages over the whole day. Dated by wake-up day, like the sleep
+   * it belongs to.
    */
   sleepAvgHr?: number;
   sleepMinHr?: number;
   sleepMaxHr?: number;
   /** "Exercise: 1h 47min" — the day's active minutes as COROS counts them. */
   exerciseMinutes?: number;
-  /** "Stress: Avg 40" — the day's average stress, 0–100. */
+  /** "Average Stress: 16" ("Stress: Avg 40" before 2026-12-17) — the day's average stress, 0–100. */
   stressAvg?: number;
   /**
    * "Sleep Summary: Total: 4h 58min | Deep: 40 min | Light: 3h 3min | REM: 59

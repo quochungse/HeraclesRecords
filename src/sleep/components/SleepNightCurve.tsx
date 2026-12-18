@@ -1,12 +1,10 @@
-import { useLayoutEffect, useRef } from "react";
+import { memo, useLayoutEffect, useMemo, useRef } from "react";
 import {
-  Area,
   CartesianGrid,
   ComposedChart,
   Line,
   ReferenceArea,
   ResponsiveContainer,
-  Tooltip,
   XAxis,
   YAxis
 } from "recharts";
@@ -15,206 +13,119 @@ import { trainingChartMargin } from "../../training/chartConfig";
 import { useChartColors } from "../../training/useChartColors";
 import { mcpShortTextOr } from "../../mcp/mcpNotice";
 import type { XAxisTickContentProps } from "recharts";
-import type { SleepNightSeries, SleepSeriesPoint } from "../../../electron/types";
+import type { SleepNightSeries } from "../../../electron/types";
 import { t } from "../../i18n/core";
+import type { NightHeartPoint } from "../useSleepNightHeart";
+import {
+  BRIDGED_HEART_MINUTES,
+  NIGHT_AXIS_GAP,
+  NIGHT_FRAME_LEFT,
+  NIGHT_FRAME_RIGHT,
+  nightClock as formatClock,
+  nightHourTicks,
+  nightWindowOf,
+  type NightWindow
+} from "./nightFrame";
 
 interface SleepNightCurveProps {
   series: SleepNightSeries | null;
   loading: boolean;
+  /**
+   * The heart rate a minute over the days the night touches
+   * (`useSleepNightHeart`); the curve draws what falls in its window.
+   */
+  heart?: readonly NightHeartPoint[] | null;
+  heartLoading?: boolean;
+  /** The span both of the night's charts are drawn over (`nightWindowOf`). */
+  window?: NightWindow;
+  /** The moment under the pointer, on either chart: a line through the plot. */
+  cursorAt?: number | null;
 }
 
-interface CurveRow {
+interface HrvRow {
   at: number;
-  hrv?: number;
-  stress?: number;
+  hrv: number;
 }
 
-/** Points are in the athlete's own frame, so read the clock off them as UTC. */
-function formatClock(localAt: number): string {
-  const date = new Date(localAt);
-  return `${String(date.getUTCHours()).padStart(2, "0")}:${String(
-    date.getUTCMinutes()
-  ).padStart(2, "0")}`;
+interface HeartRow {
+  at: number;
+  /** Null where the readings stop for longer than `BRIDGED_HEART_MINUTES`: the line breaks there. */
+  hr: number | null;
 }
 
 /**
- * Hourly marks between the two ends, so the axis reads as a night rather than
- * as whatever ticks the chart library would pick from the data.
+ * An hour label, centred on its hour: on the hour rule the stages above draw,
+ * at either end of the night as in its middle. The frame's gutters are wide
+ * enough to take half a label at the plot's edge, so none is pinned inward —
+ * a pinned "23:00" stood beside its hour, not on it, and read as the two
+ * charts' clocks disagreeing.
  */
-function hourTicks(start: number, end: number): number[] {
-  const ticks: number[] = [];
-  const first = Math.ceil(start / 3_600_000) * 3_600_000;
-
-  for (let tick = first; tick <= end; tick += 3_600_000) {
-    ticks.push(tick);
-  }
-
-  return ticks;
-}
-
-/**
- * The sample nearest a hovered instant, and how far off it was.
- *
- * The two series are not sampled together: stress lands on a five-minute grid,
- * HRV every ten to fifteen minutes and irregularly. Only about a third of
- * stress readings share a timestamp with an HRV one, so a tooltip that reported
- * only what sits exactly under the cursor said "stress 12" and nothing else on
- * most of the night — while the line above it was drawn straight through, which
- * read as a broken chart rather than as a gap in the data.
- *
- * So the tooltip quotes the nearest real reading and says what time it was
- * taken. Nothing is interpolated; a gap wider than the tolerance is reported as
- * a gap.
- */
-function nearestSample(
-  points: SleepSeriesPoint[],
-  at: number,
-  toleranceMs: number
-): { point: SleepSeriesPoint; offsetMs: number } | undefined {
-  let best: SleepSeriesPoint | undefined;
-  let bestGap = Number.POSITIVE_INFINITY;
-
-  for (const point of points) {
-    const gap = Math.abs(point.localAt - at);
-    if (gap < bestGap) {
-      bestGap = gap;
-      best = point;
-    }
-  }
-
-  return best && bestGap <= toleranceMs
-    ? { point: best, offsetMs: bestGap }
-    : undefined;
-}
-
-/**
- * An hour label at either end of the night, anchored inward. A window that
- * opens on the hour puts its first mark at the plot's very edge, where a
- * centred "00:00" spilled half its width into the axis column beside the 0.
- * Within this share of the span a label is pinned to its edge instead.
- */
-const EDGE_TICK_SHARE = 0.04;
-
 function HourTick({
   x,
   y,
   payload,
-  start,
-  end,
   fill
 }: Pick<XAxisTickContentProps, "x" | "y" | "payload"> & {
-  start: number;
-  end: number;
   fill: string;
 }) {
-  const at = Number(payload?.value);
-  const edge = (end - start) * EDGE_TICK_SHARE;
-  const anchor = at - start < edge ? "start" : end - at < edge ? "end" : "middle";
   return (
-    <text x={x} y={y} dy="0.71em" textAnchor={anchor} fill={fill} fontSize={11}>
-      {formatClock(at)}
+    <text x={x} y={y} dy="0.71em" textAnchor="middle" fill={fill} fontSize={11}>
+      {formatClock(Number(payload?.value))}
     </text>
   );
 }
 
-/** Wide enough to reach the next HRV sample, narrow enough not to span a gap. */
-const NEAREST_TOLERANCE_MS = 8 * 60 * 1000;
+/** The chart's height, and the clock under the plot: together they place the cursor's line. */
+const CHART_HEIGHT = 164;
+/** The clock, and under it a row for each axis's unit. */
+const X_AXIS_HEIGHT = 34;
+const PLOT_HEIGHT = CHART_HEIGHT - trainingChartMargin.top - trainingChartMargin.bottom - X_AXIS_HEIGHT;
+/**
+ * Each axis's unit at the foot of its column, on the row under the clock: on
+ * the clock's own line it met half an hour label wherever an hour fell near
+ * the plot's edge, which the gutter it shares has to take.
+ */
+const UNIT_TOP = trainingChartMargin.top + PLOT_HEIGHT + 22;
 
-function CurveTooltip({
-  active,
-  label,
-  series,
-  hrvColor,
-  stressColor
-}: {
-  active?: boolean;
-  label?: unknown;
-  series: SleepNightSeries;
-  hrvColor: string;
-  stressColor: string;
-}) {
-  const at = Number(label);
-  if (!active || !Number.isFinite(at)) {
-    return null;
-  }
-
-  const rows: Array<{ key: string; label: string; color: string; value: string; taken?: string }> = [];
-  const hrv = nearestSample(series.hrv, at, NEAREST_TOLERANCE_MS);
-  const stress = nearestSample(series.stress, at, NEAREST_TOLERANCE_MS);
-
-  rows.push({
-    key: "hrv",
-    label: "HRV",
-    color: hrvColor,
-    value: hrv ? `${Math.round(hrv.point.value)} ms` : t("sleep.curve.noSample"),
-    taken: hrv && hrv.offsetMs >= 60_000 ? hrv.point.clock : undefined
-  });
-  rows.push({
-    key: "stress",
-    label: t("sleep.curve.stress"),
-    color: stressColor,
-    value: stress ? String(Math.round(stress.point.value)) : t("sleep.curve.noSample"),
-    taken: stress && stress.offsetMs >= 60_000 ? stress.point.clock : undefined
-  });
-
-  return (
-    <div className="training-chart-tooltip">
-      <span
-        className="training-chart-tooltip-accent"
-        style={{ background: `linear-gradient(90deg, ${hrvColor}, ${stressColor})` }}
-      />
-      <p className="training-chart-tooltip-label">{formatClock(at)}</p>
-      <ul className="training-chart-tooltip-rows">
-        {rows.map((row) => (
-          <li key={row.key} className="training-chart-tooltip-row">
-            <span className="training-chart-tooltip-key">
-              <i style={{ background: row.color }} />
-              {row.label}
-              {row.taken ? (
-                <em className="sleep-curve-tooltip-taken">{t("sleep.curve.at", { time: row.taken })}</em>
-              ) : null}
-            </span>
-            <strong>{row.value}</strong>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function merge(series: SleepNightSeries): CurveRow[] {
-  const byTime = new Map<number, CurveRow>();
-  const row = (at: number): CurveRow => {
-    let existing = byTime.get(at);
-    if (!existing) {
-      existing = { at };
-      byTime.set(at, existing);
+/** The heart rate a minute inside the window, broken wherever the readings stop for longer than a bridge. */
+export function heartRows(points: readonly NightHeartPoint[], window: NightWindow): HeartRow[] {
+  const rows: HeartRow[] = [];
+  let previous: number | undefined;
+  const bridge = BRIDGED_HEART_MINUTES * 60_000;
+  for (const point of points) {
+    if (point.localAt < window.start || point.localAt > window.end) continue;
+    if (previous !== undefined && bridge < point.localAt - previous) {
+      rows.push({ at: (previous + point.localAt) / 2, hr: null });
     }
-    return existing;
-  };
-
-  for (const point of series.hrv) {
-    row(point.localAt).hrv = point.value;
+    rows.push({ at: point.localAt, hr: point.bpm });
+    previous = point.localAt;
   }
-  for (const point of series.stress) {
-    row(point.localAt).stress = point.value;
-  }
-
-  return [...byTime.values()].sort((left, right) => left.at - right.at);
+  return rows;
 }
 
 /**
  * The night, sample by sample.
  *
- * COROS sends no sleep stages down any interface this app may use, so the
- * hypnogram from the watch app cannot be reproduced — inventing the order the
- * stages came in from four totals would be a drawing, not a reading. These two
- * series are what it does send inside the sleep window: HRV, which climbs as
- * the body settles, and stress, which is the pressure signal the watch itself
- * builds its sleep picture from.
+ * HRV, which climbs as the body settles, and the heart rate a minute
+ * (`queryHeartRateTimeSeries`), which falls with it and jumps at every stir —
+ * the two the stages above are read against. Heart rate is drawn as read, never
+ * smoothed, and breaks where the readings stop. The stages are drawn above it
+ * (`SleepHypnogram`) on the same frame, and this curve's clock is the night's
+ * one: what a moment held is the night's readout (`SleepNightTimeline`), so the
+ * chart has no tooltip of its own, only the cursor's line drawn over it.
+ *
+ * Stress stays in the night's series for Coach; the curve draws the heart rate
+ * in its place.
  */
-export function SleepNightCurve({ series, loading }: SleepNightCurveProps) {
-  const { colors } = useChartColors();
+export function SleepNightCurve({
+  series,
+  loading,
+  heart = null,
+  heartLoading = false,
+  window,
+  cursorAt = null
+}: SleepNightCurveProps) {
+  const { colors, metrics } = useChartColors();
   const box = useRef<HTMLDivElement | null>(null);
   // The height this box settled at last, so the wait for a night's samples
   // holds the space rather than dropping it.
@@ -228,18 +139,36 @@ export function SleepNightCurve({ series, loading }: SleepNightCurveProps) {
   // what was on screen, and a fixed one would invent the bounce in the other
   // direction, between two nights that both have no samples.
   const settledHeight = useRef<number | undefined>(undefined);
+  const frame = window ?? (series ? nightWindowOf(series, null) : undefined);
+  const frameStart = frame?.start;
+  const frameEnd = frame?.end;
+  const hrvRows = useMemo<HrvRow[]>(
+    () => (series ? series.hrv.map((point) => ({ at: point.localAt, hrv: point.value })) : []),
+    [series]
+  );
+  const hrRows = useMemo(
+    () =>
+      heart && frameStart !== undefined && frameEnd !== undefined
+        ? heartRows(heart, { start: frameStart, end: frameEnd })
+        : [],
+    [heart, frameStart, frameEnd]
+  );
+  const hasHrv = hrvRows.length > 0;
+  const hasHr = hrRows.some((row) => row.hr !== null);
+  // Waiting on the heart rate holds the box only while there is nothing else to draw.
+  const waiting = loading || (heartLoading && !hasHrv);
 
   // Keyed to the two things that change the box's size. Left with no
   // dependency list it forced a layout on every render of the detail pane,
   // which is every hover and every selection, to re-read a number that had not
   // moved.
   useLayoutEffect(() => {
-    if (!loading && box.current) {
+    if (!waiting && box.current) {
       settledHeight.current = box.current.getBoundingClientRect().height;
     }
-  }, [loading, series]);
+  }, [waiting, series, hasHr]);
 
-  if (loading) {
+  if (waiting) {
     return (
       <div
         ref={box}
@@ -253,7 +182,7 @@ export function SleepNightCurve({ series, loading }: SleepNightCurveProps) {
     );
   }
 
-  if (!series || (series.hrv.length === 0 && series.stress.length === 0)) {
+  if (!frame || (!hasHrv && !hasHr)) {
     return (
       <div ref={box} className="sleep-curve is-empty">
         <p>
@@ -270,12 +199,8 @@ export function SleepNightCurve({ series, loading }: SleepNightCurveProps) {
     );
   }
 
-  const rows = merge(series);
-  const start = series.windowStart ?? rows[0].at;
-  const end = series.windowEnd ?? rows[rows.length - 1].at;
-  const hasHrv = series.hrv.length > 0;
-  const hasStress = series.stress.length > 0;
-  const assessment = series.assessment;
+  const span = Math.max(1, frame.end - frame.start);
+  const inside = cursorAt !== null && cursorAt >= frame.start && cursorAt <= frame.end;
 
   // No heading line: the window and the night's HRV are in the header above,
   // and saying them twice is what this line used to do. The figure keeps the
@@ -285,111 +210,231 @@ export function SleepNightCurve({ series, loading }: SleepNightCurveProps) {
       ref={box}
       className="sleep-curve"
       role="figure"
-      aria-label={`${t("sleep.curve.across")} ${formatClock(start)} – ${formatClock(end)}`}
+      aria-label={`${t("sleep.curve.across")} ${formatClock(frame.start)} – ${formatClock(frame.end)}`}
     >
-
-      {/* Each axis's unit over its column, above the top value: what the
-          numbers count, said where they are read. */}
+      {/* Each axis's unit at the foot of its column, on the axis's line: what
+          the numbers count; the readout names the lines. */}
       <div className="sleep-curve-plot">
-        <ResponsiveContainer width="100%" height={210}>
-          <ComposedChart data={rows} margin={trainingChartMargin}>
-            <CartesianGrid stroke={colors.grid} strokeDasharray="3 6" vertical={false} />
-
-            {/* COROS's own normal band, so a reading is judged against its
-                baseline rather than against the shape of one night. */}
-            {assessment?.normalLow !== undefined && assessment.normalHigh !== undefined ? (
-              <ReferenceArea
-                yAxisId="hrv"
-                y1={assessment.normalLow}
-                y2={assessment.normalHigh}
-                fill={colors.accentSoft}
-                fillOpacity={0.35}
-                stroke="none"
-              />
-            ) : null}
-
-            <XAxis
-              dataKey="at"
-              type="number"
-              scale="time"
-              domain={[start, end]}
-              ticks={hourTicks(start, end)}
-              // Every hour, the edge ones too: they are pinned inward below,
-              // where recharts would otherwise drop one it thinks overflows.
-              interval={0}
-              tick={({ x, y, payload }) => (
-                <HourTick x={x} y={y} payload={payload} start={start} end={end} fill={colors.text} />
-              )}
-              stroke={colors.text}
-              tickLine={false}
-              axisLine={false}
-              fontSize={11}
+        <div className="sleep-curve-stage">
+          <CurveChart
+            hrvRows={hrvRows}
+            hrRows={hasHr ? hrRows : EMPTY_HEART}
+            start={frame.start}
+            end={frame.end}
+            normalLow={series?.assessment?.normalLow}
+            normalHigh={series?.assessment?.normalHigh}
+            colors={colors}
+            hrvBand={metrics.hrv.soft}
+          />
+          {inside ? (
+            // A line of its own over the chart, so a moving cursor redraws a
+            // line and not the chart. The plot runs between the frame's insets.
+            <span
+              className="sleep-night-cursor-rule"
+              aria-hidden="true"
+              style={{
+                left: `calc(${NIGHT_FRAME_LEFT}px + (100% - ${NIGHT_FRAME_LEFT + NIGHT_FRAME_RIGHT}px) * ${
+                  (cursorAt - frame.start) / span
+                })`,
+                top: trainingChartMargin.top,
+                height: PLOT_HEIGHT
+              }}
             />
-            <YAxis
-              yAxisId="hrv"
-              stroke={colors.text}
-              tickLine={false}
-              axisLine={false}
-              width={38}
-              fontSize={11}
-              tickFormatter={(value: number) => `${Math.round(value)}`}
-              label={undefined}
-            />
-            <YAxis
-              yAxisId="stress"
-              orientation="right"
-              stroke={colors.text}
-              tickLine={false}
-              axisLine={false}
-              width={30}
-              domain={[0, 100]}
-              fontSize={11}
-            />
-            <Tooltip
-              cursor={{ stroke: colors.cursor }}
-              content={
-                <CurveTooltip
-                  series={series}
-                  hrvColor={colors.accentBright}
-                  stressColor={colors.gold}
-                />
-              }
-            />
-
-            {hasStress ? (
-              <Area
-                yAxisId="stress"
-                type="monotone"
-                dataKey="stress"
-                name={t("sleep.curve.stress")}
-                stroke={colors.gold}
-                strokeWidth={1.5}
-                fill={colors.gold}
-                fillOpacity={0.14}
-                connectNulls
-                isAnimationActive={false}
-              />
-            ) : null}
-            {hasHrv ? (
-              <Line
-                yAxisId="hrv"
-                type="monotone"
-                dataKey="hrv"
-                name="HRV"
-                stroke={colors.accentBright}
-                strokeWidth={2}
-                dot={false}
-                connectNulls
-                isAnimationActive={false}
-              />
-            ) : null}
-          </ComposedChart>
-        </ResponsiveContainer>
-        {hasHrv ? <span className="sleep-curve-unit is-left">{t("sleep.curve.hrvAxis")}</span> : null}
-        {hasStress ? <span className="sleep-curve-unit is-right">{t("sleep.curve.stress")}</span> : null}
+          ) : null}
+        </div>
+        {hasHr ? (
+          <span className="sleep-curve-unit is-hr" style={{ top: UNIT_TOP, width: NIGHT_FRAME_LEFT - NIGHT_AXIS_GAP }}>
+            {t("sleep.curve.hrAxis")}
+          </span>
+        ) : null}
+        {hasHrv ? (
+          <span className="sleep-curve-unit is-hrv" style={{ top: UNIT_TOP, width: NIGHT_FRAME_RIGHT - NIGHT_AXIS_GAP }}>
+            {t("sleep.curve.hrvAxis")}
+          </span>
+        ) : null}
       </div>
-
-      <p className="sleep-curve-note">{t("sleep.curve.note")}</p>
     </div>
   );
 }
+
+const EMPTY_HEART: HeartRow[] = [];
+
+/**
+ * The heart rate's axis on round beats: the night's readings with room either
+ * side, out to the tens, marked every ten or twenty so it holds four marks or so.
+ */
+export interface AxisScale {
+  low: number;
+  high: number;
+  ticks: number[];
+}
+
+export function heartScale(rows: readonly HeartRow[]): AxisScale | undefined {
+  const read = rows.flatMap((row) => (row.hr === null ? [] : [row.hr]));
+  if (read.length === 0) return undefined;
+  const low = Math.max(0, Math.floor((Math.min(...read) - 2) / 10) * 10);
+  const top = Math.ceil((Math.max(...read) + 2) / 10) * 10;
+  const step = top - low > 40 ? 20 : 10;
+  const high = low + Math.ceil((top - low) / step) * step;
+  const ticks: number[] = [];
+  for (let tick = low; tick <= high; tick += step) ticks.push(tick);
+  return { low, high, ticks };
+}
+
+/** Round steps for the HRV axis, smallest first. */
+const HRV_STEPS = [5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100];
+
+/**
+ * The HRV axis in as many steps as the heart rate's, so both axes' numbers
+ * stand on the same grid lines: the smallest round step whose span from a
+ * round floor holds the night's readings and COROS's normal band.
+ */
+export function hrvScale(values: readonly number[], intervals: number): AxisScale | undefined {
+  if (values.length === 0 || intervals < 1) return undefined;
+  const min = Math.min(...values) - 2;
+  const max = Math.max(...values) + 2;
+  const step =
+    HRV_STEPS.find((candidate) => Math.max(0, Math.floor(min / candidate) * candidate) + intervals * candidate >= max) ??
+    Math.ceil(max / intervals / 100) * 100;
+  const low = Math.max(0, Math.floor(min / step) * step);
+  const ticks = Array.from({ length: intervals + 1 }, (_, index) => low + index * step);
+  return { low, high: ticks[ticks.length - 1]!, ticks };
+}
+
+/**
+ * The chart itself, drawn again only when the night or its colours change —
+ * never for the cursor. Its axis columns are sized so the plot stands on the
+ * night's frame (`NIGHT_FRAME_LEFT`, `NIGHT_FRAME_RIGHT`). Each line brings its
+ * own rows: HRV every ten minutes or so, the heart rate every minute.
+ */
+const CurveChart = memo(function CurveChart({
+  hrvRows,
+  hrRows,
+  start,
+  end,
+  normalLow,
+  normalHigh,
+  colors,
+  hrvBand
+}: {
+  hrvRows: HrvRow[];
+  hrRows: HeartRow[];
+  start: number;
+  end: number;
+  normalLow?: number;
+  normalHigh?: number;
+  colors: ReturnType<typeof useChartColors>["colors"];
+  hrvBand: string;
+}) {
+  const ticks = nightHourTicks({ start, end });
+  const hasHrv = hrvRows.length > 0;
+  const hasHr = hrRows.length > 0;
+  const beats = heartScale(hrRows);
+  const hrvValues = hrvRows.map((row) => row.hrv);
+  if (normalLow !== undefined && normalHigh !== undefined) hrvValues.push(normalLow, normalHigh);
+  const hrvAxis = hasHrv ? hrvScale(hrvValues, beats ? beats.ticks.length - 1 : 4) : undefined;
+  return (
+    <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
+      <ComposedChart margin={trainingChartMargin}>
+        {/* An hour rule down the plot as through the stages above, so the
+            two read as one night. */}
+        <CartesianGrid yAxisId={hasHr ? "hr" : "hrv"} stroke={colors.grid} strokeDasharray="3 6" />
+
+        {/* COROS's own normal band, so a reading is judged against its
+            baseline rather than against the shape of one night. */}
+        {hasHrv && normalLow !== undefined && normalHigh !== undefined ? (
+          <ReferenceArea
+            yAxisId="hrv"
+            y1={normalLow}
+            y2={normalHigh}
+            fill={hrvBand}
+            fillOpacity={0.6}
+            stroke="none"
+          />
+        ) : null}
+
+        <XAxis
+          dataKey="at"
+          type="number"
+          scale="time"
+          domain={[start, end]}
+          allowDataOverflow
+          ticks={ticks}
+          height={X_AXIS_HEIGHT}
+          // Every hour, the edge ones too, which recharts would otherwise drop
+          // as overflowing: the gutters have room for them.
+          interval={0}
+          tick={({ x, y, payload }) => (
+            <HourTick x={x} y={y} payload={payload} fill={colors.text} />
+          )}
+          stroke={colors.text}
+          tickLine={false}
+          axisLine={false}
+          fontSize={11}
+        />
+        {/* The heart rate on the left, HRV on the right, each axis's unit
+            under its column beside the clock. */}
+        <YAxis
+          yAxisId="hr"
+          stroke={colors.text}
+          tickLine={false}
+          axisLine={false}
+          width={NIGHT_FRAME_LEFT - trainingChartMargin.left}
+          domain={beats ? [beats.low, beats.high] : undefined}
+          ticks={beats?.ticks}
+          allowDecimals={false}
+          tick={hasHr}
+          fontSize={11}
+        />
+        <YAxis
+          yAxisId="hrv"
+          orientation="right"
+          stroke={colors.text}
+          tickLine={false}
+          axisLine={false}
+          width={NIGHT_FRAME_RIGHT - trainingChartMargin.right}
+          fontSize={11}
+          tick={hasHrv}
+          domain={hrvAxis ? [hrvAxis.low, hrvAxis.high] : undefined}
+          ticks={hrvAxis?.ticks}
+          allowDecimals={false}
+        />
+
+        {hasHr ? (
+          <Line
+            yAxisId="hr"
+            className="sleep-curve-hr"
+            data={hrRows}
+            type="linear"
+            dataKey="hr"
+            name={t("sleep.curve.hr")}
+            // The heart rate's own red (`--heart-rate`, as on the Heart rate
+            // screen), which follows the theme: the layer's `color`, set in
+            // sleep.css, is what `currentColor` reads.
+            stroke="currentColor"
+            strokeWidth={1}
+            dot={false}
+            connectNulls={false}
+            isAnimationActive={false}
+          />
+        ) : null}
+        {hasHrv ? (
+          <Line
+            yAxisId="hrv"
+            className="sleep-curve-hrv"
+            data={hrvRows}
+            type="monotone"
+            dataKey="hrv"
+            name="HRV"
+            // `--sleep-hrv`, the header's HRV figure's colour in both themes.
+            stroke="currentColor"
+            strokeWidth={1.75}
+            dot={false}
+            connectNulls
+            isAnimationActive={false}
+          />
+        ) : null}
+      </ComposedChart>
+    </ResponsiveContainer>
+  );
+});

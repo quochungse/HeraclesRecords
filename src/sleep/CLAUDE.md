@@ -15,9 +15,46 @@ Nights from the COROS MCP server (`electron/sleepDataService.ts`, `sleepHistoryS
   (`exactStages`: a `main` night whose `windowMinutes` equals that line's `Total`); the
   daily-health "Sleep Summary" is one episode's (`dailyHealthEpisode`), so on a nap day it is
   one nap of several. Older nights keep minutes worked from percentages.
-- COROS sends a window per nap and nothing about individual wake-ups; a nap window is a
-  *period* and the total is time asleep (`napSummary.ts`). A day with no sleep window asks for
-  no HRV or stress series. `querySleepOverview` dates are `yyyyMMdd` by the day of waking.
+- COROS's overview sends a window per nap; a nap window is a *period* and the total is time
+  asleep (`napSummary.ts`). A day with no sleep window asks for no HRV or stress series.
+  `querySleepOverview` dates are `yyyyMMdd` by the day of waking.
+- **A night's stages are their own cache** (`electron/sleepStagesService.ts`,
+  `sleepStagesParser.ts`, `sleep_night_stages`, `derived`): `querySleepStages` (COROS MCP of
+  2026-12-17) answers interval by interval and keeps months (2026-08-01 answered on
+  2026-12-18), unlike the HRV and stress samples' week, so a night's series row could not carry
+  them. A page holds seven wake-up days, so a night asked for brings the six before it; only the nights the page states (stages, or "not available") are kept, since a page may hold fewer and an answer in other words states none. An
+  interval names only its clock: it is placed on its period's first day and moves on past
+  midnight. COROS lists stages of no length ("0s"), left out. `npm run test:sleep-stages`.
+- **The stages and the HRV and heart-rate curve are two charts on one clock**
+  (`SleepNightTimeline`): one frame (`nightFrame.ts`), one window (`nightWindowOf`: the
+  samples' and the staged night's together, the record's own window only when neither has
+  answered), the curve's clock as the night's only one with every hour label centred on its
+  hour (a label pinned inward read as the two clocks disagreeing). **Each gutter is one
+  column down both**: the lanes' names end and their totals start on `NIGHT_AXIS_GAP`, the
+  line recharts sets its axis numbers on, and each axis's unit sits at its column's foot under
+  the clock. The HRV axis takes as many steps as the heart rate's (`hrvScale`), so both
+  axes' numbers stand on the same grid lines. A pointer over either draws its moment as a
+  line through both, but reads out only the chart it is over (the stage; or the nearest heart
+  rate and HRV — never interpolated), and only over the stages does the stretch it is in
+  stand out. The curve has no Recharts tooltip; its chart is memoised and the cursor is a rule
+  laid over it, so a moving pointer redraws a line. The stages keep their height waiting or
+  empty; they draw their own clock only once the curve is known to have nothing.
+- **The curve's second line is the heart rate a minute** (`useSleepNightHeart`: the evening
+  before and the wake-up day from `getHeartSeries`, asked as soon as a night is picked),
+  drawn as read, in `--heart-rate`, broken past `BRIDGED_HEART_MINUTES`, on the left axis
+  with HRV on the right. Stress stays in the series for Coach and is not drawn. Its minutes
+  are the athlete's clock (a workout's start shows within its minute), and it is **not
+  shifted to meet the stages**: measured 2026-12-18 over 17 wake-ups on 4 nights, the heart
+  rate peaks about two minutes after COROS marks the wake-up — COROS's timing, not the
+  drawing's.
+- **The facts under the night are read off its stages** (`electron/sleepStageFacts.ts`,
+  node-free, the same reading Coach states): asleep at, time to deep, longest deep, REM periods
+  (REM under `REM_PERIOD_GAP_MINUTES` apart is one), then COROS's own wake-ups over five
+  minutes and efficiency. A fact the night cannot answer is left out, never a dash.
+- **A night-list row draws its night's own stages** (`useSleepListStages`), newest first, one
+  night at a time: a settled night is kept in main, so a page of seven costs one request, and
+  one opening of the screen fetches at most `LIST_STAGE_PAGES`. A night with none keeps the
+  totals' bar.
 - **Picking a night costs no round trip and no layout jump**: `useSleepNightSeries` keeps
   every night it was handed, and `SleepNightCurve` holds its last settled height while
   waiting. `npm run test:sleep-renderer`.

@@ -12,7 +12,8 @@ import {
   napMinutes,
   totalSleepMinutes
 } from "../../../electron/sleepMetrics";
-import type { TrainingHubSleepRecord } from "../../../electron/types";
+import type { SleepStagePeriod, TrainingHubSleepRecord } from "../../../electron/types";
+import { stageTone } from "./SleepHypnogram";
 import { t } from "../../i18n/core";
 
 interface SleepNightListProps {
@@ -22,12 +23,59 @@ interface SleepNightListProps {
   loading: boolean;
   /** Turns the empty line from a watch problem into an MCP one. */
   mcpState?: McpConnectionState;
+  /** Each night's main sleep stage by stage, where COROS has it (`useSleepListStages`). */
+  stagesByDay?: ReadonlyMap<string, SleepStagePeriod | null>;
+}
+
+interface Stretch {
+  tone: string;
+  start: number;
+  end: number;
+}
+
+/** A night's stretches with neighbours of one colour joined, so a row draws a run once. */
+function stretchesOf(period: SleepStagePeriod): Stretch[] {
+  const runs: Stretch[] = [];
+  for (const interval of period.intervals) {
+    const tone = stageTone(interval.stage);
+    const last = runs[runs.length - 1];
+    if (last && last.tone === tone && last.end === interval.startLocal) {
+      last.end = interval.endLocal;
+    } else {
+      runs.push({ tone, start: interval.startLocal, end: interval.endLocal });
+    }
+  }
+  return runs;
+}
+
+/**
+ * The night as it went, left to right: each stretch where it fell in the main
+ * sleep, so a row shows when deep came and how broken the night was, not only
+ * how much of each. A night COROS has no stages for keeps the totals' bar.
+ */
+function StagedBar({ period }: { period: SleepStagePeriod }) {
+  const span = period.endLocal - period.startLocal;
+  if (span <= 0) return null;
+  const share = (at: number) => ((at - period.startLocal) / span) * 100;
+  return (
+    <div className="sleep-night-row-bar is-staged" aria-hidden="true">
+      {stretchesOf(period).map((run) => (
+        <span
+          key={run.start}
+          className={`sleep-night-row-stretch is-${run.tone}`}
+          style={{ left: `${share(run.start)}%`, width: `${share(run.end) - share(run.start)}%` }}
+        />
+      ))}
+    </div>
+  );
 }
 
 /**
  * The nights on file, newest first. Each row carries the three things worth
  * scanning down a column for — when, how long, how well — plus the stage strip,
- * which is the only way to see at a glance that a long night was mostly light.
+ * which is the only way to see at a glance that a long night was mostly light
+ * or broken: the night's own stages in order where COROS has them, else its
+ * stage totals side by side.
  *
  * "How long" is the whole day's sleep, naps included. The strip is the main
  * sleep's stages, so a day with a nap on it shows a total the strip is shorter
@@ -38,7 +86,8 @@ export function SleepNightList({
   selectedDay,
   onSelect,
   loading,
-  mcpState
+  mcpState,
+  stagesByDay
 }: SleepNightListProps) {
   const selectedRef = useRef<HTMLButtonElement | null>(null);
 
@@ -73,6 +122,7 @@ export function SleepNightList({
         const stages = drawableStages(record);
         const total = stages.reduce((sum, stage) => sum + stage.weight, 0);
         const naps = napMinutes(record) ?? 0;
+        const staged = stagesByDay?.get(record.happenDay);
 
         return (
           <li key={`${record.happenDay}:${record.kind ?? "main"}`}>
@@ -109,7 +159,9 @@ export function SleepNightList({
                 ) : null}
               </div>
 
-              {total > 0 ? (
+              {staged ? (
+                <StagedBar period={staged} />
+              ) : total > 0 ? (
                 <div className="sleep-night-row-bar" aria-hidden="true">
                   {stages.map((stage) => (
                     <span

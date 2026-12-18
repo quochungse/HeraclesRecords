@@ -10,6 +10,7 @@ import { napWindowsOf } from "../../electron/sleepMetrics";
 import { SLEEP_SCREEN_TREND_DAYS } from "../training/chartConfig";
 import { sleepWindowDays } from "../../electron/sleepSeriesParser";
 import type {
+  HeartDaySeries,
   StressDaySeries,
   StressHeartDay,
   TrainingHubActivity,
@@ -66,6 +67,15 @@ export function lastReadingSlot(series: StressDaySeries | undefined): number {
   if (!series) return -1;
   for (let index = series.slots.length - 1; index >= 0; index -= 1) {
     if (series.slots[index] !== null) return index;
+  }
+  return -1;
+}
+
+/** The minute of the last heart-rate reading, or -1. */
+export function lastHeartMinute(series: HeartDaySeries | undefined): number {
+  if (!series) return -1;
+  for (let index = series.minutes.length - 1; index >= 0; index -= 1) {
+    if (series.minutes[index] !== null) return index;
   }
   return -1;
 }
