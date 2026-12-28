@@ -151,6 +151,18 @@ function repSize(reps: readonly SessionRep[], strides: boolean): RepSize {
     : { unit: "seconds", value: lowerMedian(seconds) };
 }
 
+/** What a repeat session was: how many reps of what size, or strides. */
+export function repeatFormat(reps: readonly SessionRep[]): Extract<SessionFormat, { count: number }> {
+  const work = reps.reduce((sum, rep) => sum + rep.seconds, 0);
+  const strides =
+    lowerMedian(reps.map((rep) => rep.seconds)) < STRIDE_MAX_SECONDS && work < STRIDES_MAX_WORK_SECONDS;
+  return {
+    kind: strides ? "strides" : "intervals",
+    count: reps.length,
+    size: repSize(reps, strides)
+  };
+}
+
 /** A rep's rank: on its pace where it has one, else on its heart rate. */
 function repRank(rep: SessionRep, tiers: readonly number[]): number | undefined {
   const rank = rep.paceBucket !== undefined
@@ -172,14 +184,8 @@ function fromReps(
   tiers: readonly number[]
 ): { format: SessionFormat; reading?: Reading; accessory?: true } {
   const work = reps.reduce((sum, rep) => sum + rep.seconds, 0);
-  const strides =
-    lowerMedian(reps.map((rep) => rep.seconds)) < STRIDE_MAX_SECONDS && work < STRIDES_MAX_WORK_SECONDS;
-  const format: SessionFormat = {
-    kind: strides ? "strides" : "intervals",
-    count: reps.length,
-    size: repSize(reps, strides)
-  };
-  if (strides) return { format, accessory: true };
+  const format = repeatFormat(reps);
+  if (format.kind === "strides") return { format, accessory: true };
 
   const ranks = reps
     .map((rep) => repRank(rep, tiers))

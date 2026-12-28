@@ -27,6 +27,7 @@ import records from "./records.ts";
 import chat from "./chat.ts";
 import main from "./main.ts";
 import share from "./share.ts";
+import compare from "./compare.ts";
 import widget from "./widget.ts";
 
 /** Deutsch. Written by scripts/i18n-index.mjs. */
@@ -59,5 +60,6 @@ export default {
   ...chat,
   ...main,
   ...share,
+  ...compare,
   ...widget,
 } satisfies Record<keyof typeof en, string>;

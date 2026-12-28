@@ -112,6 +112,11 @@
 
   --accent-gold: #d89b22;
 
+  /* Two sessions set side by side: the open one, then the one beside it. Fixed,
+     and apart from the accent, which an athlete may set to either hue. */
+  --compare-a: #c4841a;
+  --compare-b: #4c9be8;
+
   --success-bg: rgba(47, 190, 145, 0.15);
   --success-border: rgba(110, 231, 168, 0.28);
   --success-text: #6ee7a8;
@@ -397,6 +402,8 @@ svg:focus-visible {
   --intensity-hard: #e2541a;
 
   --accent-gold: #905e0e;
+  --compare-a: #b07410;
+  --compare-b: #2c6fc4;
 
   --success-bg: rgba(16, 122, 82, 0.13);
   --success-border: rgba(16, 122, 82, 0.32);
@@ -16412,6 +16419,7 @@ button.chat-change-diff-more:focus-visible {
    Calendar's ghost button, which is scoped to the calendar's surfaces.
    Activities' Open wears the same pill beside it. */
 .activity-ask-coach,
+.activity-compare,
 .activity-share,
 .activity-open-screen {
   display: inline-flex;
@@ -16432,6 +16440,7 @@ button.chat-change-diff-more:focus-visible {
 }
 
 .activity-ask-coach:hover,
+.activity-compare:hover,
 .activity-share:hover,
 .activity-open-screen:hover {
   background: var(--glass-bg-hover);
@@ -16439,6 +16448,7 @@ button.chat-change-diff-more:focus-visible {
 }
 
 .activity-ask-coach:focus-visible,
+.activity-compare:focus-visible,
 .activity-share:focus-visible,
 .activity-open-screen:focus-visible {
   outline: var(--focus-ring);

@@ -10,6 +10,7 @@
 // and deutan simulation (Machado, Oliveira & Fernandes 2009, severity 1), and
 // every stroke at 3:1 against the panel it is drawn on.
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -17,6 +18,8 @@ const repoRoot = path.resolve(import.meta.dirname, "..");
 const { activityChannelColors } = await import(
   `${pathToFileURL(path.join(repoRoot, "src", "training", "activityChannels.ts")).href}?cacheBust=${Date.now()}`
 );
+
+const STYLES = fs.readFileSync(path.join(repoRoot, "src", "styles.css"), "utf8");
 
 const NORMAL_MIN = 15;
 const CVD_MIN = 8;
@@ -111,6 +114,16 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** The two runs' colours on the compare page, as styles.css declares them: dark first, then paper. */
+const comparePair = (theme) =>
+  Object.fromEntries(
+    ["a", "b"].map((run) => {
+      const declared = [...STYLES.matchAll(new RegExp(`--compare-${run}: (#[0-9a-f]{6});`, "g"))].map((m) => m[1]);
+      assert.equal(declared.length, 2, `--compare-${run} is declared once a theme`);
+      return [run, declared[theme === "dark" ? 0 : 1]];
+    })
+  );
+
 for (const theme of ["dark", "paper"]) {
   const palette = activityChannelColors(theme);
 
@@ -124,8 +137,18 @@ for (const theme of ["dark", "paper"]) {
 
   assert.equal(palette.speed.stroke, palette.pace.stroke, `${theme}: speed wears pace's colour`);
 
-  for (const [a, b] of HELD_PAIRS) {
-    const [x, y] = [linearRgb(palette[a].stroke), linearRgb(palette[b].stroke)];
+  const compared = comparePair(theme);
+  for (const [run, colour] of Object.entries(compared)) {
+    const ratio = contrast(colour, PANEL[theme]);
+    assert.ok(ratio >= CONTRAST_MIN, `${theme}: compare-${run} (${colour}) reads at ${ratio.toFixed(2)}:1`);
+  }
+
+  for (const [a, b, strokes] of [
+    ...HELD_PAIRS.map(([a, b]) => [a, b, [palette[a].stroke, palette[b].stroke]]),
+    // Two sessions side by side: the same reading drawn twice.
+    ["compare-a", "compare-b", [compared.a, compared.b]]
+  ]) {
+    const [x, y] = strokes.map(linearRgb);
     const seen = {
       normal: deltaE(x, y),
       protan: deltaE(simulate(PROTAN, x), simulate(PROTAN, y)),

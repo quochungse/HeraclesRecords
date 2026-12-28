@@ -1387,6 +1387,324 @@ async function main() {
     }
   }
 
+  // -------------------------------------------------------------------------
+  // Two runs side by side: Compare on a run's page, and the page it opens.
+  // -------------------------------------------------------------------------
+  {
+    /** 10 min easy, `reps` × `meters` with 2 min between, 10 min easy, and its samples. */
+    const intervals = (activity, { reps = 6, meters = 1000, pace = 240, hr = 168, celsius = 24 } = {}) => {
+      const laps = [];
+      const series = [];
+      let elapsed = 0;
+      let distance = 0;
+      const lap = (phase, seconds, lapPace, lapHr) => {
+        laps.push({
+          index: laps.length + 1,
+          phase,
+          duration: seconds,
+          distance: (seconds / lapPace) * 1000,
+          pace: lapPace,
+          avgHr: lapHr
+        });
+        for (let second = 0; second < seconds; second += 2) {
+          series.push({ elapsed: elapsed + second, distance: distance + (second / lapPace) * 1000, pace: lapPace, hr: lapHr });
+        }
+        elapsed += seconds;
+        distance += (seconds / lapPace) * 1000;
+      };
+      lap("warmup", 600, 360, 130);
+      for (let rep = 0; rep < reps; rep += 1) {
+        lap("work", (pace * meters) / 1000, pace, hr);
+        if (rep < reps - 1) lap("recovery", 120, 420, 140);
+      }
+      lap("cooldown", 600, 360, 135);
+      return {
+        activityId: activity.activityId,
+        distance,
+        duration: elapsed,
+        avgHr: 150,
+        laps,
+        series,
+        weather: { temperatureC: celsius },
+        hrZones: [120, 140, 155, 165, 175].map((low, index) => ({ index, low, high: low + 15, seconds: 300 + index }))
+      };
+    };
+    const [target, last, older] = [RUNS[0], RUNS[1], RUNS[2]];
+    const own = intervals(target, { pace: 235, hr: 166, celsius: 30 });
+    const lastDetail = intervals(last, { reps: 5, pace: 242, hr: 171, celsius: 22 });
+    const olderDetail = intervals(older, { reps: 10, meters: 400, pace: 215 });
+    const reps = (count, meters, paceBucket = 5) => ({
+      version: 1,
+      seconds: 3600,
+      hr: [0, 3000, 0, 0, 600, 0],
+      reps: Array.from({ length: count }, (_, at) => ({ seconds: meters * 0.24 + at * 3, meters, hrBucket: 4, paceBucket }))
+    });
+    const summary = (activity, intensity) => ({
+      activityId: activity.activityId,
+      fingerprint: "fp",
+      summaryVersion: 1,
+      intensityVersion: 1,
+      intensity,
+      computedAt: Date.now()
+    });
+    const open = (details, options = {}) =>
+      mountRunning2(
+        {
+          activities: RUNS,
+          activitiesStatus: "ready",
+          openRequest: { view: "running", activityId: target.activityId },
+          detail: own,
+          detailRequest: { activityId: target.activityId, status: "ready" },
+          railReselect: 0,
+          ...options
+        },
+        {
+          getActivityDetailSummaries: [summary(older, reps(10, 400)), summary(last, reps(5, 1000)), summary(RUNS[4], reps(6, 1000)), summary(RUNS[6], reps(3, 2000, 3))],
+          syncActivityDetailSummaries: { computed: 0, remaining: 0, failed: 0, summaries: [] },
+          __byArg: { getTrainingHubActivityDetail: details }
+        }
+      );
+    async function mountRunning2(options, script) {
+      await harness("mount", "RunningView", options, script);
+      await waitFor(() => harness("appStylesReady"), "the app stylesheet loads");
+      await waitFor(() => harness("exists", ".run-detail .activity-compare"), "the run offers Compare");
+      await harness("setProps", { openRequest: null });
+      await settle();
+    }
+    const pick = async (activity) => {
+      await harness("click", ".activity-compare");
+      await waitFor(() => harness("exists", ".compare-picker"), "the picker opens");
+      await win.webContents.executeJavaScript(
+        `[...document.querySelectorAll(".compare-choices:not(.is-suggested) .compare-choice")].find((row) => row.querySelector("strong").textContent === ${JSON.stringify(activity.name)}).click()`,
+        true
+      );
+      await waitFor(() => harness("exists", ".run-compare"), "the comparison opens");
+      await settle();
+    };
+    const texts = (selector) =>
+      win.webContents.executeJavaScript(
+        `[...document.querySelectorAll(${JSON.stringify(selector)})].map((el) => el.textContent.trim())`,
+        true
+      );
+
+    // The picker: what is most like this run first, with why; search; Escape.
+    await open({ [JSON.stringify(last.activityId)]: "__pending" });
+    await harness("click", ".activity-compare");
+    await waitFor(() => harness("exists", ".compare-picker"), "the picker opens");
+    assert.deepEqual(await texts(".is-suggested strong"), [RUNS[4].name, last.name, RUNS[6].name]);
+    assert.deepEqual(await texts(".is-suggested em"), ["Same session", "Same rep size", "Same kind of run"]);
+    assert.equal(
+      (await texts(".compare-choices:not(.is-suggested) strong")).includes(target.name),
+      false,
+      "a run is not offered itself"
+    );
+    await harness("setValue", ".compare-search input", "run 29");
+    await settle();
+    assert.deepEqual(await texts(".compare-choice strong"), ["Run 29"], "search reads the whole list");
+    const when = await win.webContents.executeJavaScript(
+      `document.querySelector(".compare-choice-when").firstChild.textContent`,
+      true
+    );
+    await harness("setValue", ".compare-search input", when);
+    await settle();
+    assert.ok((await texts(".compare-choice strong")).includes("Run 29"), `and the dates as the rows write them (${when})`);
+    await harness("setValue", ".compare-search input", "nothing like this");
+    await settle();
+    assert.equal(await hasText("No run matches this search"), true);
+    await harness("keyDown", ".compare-search input", "Escape");
+    await settle();
+    assert.equal(await harness("exists", ".compare-picker"), false, "Escape closes the picker");
+    assert.equal(await harness("exists", ".run-detail"), true, "and leaves the run open");
+    assert.equal(await harness("callCount", "getTrainingHubActivityDetail"), 0, "the picker asks COROS for nothing");
+
+    // Loading: both runs named, no figure stated.
+    await pick(last);
+    assert.equal(await harness("count", ".compare-run"), 2);
+    assert.equal(await harness("exists", ".run-detail-skeleton"), true, "the second run is on its way");
+    assert.equal(await harness("exists", ".compare-facts"), false, "no figures before it arrives");
+    assert.equal(await hasText("did not load"), false);
+
+    // Changed while the first is still out: the late reply is not this run's.
+    await harness("setScript", {
+      __byArg: {
+        getTrainingHubActivityDetail: {
+          [JSON.stringify(last.activityId)]: "__pending",
+          [JSON.stringify(older.activityId)]: olderDetail
+        }
+      }
+    });
+    await pick(older);
+    await waitFor(() => harness("exists", ".compare-facts"), "the newly chosen run's figures");
+    assert.equal(await hasText("so they are not paired"), true, "1000 m against 400 m is not paired");
+    assert.equal(await harness("exists", ".compare-reps"), false);
+    assert.equal(await harness("resolvePending", "getTrainingHubActivityDetail", lastDetail), true);
+    await settle();
+    assert.equal(await hasText("so they are not paired"), true, "a late reply for the run before is dropped");
+    assert.deepEqual(await texts(".compare-run h2"), [target.name, older.name]);
+
+    // The rail's Running goes to the list, and the comparison does not come back with the run.
+    await harness("setProps", { railReselect: 1 });
+    await waitFor(() => harness("exists", ".running-list-panel"), "the rail goes to the list");
+    await harness("setProps", { openRequest: { view: "running", activityId: target.activityId } });
+    await waitFor(() => harness("exists", ".run-detail"), "the run opens again on its own page");
+    assert.equal(await harness("exists", ".run-compare"), false);
+
+    // Failed, then tried again.
+    await open({ [JSON.stringify(last.activityId)]: { __reject: "COROS did not answer" } });
+    await pick(last);
+    await waitFor(() => hasText("The other run did not load"), "the failure is said");
+    assert.equal(await harness("exists", ".compare-facts"), false);
+    await harness("setScript", {
+      __byArg: { getTrainingHubActivityDetail: { [JSON.stringify(last.activityId)]: lastDetail } }
+    });
+    assert.equal(await harness("clickText", "button", "Try again"), true);
+    await waitFor(() => harness("exists", ".compare-reps"), "the second run arrives");
+
+    // Six reps against five.
+    const repRows = () =>
+      win.webContents.executeJavaScript(
+        `[...document.querySelectorAll(".compare-reps tbody tr")].map((row) => [...row.cells].map((cell) => cell.textContent))`,
+        true
+      );
+    let read = await repRows();
+    assert.equal(read.length, 7, "six reps and their average");
+    assert.deepEqual(read[0], ["1", "3:55", "4:02", "−7 s"]);
+    assert.deepEqual(read[5].slice(2), ["—", "—"], "the sixth rep has no partner");
+    assert.deepEqual(read[6].slice(1), ["3:55", "4:02", "−7 s"], "what the paired reps come to");
+    assert.equal(await harness("count", ".compare-rep"), 6, "a place for each rep");
+    assert.equal(await harness("count", ".compare-rep .compare-dot"), 11, "and one mark at the spare one");
+    assert.equal(await harness("count", ".compare-rep-line"), 2);
+    assert.equal(await harness("exists", ".compare-rep-area.is-a"), true, "the area is the faster run's");
+    assert.equal(await harness("exists", ".compare-rep-area.is-b"), false);
+    assert.equal(await hasText("was faster in 5 of 5 reps"), true);
+    // The figures follow the pointer, and say a rep of one run alone as what it is.
+    const readout = async () => (await texts(".compare-rep-readout > *")).join(" ");
+    assert.match(await readout(), /^Rep \d 3:55 4:02 −7 s$/);
+    const point = (type, selector, at) =>
+      win.webContents.executeJavaScript(
+        `document.querySelectorAll(${JSON.stringify(selector)})[${at}].dispatchEvent(new PointerEvent(${JSON.stringify(type)}, { bubbles: true }))`,
+        true
+      );
+    const atRest = await readout();
+    await point("pointerover", ".compare-rep", 5);
+    await settle();
+    assert.equal(await readout(), "Rep 6 3:55 — —");
+    await point("pointerout", ".compare-rep-plot", 0);
+    await settle();
+    assert.equal(await readout(), atRest, "and go back when it leaves");
+    assert.equal(await harness("clickText", ".compare-reps .option-group button", "Avg HR"), true);
+    await settle();
+    read = await repRows();
+    assert.deepEqual(read[0], ["1", "166", "171", "−5"]);
+    assert.equal(await harness("exists", ".compare-rep-area.is-a"), true, "and in heart rate the lower one's");
+    assert.equal(await harness("exists", ".compare-rep-area.is-b"), false);
+    assert.equal(await hasText("in 5 of 5 reps"), true);
+    assert.equal(
+      await win.webContents.executeJavaScript(
+        `Boolean(document.querySelector(".compare-facts").compareDocumentPosition(document.querySelector(".compare-reps")) & Node.DOCUMENT_POSITION_FOLLOWING)`,
+        true
+      ),
+      true,
+      "the whole run's figures come first"
+    );
+    const summaryLines = await texts(".compare-summary p");
+    assert.equal(summaryLines.length, 2);
+    assert.match(summaryLines[0], /3:55 \/km, 7 s\/km faster than/);
+    assert.match(summaryLines[1], /166 bpm, 5 bpm lower than/);
+    assert.equal(await hasText("It was 30°C on"), true, "eight degrees apart is said beside the heart rate");
+    assert.equal(await hasText("The averages count the 5 reps"), true);
+    assert.equal(await harness("count", ".compare-chart .recharts-line-curve"), 2, "a line for each run");
+    assert.equal(await hasText("drawn over the same rep"), true, "a repeat session opens lined up by rep");
+    assert.equal(await harness("count", ".compare-zones li"), 5);
+    assert.equal(await harness("count", ".compare-zone-bar"), 2, "a zone bar for each run");
+
+    // The figures face each other, and a bar leans toward the better.
+    assert.equal(await harness("count", ".compare-ledger-group"), 2);
+    assert.equal(await harness("exists", '[data-fact="temperature"] .compare-lean .is-b'), true, "the cooler run");
+    const apart = (await texts(".compare-ledger-group em")).filter((said) => /^[+−]/.test(said));
+    assert.equal(await harness("count", ".compare-lean i"), apart.length, "a bar for each difference stated, and no other");
+
+    // Every channel is a press away, one at a time.
+    const channelChips = ".compare-chart .option-chips button";
+    assert.ok((await harness("count", channelChips)) >= 2);
+    assert.equal(await harness("clickText", channelChips, "Heart rate"), true);
+    await settle();
+    assert.deepEqual(await texts(`${channelChips}[aria-pressed="true"]`), ["Heart rate"]);
+    assert.equal(await harness("count", ".compare-chart .recharts-line-curve"), 2);
+
+    // Asking Mentor sends both.
+    await harness("click", ".activity-ask-coach");
+    const asked = (await harness("calls", "prop:onAskCoach"))[0].args[0];
+    assert.deepEqual(asked.scheduleRefs.map((ref) => ref.activityId), [target.activityId, last.activityId]);
+
+    // Back is the run's page, by the button and by the mouse.
+    await harness("click", ".run-detail-back");
+    await settle();
+    assert.equal(await harness("exists", ".run-compare"), false);
+    assert.equal(await harness("exists", ".run-detail"), true, "Back from the comparison is the run");
+    await pick(last);
+    await win.webContents.executeJavaScript(
+      `window.dispatchEvent(new MouseEvent("mouseup", { button: 3, bubbles: true, cancelable: true }))`,
+      true
+    );
+    await settle();
+    assert.equal(await harness("exists", ".run-detail"), true, "so is the mouse's back button");
+
+    for (const width of [1000, 620]) {
+      await open({ [JSON.stringify(last.activityId)]: lastDetail }, { width, height: 900 });
+      await pick(last);
+      await waitFor(() => harness("exists", ".compare-chart"), "the comparison draws");
+      assert.equal(await harness("overflowX", ".running-view"), 0, `the comparison scrolls sideways in a ${width}px column`);
+    }
+
+    // The page's buttons are icons that open out into their names. One that has
+    // opened stays so along the row, or the next would slide from under the pointer.
+    await open({ [JSON.stringify(last.activityId)]: lastDetail });
+    await waitFor(() => harness("exists", ".run-detail .activity-compare"), "the run's buttons");
+    const widths = () =>
+      win.webContents.executeJavaScript(
+        `[...document.querySelectorAll(".run-detail-header-bar > button")].map((button) => Math.round(button.getBoundingClientRect().width))`,
+        true
+      );
+    const move = async (type, selector) => {
+      await win.webContents.executeJavaScript(
+        `document.querySelector(${JSON.stringify(selector)}).dispatchEvent(new PointerEvent(${JSON.stringify(type)}, { bubbles: true, relatedTarget: document.body }))`,
+        true
+      );
+      await new Promise((resolve) => setTimeout(resolve, 260));
+    };
+    const shut = await widths();
+    assert.deepEqual(shut, [32, 32, 32, 32], "round, all four");
+    await move("pointerover", ".activity-ask-coach");
+    let wide = await widths();
+    assert.ok(wide[1] > 80 && wide[2] === 32, `only the pointed one opens (${wide})`);
+    await move("pointerover", ".activity-compare");
+    wide = await widths();
+    assert.ok(wide[1] > 80 && wide[2] > 60, `and stays open beside the next (${wide})`);
+    await move("pointerout", ".run-detail-header-bar");
+    assert.deepEqual(await widths(), shut, "until the pointer leaves the row");
+    // The picker covers the row, and no leave is told of: reaching it shuts the button.
+    await move("pointerover", ".activity-compare");
+    await harness("click", ".activity-compare");
+    await settle();
+    await move("pointerover", ".compare-picker");
+    assert.deepEqual(await widths(), shut, "a dialog over the row leaves no button open");
+    await harness("keyDown", ".compare-search input", "Escape");
+    await settle();
+    assert.equal(await harness("text", ".activity-compare"), "Compare", "a shut button still has its name");
+
+    // Nothing to compare with, nothing offered.
+    await harness("mount", "RunningView", {
+      activities: [target],
+      activitiesStatus: "ready",
+      openRequest: { view: "running", activityId: target.activityId },
+      detail: own,
+      detailRequest: { activityId: target.activityId, status: "ready" }
+    });
+    await waitFor(() => harness("exists", ".run-detail .activity-share"), "the only run opens");
+    assert.equal(await harness("exists", ".activity-compare"), false, "one run has nothing to be compared with");
+  }
+
   console.log("running renderer tests passed");
 }
 

@@ -216,8 +216,8 @@ recovery %, coloured by `figureColourFor` (the stop colours are declared on
   query; `test:body-figure` holds them together and the order of the bodies by volume).
 - `npm run body-figures:bake` (MakeHuman CC0, pinned) regenerates `bodyFigures.json`.
 
-**The buttons at the head of a session's page** (Back, Ask Mentor, Create image) sit in
-`SessionActions` on every sport's page: round icons that open into their names
+**The buttons at the head of a session's page** (Back, Ask Mentor, Compare, Create image) sit in
+`SessionActions` on every sport's page and the comparison: round icons that open into their names
 (`.session-actions` in `src/styles.css`). A label is a `<span>` that stays in the page, so a shut
 button keeps its accessible name. An opened one closes only when the pointer leaves the row, or
 the buttons after it slide back under the pointer. Activities' pane keeps its worded pills.

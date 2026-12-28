@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CloudOff, LockKeyhole, RefreshCw } from "lucide-react";
 import type {
   CoachOpenRequest,
@@ -32,6 +32,9 @@ import { useUnitSystem } from "../units/UnitSystemProvider";
 import { distanceUnit, elevationUnit } from "../units/units";
 import type { PrimaryView } from "../navigation/primaryNav";
 import { RunDetailView } from "./RunDetailView";
+import { RunCompareView } from "./RunCompareView";
+import type { CompareChoices } from "./ComparePicker";
+import { useComparedDetail } from "../training/useComparedDetail";
 import { RunPerformancePanel } from "./RunPerformancePanel";
 import { performanceHistory, performanceRunsNeeded, performanceScaleRuns } from "./runPerformanceModel";
 import { performanceProfile, sportHasRunPerformance } from "../../electron/runPerformance";
@@ -273,6 +276,18 @@ export function RunningView({
   // Only where a performance block is drawn: the list off the Trail filter, or
   // a road or track run's page.
   const ownDetailLoaded = selectedRunId !== null && detail?.activityId === selectedRunId;
+  // The run set beside the one open, held with the run it was chosen for: once
+  // that run closes — Back, or the rail — the comparison is over with it.
+  const [comparison, setComparison] = useState<{ of: string; with: string } | null>(null);
+  useEffect(() => setComparison(null), [selectedRunId]);
+  const comparedRun = useMemo(
+    () =>
+      comparison && comparison.of === selectedRunId
+        ? (allRuns.find((run) => run.activityId === comparison.with) ?? null)
+        : null,
+    [allRuns, comparison, selectedRunId]
+  );
+  const compared = useComparedDetail(api, comparedRun);
   const readsPerformance = selectedRun ? sportHasRunPerformance(selectedRun.sportType) : !trail;
   const summaryRuns = useMemo(() => {
     if (!readsPerformance) {
@@ -288,7 +303,10 @@ export function RunningView({
   const { summaries, settled: summariesSettled } = useActivityDetailSummariesState({
     api,
     activities: summaryRuns,
-    enabled: connected && (selectedRunId === null || ownDetailLoaded),
+    enabled:
+      connected &&
+      (selectedRunId === null || ownDetailLoaded) &&
+      (comparedRun === null || compared.status !== "pending"),
     // The list's rows wear their training label; a page reads its own off the detail.
     requireIntensity: selectedRun === null,
     requirePerformance: readsPerformance
@@ -316,6 +334,24 @@ export function RunningView({
     requirePerformance: true,
     budget: SCALE_YEAR_BUDGET
   });
+
+  // What a run can be set beside, off the summaries already read: opening the
+  // picker asks COROS for nothing.
+  const compare = useMemo<CompareChoices>(
+    () => ({
+      runs: allRuns,
+      summaryOf: (activityId) => {
+        const own = summaries.get(activityId);
+        return own?.intensity ? own : (scaleSummaries.get(activityId) ?? own);
+      },
+      benefitFamily,
+      onCompare: (activity) => {
+        if (selectedRunId) setComparison({ of: selectedRunId, with: activity.activityId });
+      }
+    }),
+    [allRuns, benefitFamily, scaleSummaries, selectedRunId, summaries]
+  );
+  const closeComparison = useCallback(() => setComparison(null), []);
 
   if (!connected) {
     return (
@@ -346,6 +382,20 @@ export function RunningView({
       detailRequest?.activityId === selectedRun.activityId
         ? detailRequest.status
         : "pending";
+    if (comparedRun && ownDetail) {
+      return (
+        <RunCompareView
+          activity={selectedRun}
+          detail={ownDetail}
+          other={comparedRun}
+          compared={compared}
+          choices={compare}
+          zoneFamily={zoneModel?.family}
+          onBack={closeComparison}
+          onAskCoach={onAskCoach}
+        />
+      );
+    }
     return (
       <RunDetailView
         activity={selectedRun}
@@ -361,6 +411,7 @@ export function RunningView({
         allRuns={allRuns}
         summaries={summaries}
         scaleSummaries={scaleSummaries}
+        compare={allRuns.length > 1 ? compare : undefined}
         nowMs={nowMs}
       />
     );

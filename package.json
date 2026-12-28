@@ -41,6 +41,7 @@
     "test:running-fitness-pace": "node --experimental-strip-types --import ./scripts/register-ts-ext.mjs scripts/test-running-fitness-pace.mjs",
     "test:overview-greeting": "cross-env ELECTRON_RUN_AS_NODE=1 electron --experimental-strip-types --import ./scripts/register-ts-ext.mjs scripts/test-overview-greeting.mjs",
     "test:exercise-library": "cross-env ELECTRON_RUN_AS_NODE=1 electron --experimental-strip-types --import ./scripts/register-ts-ext.mjs scripts/test-exercise-library.mjs",
+    "test:run-compare": "cross-env ELECTRON_RUN_AS_NODE=1 electron --experimental-strip-types --import ./scripts/register-ts-ext.mjs scripts/test-run-compare.mjs",
     "test:run-metrics": "cross-env ELECTRON_RUN_AS_NODE=1 electron --experimental-strip-types --import ./scripts/register-ts-ext.mjs scripts/test-run-metrics.mjs",
     "test:activity-channel-colors": "cross-env ELECTRON_RUN_AS_NODE=1 electron --experimental-strip-types --import ./scripts/register-ts-ext.mjs scripts/test-activity-channel-colors.mjs",
     "test:run-performance": "cross-env ELECTRON_RUN_AS_NODE=1 electron --experimental-strip-types --import ./scripts/register-ts-ext.mjs scripts/test-run-performance.mjs",

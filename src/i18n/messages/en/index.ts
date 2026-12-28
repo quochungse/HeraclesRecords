@@ -26,6 +26,7 @@ import records from "./records.ts";
 import chat from "./chat.ts";
 import main from "./main.ts";
 import share from "./share.ts";
+import compare from "./compare.ts";
 import widget from "./widget.ts";
 
 /**
@@ -63,6 +64,7 @@ const en = {
   ...chat,
   ...main,
   ...share,
+  ...compare,
   ...widget,
 };
 

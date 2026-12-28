@@ -67,6 +67,42 @@ Swain's share of HR reserve. Road and track runs only (100, 103).
   `test:running-renderer` holds it. The line is a rolling seven-day median
   (`performanceRollingMedian`). `npm run test:run-performance`.
 
+**Two runs side by side** (`RunCompareView`, opened by Compare on a run's page; the arithmetic
+is `runCompareModel.ts`, node-free). `a` is the run that was open, `b` the one beside it, a
+difference is a − b. `test:run-compare`, and the end of `test:running-renderer`.
+- **Reps come from `sessionBouts` alone**, the reader the "Intervals 6 × 1000 m" label is made
+  from: a page finding its own would disagree with the chip above it. None on a trail run,
+  where a rep's pace is the hill's.
+- Reps are paired in order. The median pair decides whether the sets match (5%, in distance or
+  in time); a rep with no partner is shown and counted in no average. Suggestions use the same
+  test, so a run offered as the same rep size is always one the page pairs.
+- **A difference is taken from the figures as rounded on screen, and written in plain ink**,
+  never green or red: a faster pace on an easy day is not a success. `--compare-a`/`--compare-b` follow the run, are
+  apart from the accent, and are held by `test:activity-channel-colors`.
+- The figures face each other with a bar leaning toward the **better** one (`leanOf`, full at
+  10% apart, or 10 °C): faster, lower heart rate, cooler, and more distance, climb and cadence.
+  Time and load are what a distance cost, so less is better while the two distances are within
+  5% and more is once they are not. Two figures that read the same have no bar, nor have
+  climbs under 10 m apart (the altimeter's noise), nor the pace
+  (or the time) of a pair with a trail run in it unless they are one course (distance within 5%,
+  climb within 10%): the hill decided it.
+- The reps are a line per run (`RepPairs`, shapes in `repLines.ts`): a faster pace and a higher
+  heart rate are both up, and the area between is the better run's (faster, or the lower heart
+  rate, as the figures' bars), cut where the lines cross.
+  The curve never passes the reps it joins, breaks at a rep without a value, and the axis holds
+  every rep and never less than 12 s/km or 10 bpm. Figures are read one rep at a time (the
+  widest apart until one is pointed at) so the block does not repeat the figures above it. The
+  chart is `aria-hidden`; its table is `sr-only`.
+- The verdict (`CompareVerdict`) sets pace against pace only for paired reps or two runs of one
+  kind on the road.
+- Lining up by rep moves where run b is drawn and never a reading (`alignByReps`). The pace
+  axis leaves the outer 2% of readings off its ends (`paceAxis`): a standing start flattened
+  every rep.
+- Heart-rate zones are COROS's own seconds while both runs share bounds; else both are counted
+  from their samples on a's bounds, and the page says so.
+- The second detail lives in `useComparedDetail`, not in the app's one detail. The picker reads
+  the summaries already held and asks COROS for nothing.
+
 ## Cycling (`src/cycling/`)
 
 Rides split by kind (`rideType.ts`: Road 200/299, Gravel 203, Mountain 204, Indoor 201, E-bike

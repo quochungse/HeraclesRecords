@@ -185,35 +185,49 @@ function sessionSeconds(
   return joint ? { hr: round(hr), joint: joint.map(round) } : { hr: round(hr) };
 }
 
+/** A lap and its place in the session's lap list. */
+interface PlacedLap {
+  lap: TrainingHubActivityLap;
+  position: number;
+}
+
 interface LapRun {
   phase: TrainingHubActivityLap["phase"] | null;
-  laps: TrainingHubActivityLap[];
+  laps: PlacedLap[];
 }
 
 /** Consecutive laps of one structured-workout step: COROS splits a step by its auto-laps. */
 function stepsOf(laps: readonly TrainingHubActivityLap[]): LapRun[] {
   const steps: LapRun[] = [];
-  for (const lap of laps) {
+  laps.forEach((lap, position) => {
     const phase = lap.phase ?? null;
     const last = steps[steps.length - 1];
-    if (last && last.phase === phase) last.laps.push(lap);
-    else steps.push({ phase, laps: [lap] });
-  }
+    if (last && last.phase === phase) last.laps.push({ lap, position });
+    else steps.push({ phase, laps: [{ lap, position }] });
+  });
   return steps;
 }
 
-interface Bout {
+/** One work bout: its figures, and the laps it was run in by their place in the lap list. */
+export interface SessionBout {
   seconds: number;
   meters: number;
   avgHr?: number;
+  positions: number[];
 }
 
-function boutOf(laps: readonly TrainingHubActivityLap[]): Bout {
+function boutOf(placed: readonly PlacedLap[]): SessionBout {
+  const laps = placed.map(({ lap }) => lap);
   const seconds = laps.reduce((sum, lap) => sum + (lap.duration ?? 0), 0);
   const meters = laps.reduce((sum, lap) => sum + (lap.distance ?? 0), 0);
   const beats = laps.reduce((sum, lap) => sum + (lap.avgHr ?? 0) * (lap.duration ?? 0), 0);
   const timed = laps.reduce((sum, lap) => sum + (lap.avgHr ? (lap.duration ?? 0) : 0), 0);
-  return { seconds, meters, ...(timed > 0 ? { avgHr: beats / timed } : {}) };
+  return {
+    seconds,
+    meters,
+    ...(timed > 0 ? { avgHr: beats / timed } : {}),
+    positions: placed.map(({ position }) => position)
+  };
 }
 
 /**
@@ -221,10 +235,10 @@ function boutOf(laps: readonly TrainingHubActivityLap[]): Bout {
  * A work step with none is the session itself — a long run's one block, or a
  * stray lap after the cool-down.
  */
-function workoutBouts(laps: readonly TrainingHubActivityLap[]): Bout[] | undefined {
+function workoutBouts(laps: readonly TrainingHubActivityLap[]): SessionBout[] | undefined {
   if (!laps.some((lap) => lap.phase !== undefined)) return undefined;
   const steps = stepsOf(laps);
-  const bouts: Bout[] = [];
+  const bouts: SessionBout[] = [];
   steps.forEach((step, at) => {
     if (step.phase !== "work") return;
     if (steps[at - 1]?.phase !== "recovery" && steps[at + 1]?.phase !== "recovery") return;
@@ -238,10 +252,11 @@ function workoutBouts(laps: readonly TrainingHubActivityLap[]): Bout[] | undefin
  * fall into a fast set at least 15% quicker than the slow set, each fast lap
  * beside a slow one.
  */
-function manualBouts(laps: readonly TrainingHubActivityLap[]): Bout[] | undefined {
-  const timed = laps.filter(
-    (lap) => (lap.duration ?? 0) >= MIN_REP_SECONDS && (lap.distance ?? 0) > 0
-  );
+function manualBouts(laps: readonly TrainingHubActivityLap[]): SessionBout[] | undefined {
+  const placed = laps
+    .map((lap, position): PlacedLap => ({ lap, position }))
+    .filter(({ lap }) => (lap.duration ?? 0) >= MIN_REP_SECONDS && (lap.distance ?? 0) > 0);
+  const timed = placed.map(({ lap }) => lap);
   if (timed.length < 4) return undefined;
   // The last lap is whatever was left when the watch stopped.
   const judged = timed.slice(0, -1);
@@ -271,22 +286,37 @@ function manualBouts(laps: readonly TrainingHubActivityLap[]): Bout[] | undefine
   const slowSpeeds = speeds.slice(0, split + 1);
   if (lowerMedian(fastSpeeds) < MANUAL_SPEED_RATIO * lowerMedian(slowSpeeds)) return undefined;
 
-  const bouts: Bout[] = [];
+  const bouts: SessionBout[] = [];
   timed.forEach((lap, at) => {
     if (!fast(lap)) return;
     const before = timed[at - 1];
     const after = timed[at + 1];
-    if ((before && !fast(before)) || (after && !fast(after))) bouts.push(boutOf([lap]));
+    if ((before && !fast(before)) || (after && !fast(after))) bouts.push(boutOf([placed[at]!]));
   });
   return bouts;
 }
 
 /** Strays out, the body of the run out; what is left is the reps, if there are two. */
-function keptBouts(bouts: readonly Bout[]): Bout[] {
+function keptBouts(bouts: readonly SessionBout[]): SessionBout[] {
   const real = bouts.filter((bout) => bout.seconds >= MIN_REP_SECONDS);
   const typical = lowerMedian(real.map((bout) => bout.seconds));
   const reps = real.filter((bout) => bout.seconds <= BODY_FACTOR * typical);
   return reps.length >= 2 ? reps : [];
+}
+
+/**
+ * The work bouts of a repeat session, or nothing for any other. The one answer
+ * to what a session's reps are: its label and the compare page both read it.
+ */
+export function sessionBouts(
+  laps: readonly TrainingHubActivityLap[],
+  sportType: number
+): { bouts: SessionBout[]; source: "workout" | "manual" } | undefined {
+  const fromWorkout = workoutBouts(laps);
+  const source = fromWorkout ? "workout" : "manual";
+  const found = fromWorkout ?? (sportType < 200 && sportType !== TREADMILL ? manualBouts(laps) : undefined);
+  const bouts = keptBouts(found ?? []);
+  return bouts.length > 0 ? { bouts, source } : undefined;
 }
 
 /**
@@ -298,18 +328,14 @@ function sessionReps(
   detail: IntensityInput,
   sportType: number
 ): { reps: SessionRep[]; source: "workout" | "manual" } | undefined {
-  const laps = detail.laps ?? [];
-  const fromWorkout = workoutBouts(laps);
-  const source = fromWorkout ? "workout" : "manual";
-  const bouts = fromWorkout ?? (sportType < 200 && sportType !== TREADMILL ? manualBouts(laps) : undefined);
-  const kept = keptBouts(bouts ?? []);
-  if (kept.length === 0) return undefined;
+  const found = sessionBouts(detail.laps ?? [], sportType);
+  if (!found) return undefined;
 
   const paceZones =
     PACED_RUNS.has(sportType) && sportType !== TRAIL_RUN && (detail.paceZones?.length ?? 0) > 1
       ? detail.paceZones!
       : undefined;
-  const reps = kept.map((bout): SessionRep => {
+  const reps = found.bouts.map((bout): SessionRep => {
     const pace = bout.meters > 0 ? bout.seconds / (bout.meters / 1000) : undefined;
     return {
       seconds: Math.round(bout.seconds),
@@ -318,7 +344,7 @@ function sessionReps(
       ...(paceZones && pace !== undefined ? { paceBucket: paceBucket(paceZones, pace) } : {})
     };
   });
-  return { reps, source };
+  return { reps, source: found.source };
 }
 
 /**

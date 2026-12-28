@@ -58,6 +58,7 @@ import { LinkedLapRow } from "../training/components/ActivityLinkParts";
 import { useSessionChart } from "../training/useSessionChart";
 import { ShareButton } from "../share/ShareButton";
 import { buildActivityShareSession, shareTrainingLabel } from "../share/buildShareSession";
+import { CompareButton, type CompareChoices } from "./ComparePicker";
 
 interface RunDetailViewProps {
   activity: TrainingHubActivity;
@@ -83,6 +84,8 @@ interface RunDetailViewProps {
   summaries?: ReadonlyMap<string, ActivityDetailSummary>;
   /** The stored summaries of the year the performance scale is read over, read on their own. */
   scaleSummaries?: ReadonlyMap<string, ActivityDetailSummary>;
+  /** The runs this one can be set beside; none while there is no other run. */
+  compare?: CompareChoices;
   /** The Running screen's now, which the year the performance scale is read over ends at. */
   nowMs: number;
 }
@@ -133,6 +136,7 @@ export function RunDetailView({
   allRuns = [],
   summaries = NO_SUMMARIES,
   scaleSummaries = NO_SUMMARIES,
+  compare,
   nowMs
 }: RunDetailViewProps) {
   const { unitSystem, temperatureUnit } = useUnitSystem();
@@ -367,6 +371,9 @@ export function RunDetailView({
                   <MentorIcon size={15} aria-hidden="true" />
                   <span>{t("activity.askCoach")}</span>
                 </button>
+              ) : null}
+              {detail && compare ? (
+                <CompareButton run={activity} detail={detail} reading={benefit} choices={compare} />
               ) : null}
               {detail ? (
                 <ShareButton

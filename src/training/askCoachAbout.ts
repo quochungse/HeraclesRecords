@@ -48,7 +48,9 @@ export function happenDayOf(startTime: number | undefined): string | undefined {
   return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
 }
 
-export function activityCoachRequest(activity: AskableActivity, unitSystem: UnitSystem): CoachOpenRequest {
+type SessionRef = NonNullable<CoachOpenRequest["scheduleRefs"]>[number];
+
+function sessionRef(activity: AskableActivity, unitSystem: UnitSystem): SessionRef {
   const day = happenDayOf(activity.startTime);
   const name = activity.name?.trim() || activity.sportName || t("activity.untitled");
   const sport = activityWorkoutSport(activity.sportType);
@@ -58,17 +60,29 @@ export function activityCoachRequest(activity: AskableActivity, unitSystem: Unit
     activity.duration && activity.duration > 0 ? formatDurationSeconds(activity.duration) : undefined
   ].filter(Boolean);
   return {
-    // The athlete's own words to Coach, so in their language.
-    prompt: t("activity.askReview"),
-    scheduleRefs: [
-      {
-        scope: "session",
-        ...(day ? { day } : {}),
-        ...(activity.activityId ? { activityId: activity.activityId } : {}),
-        label: day ? `${formatHappenDayLabel(day)} · ${name}` : name,
-        ...(detail.length ? { detail: detail.join(" · ") } : {}),
-        ...(sport ? { sport } : {})
-      }
-    ]
+    scope: "session",
+    ...(day ? { day } : {}),
+    ...(activity.activityId ? { activityId: activity.activityId } : {}),
+    label: day ? `${formatHappenDayLabel(day)} · ${name}` : name,
+    ...(detail.length ? { detail: detail.join(" · ") } : {}),
+    ...(sport ? { sport } : {})
+  };
+}
+
+// Each prompt is the athlete's own words to Coach, so in their language.
+
+export function activityCoachRequest(activity: AskableActivity, unitSystem: UnitSystem): CoachOpenRequest {
+  return { prompt: t("activity.askReview"), scheduleRefs: [sessionRef(activity, unitSystem)] };
+}
+
+/** The same about two sessions set against each other. */
+export function comparisonCoachRequest(
+  a: AskableActivity,
+  b: AskableActivity,
+  unitSystem: UnitSystem
+): CoachOpenRequest {
+  return {
+    prompt: t("compare.askPrompt"),
+    scheduleRefs: [sessionRef(a, unitSystem), sessionRef(b, unitSystem)]
   };
 }

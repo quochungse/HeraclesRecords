@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### What's new
+- **Compare two runs** - a run's page has a Compare button. Pick another run, with the ones most like it suggested first, and read the two side by side: their figures and the difference, one reading of both through the run, and time in heart rate zones. When both are repeat sessions of the same rep, each rep is set against its counterpart and the chart lines the two up rep by rep. Mentor can be asked about both at once.
 - The buttons at the top of a session's page are small round icons now, so more of the map shows. Point at one and it opens out into its name.
 
 ## [1.6.6] - 2026-12-18

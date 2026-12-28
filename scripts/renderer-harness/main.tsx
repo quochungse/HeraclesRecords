@@ -386,6 +386,8 @@ const MOUNTS: Record<string, (options: Record<string, unknown>) => ReactElement>
           openRequest={(options.openRequest as never) ?? null}
           onOpenRequestHandled={spy("onOpenRequestHandled")}
           onReturn={spy("onReturn")}
+          railReselect={options.railReselect as number | undefined}
+          onAskCoach={spy("onAskCoach")}
         />
       </main>
     );

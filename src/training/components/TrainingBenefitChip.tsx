@@ -47,7 +47,7 @@ function rankZoneName(benefit: TrainingBenefit): string {
 }
 
 /** "8′", "1′30″", "20″"; "400 m", "1.6 km". Metric, as reps are set on a track. */
-function formatRepSize(size: RepSize): string {
+export function formatRepSize(size: RepSize): string {
   if (size.unit === "meters") {
     return size.value >= 1000
       ? `${formatDecimal(Math.round(size.value / 100) / 10, 1).replace(/[.,]0$/, "")} km`

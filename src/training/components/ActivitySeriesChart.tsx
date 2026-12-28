@@ -248,7 +248,7 @@ function formatPaceTick(secondsPerKm: number, unitSystem: UnitSystem, motion: Ac
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
-function formatChannelValue(
+export function formatChannelValue(
   key: ActivityChannelKey,
   value: number,
   unitSystem: UnitSystem,
@@ -275,7 +275,7 @@ function formatChannelValue(
   return `${formatDecimal(value, definition.decimals)} ${definition.unit}`.trim();
 }
 
-function formatAxisTick(
+export function formatAxisTick(
   key: ActivityChannelKey,
   value: number,
   unitSystem: UnitSystem,
@@ -1382,7 +1382,7 @@ function PlotAxisCaptions({
 }
 
 /** The unit a channel's axis ticks are written in, for its caption. */
-function axisUnit(key: ActivityChannelKey, unitSystem: UnitSystem, motion: ActivityMotion): string {
+export function axisUnit(key: ActivityChannelKey, unitSystem: UnitSystem, motion: ActivityMotion): string {
   if (key === "pace" || key === "adjustedPace") return paceUnit(unitSystem, motion);
   if (key === "speed") return speedUnit(unitSystem);
   if (key === "verticalSpeed") return `${elevationUnit(unitSystem)}/h`;
