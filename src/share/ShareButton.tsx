@@ -33,7 +33,7 @@ export function ShareButton({ build }: { build: () => ShareSession | null }) {
         }}
       >
         <ImageIcon size={15} aria-hidden="true" />
-        {t("share.button")}
+        <span>{t("share.button")}</span>
       </button>
       {session ? <ShareDialog session={session} onClose={() => setSession(null)} /> : null}
     </>

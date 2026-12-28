@@ -10,6 +10,7 @@ import type {
   TrainingHubActivityDetail,
   TrainingHubActivityLap
 } from "../../electron/types";
+import { SessionActions } from "../training/components/SessionActions";
 import type { TrainingHubLoadStatus } from "../training/types";
 import { activityCoachRequest } from "../training/askCoachAbout";
 import {
@@ -254,7 +255,7 @@ export function RideDetailView({
       >
         <div className="run-detail-hero-content">
           <header className="run-detail-header">
-            <div className="run-detail-header-bar">
+            <SessionActions className="run-detail-header-bar">
               <button type="button" className="run-detail-back" onClick={onBack}>
                 <ArrowLeft size={16} aria-hidden="true" />
                 <span>{backLabel}</span>
@@ -273,7 +274,7 @@ export function RideDetailView({
                   }
                 >
                   <MentorIcon size={15} aria-hidden="true" />
-                  {t("activity.askCoach")}
+                  <span>{t("activity.askCoach")}</span>
                 </button>
               ) : null}
               {detail ? (
@@ -296,7 +297,7 @@ export function RideDetailView({
                   }
                 />
               ) : null}
-            </div>
+            </SessionActions>
             <div className="run-detail-title">
               <p className="running-eyebrow">
                 {type ? RIDE_TYPE_LABELS[type] : t("ride.ride")} ·{" "}

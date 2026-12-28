@@ -10,6 +10,7 @@ import type {
   UnitSystem
 } from "../../electron/types";
 import { activityCoachRequest } from "../training/askCoachAbout";
+import { SessionActions } from "../training/components/SessionActions";
 import { activityLoadNote } from "../training/loadFigures";
 import { useLoadSource } from "../training/loadSource";
 import { resolveSportName } from "../training/sportTypes";
@@ -460,7 +461,7 @@ export function StrengthSessionHeader({ entry, showSource, onShowAll, onAskCoach
           </p>
           <h3>{session.name?.trim() || t("strength.untitled")}</h3>
         </div>
-        <div className="strength-session-detail-actions">
+        <SessionActions className="strength-session-detail-actions">
           <RecordChip count={recordCount} target={EXERCISES_ID} />
           {onAskCoach ? (
             <button
@@ -484,11 +485,11 @@ export function StrengthSessionHeader({ entry, showSource, onShowAll, onAskCoach
               }
             >
               <MentorIcon size={15} aria-hidden="true" />
-              {t("activity.askCoach")}
+              <span>{t("activity.askCoach")}</span>
             </button>
           ) : null}
           <ShareButton build={() => strengthShareSession(entry, unitSystem, loadSource)} />
-        </div>
+        </SessionActions>
       </div>
 
       <div className="strength-session-stats">

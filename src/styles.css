@@ -16445,6 +16445,64 @@ button.chat-change-diff-more:focus-visible {
   outline-offset: 2px;
 }
 
+/* At the head of a session's page the same buttons are round icons that open
+   out into their names (SessionActions). Where nothing hovers they stay open.
+   Strength's record chip is a button in the same row, and keeps its words. */
+.session-actions > .run-detail-back {
+  border-color: var(--glass-border);
+  background: transparent;
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  .session-actions > :is(.run-detail-back, .ghost-button) {
+    display: inline-grid;
+    grid-template-columns: auto 0fr;
+    flex: none;
+    gap: 0;
+    align-items: center;
+    height: 32px;
+    padding: 0 7px;
+    transition:
+      grid-template-columns var(--dur-base) var(--ease),
+      gap var(--dur-base) var(--ease),
+      padding var(--dur-base) var(--ease),
+      color var(--dur-fast) var(--ease),
+      background var(--dur-fast) var(--ease);
+  }
+
+  .session-actions > :is(.run-detail-back, .ghost-button) > svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .session-actions > :is(.run-detail-back, .ghost-button) > span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .session-actions > :is(.run-detail-back, .ghost-button)[data-open] {
+    grid-template-columns: auto 1fr;
+    gap: 6px;
+    padding-right: 12px;
+  }
+
+  .session-actions > :is(.run-detail-back, .ghost-button):focus-visible {
+    grid-template-columns: auto 1fr;
+    gap: 6px;
+    padding-right: 12px;
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  .session-actions > :is(.run-detail-back, .ghost-button) {
+    transition: none;
+  }
+}
+
 /* --- shared ghost button (scoped to calendar surfaces) --- */
 
 .calendar-view .ghost-button,

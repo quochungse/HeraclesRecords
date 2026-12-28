@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### What's new
+- The buttons at the top of a session's page are small round icons now, so more of the map shows. Point at one and it opens out into its name.
+
 ## [1.6.6] - 2026-12-18
 
 Sleep shows each night's stages, Heart rate draws the whole day a minute at a time, and Stress level and Heart rate load new days again.

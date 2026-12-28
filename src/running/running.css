@@ -444,8 +444,8 @@
   padding: 4px 2px 0;
 }
 
-/* Back, and Ask Coach beside it — on the left, because the cover's Expand
-   and layer picker hold the top right corner. */
+/* Back and what can be done with the session (SessionActions) — on the left,
+   because the cover's Expand and layer picker hold the top right corner. */
 .run-detail-header-bar {
   display: flex;
   align-items: center;
