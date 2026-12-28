@@ -60,6 +60,7 @@ npm install && npm run rebuild   # rebuild rebuilds better-sqlite3 for Electron'
 npm run dev                      # Vite on 127.0.0.1:5173 + Electron (builds electron first)
 npm run build                    # tsc electron → dist-electron, tsc --noEmit renderer, vite build
 npm start                        # build, then run the packaged-style app
+npm run install:mac              # build this tree signed as a release and install it over /Applications (-- --help)
 npm run check:coach              # the Coach checks CI runs (docs/coach-checks.md)
 npm run screenshots              # reshoot docs/readme from demo data (-- 05-ride for one)
 npm run release:prepare -- vX.Y.Z

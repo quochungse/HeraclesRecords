@@ -260,6 +260,7 @@
     "dmg:background": "python3 scripts/generate-dmg-background.py",
     "rebuild": "electron-builder install-app-deps",
     "dist": "npm run clean:electron && npm run build && electron-builder --publish never",
+    "install:mac": "bash scripts/install-mac-app.sh",
     "dist:mac": "npm run clean:electron && npm run build && electron-builder --mac --arm64 --x64 --publish never",
     "dist:win": "npm run clean:electron && npm run build && electron-builder --win nsis --x64 --publish never",
     "dist:linux": "npm run clean:electron && npm run build && electron-builder --linux AppImage deb --x64 --publish never",

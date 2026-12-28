@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Fails unless every packaged Mac app in release/ carries the widget whole: the
+# Fails unless every packaged Mac app in release/ (or the folder given) carries the widget whole: the
 # extension and the addon in both architectures, the extension sandboxed, its
 # "Edit Widget" settings written, and the app's seal holding with them inside.
-# Run after electron-builder by build.yml, release.yml and mac-widget-probe.yml;
+# Run after electron-builder by build.yml, release.yml, mac-widget-probe.yml and install-mac-app.sh;
 # it prints what the Mac will judge the widget by (identity, requirement).
 # See native/macos-widget/CLAUDE.md.
 set -euo pipefail
@@ -14,8 +14,9 @@ fail() {
 }
 
 shopt -s nullglob
-apps=(release/mac*/"Heracles Records.app")
-[ ${#apps[@]} -gt 0 ] || fail "No packaged Mac app under release/."
+ROOT="${1:-release}"
+apps=("$ROOT"/mac*/"Heracles Records.app")
+[ ${#apps[@]} -gt 0 ] || fail "No packaged Mac app under $ROOT/."
 
 for app in "${apps[@]}"; do
   echo "== $app"
