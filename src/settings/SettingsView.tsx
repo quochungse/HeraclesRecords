@@ -191,6 +191,8 @@ interface SettingsViewProps {
   /** Opens the COROS sign-in screen. App owns view routing, so the row here
       only asks for it. */
   onTrainingSignIn: () => void;
+  /** Signing in to COROS connected its MCP server, which the MCP row counts. */
+  corosHealthConnections?: number;
 }
 
 const THEME_MODES = [
@@ -218,6 +220,7 @@ export function SettingsView({
   onTrainingRefresh,
   onTrainingLogout,
   onTrainingSignIn,
+  corosHealthConnections,
 }: SettingsViewProps) {
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [reportIssueOpen, setReportIssueOpen] = useState(false);
@@ -296,7 +299,8 @@ export function SettingsView({
     return () => {
       cancelled = true;
     };
-  }, [api, mcpRefreshVersion]);
+    // Signing out of COROS disconnects its MCP server too.
+  }, [api, mcpRefreshVersion, corosHealthConnections, trainingStatus?.authenticated]);
 
   // Same shape as the MCP row: the summary reads the settings and both account
   // statuses itself, so the row is right before the dialog is ever opened.

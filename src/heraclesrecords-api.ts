@@ -640,6 +640,10 @@ export interface HeraclesRecordsApi {
   ) => Promise<McpServerConfig>;
   removeMcpServer: (id: string) => Promise<void>;
   connectMcpServer: (id: string) => Promise<McpServerStatus>;
+  /** Right after a login with a typed password: opens COROS's page for its MCP
+   *  server, filled in, unless it is authorized, turned off or was skipped.
+   *  True when this connected it. */
+  connectCorosMcpAfterSignIn: () => Promise<boolean>;
   getCorosMcpAccount: () => Promise<CorosMcpAccount>;
   getDiagnostics: () => Promise<DiagnosticsSnapshot>;
   copyDiagnostics: () => Promise<DiagnosticsSnapshot>;

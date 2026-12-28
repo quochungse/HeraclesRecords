@@ -12,6 +12,8 @@ Download the installer for your computer from the [download page](/download) and
 
 Sign in with the email and password of your COROS account, the one your watch syncs to. If your account uses two-step verification, COROS emails you a code to type in.
 
+A COROS page opens next, already filled in, to connect your sleep and health data. Accept its terms and authorize it, or close it and [connect later](/guide/sleep-and-health).
+
 Your activities start arriving at once. The first load reads your whole history, so a long one takes a little while; after that only what is new is read.
 
 More on what the app reads and keeps: [Connect your COROS account](/guide/connect-coros).
@@ -29,7 +31,7 @@ Your name at the foot of the sidebar opens **Personal**: your profile, zones and
 
 ## 4. Optional extras
 
-- **Sleep and health data** need one more connection to COROS, made in a minute: [Sleep and health data](/guide/sleep-and-health).
+- **Sleep and health data**, if you closed COROS's second page when signing in: [Sleep and health data](/guide/sleep-and-health).
 - **Mentor** needs an AI to run on: [Set up Mentor](/guide/set-up-mentor).
 - **Hevy** workouts can join your COROS strength sessions: [Strength and Hevy](/guide/hevy).
 - **A second computer** can share your conversations, plans and settings: [Sync two computers](/guide/sync).

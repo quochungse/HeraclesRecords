@@ -115,6 +115,7 @@ const overview: OverviewMessages = {
   "overview.signin.staySignedIn": "Continuar conectado",
   "overview.signin.staySignedInBody": "Guarda um resumo criptografado da senha neste computador, para o app entrar de novo quando o COROS encerrar a sessão.",
   "overview.signin.sentOnly": "Vai só para o COROS. Nunca é sincronizado nem compartilhado.",
+  "overview.signin.healthNext": "Em seguida, abre uma página do COROS para conectar seus dados de sono e saúde.",
   "overview.signin.independent": "App independente, sem vínculo com a COROS.",
   "overview.weekly.unreadable": "Não foi possível ler suas semanas no COROS.",
   "overview.physique.drawnFrom": "Desenhado a partir de {height} cm e {weight} kg",

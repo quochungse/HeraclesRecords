@@ -318,13 +318,18 @@ import {
   OPENROUTER_MODELS_URL
 } from "./openRouterProvider";
 import { getCorosMcpAccount } from "./corosMcpAccount";
+import { dropCorosSignIn, holdCorosSignIn } from "./corosSignInHandoff";
 import {
   connectCorosMcp,
+  connectCorosMcpAfterSignIn,
   connectMcpServerWithCorosAccount,
   disconnectCorosMcp,
   getCorosMcpStatus,
   listCorosMcpTools,
-  setCorosMcpAccountSource
+  matchCorosMcpToAccount,
+  releaseCorosMcp,
+  setCorosMcpAccountSource,
+  skipCorosMcpAfterSignIn
 } from "./corosMcpService";
 import {
   disconnectMcpServer,
@@ -873,7 +878,7 @@ app.whenReady().then(() => {
 
   // Silently restore previously-authorized MCP sessions (COROS + any other
   // configured servers), no browser popup.
-  void ensureAllMcpConnected();
+  void keepHealthDataToAccount().then(() => ensureAllMcpConnected());
 
   // Sync follows the app process too. A folder vault opens without anyone
   // typing anything, so waiting for the Settings screen to be visited would
@@ -1643,6 +1648,34 @@ async function resumeSyncForAccount(): Promise<void> {
   }
 }
 
+function clearCorosHealthData(): void {
+  clearSleepHistoryCache();
+  clearSleepSeriesCache();
+  clearSleepStagesCache();
+  clearStressHeartCache();
+  clearRecoveryHistory();
+}
+
+/** Before anything reads COROS MCP: its data must be the signed-in account's. */
+async function keepHealthDataToAccount(): Promise<void> {
+  try {
+    if (await matchCorosMcpToAccount()) clearCorosHealthData();
+  } catch (error) {
+    // Neither a sign-in nor the start-up reconnect may fail over it.
+    console.warn("[coros-mcp] could not check whose authorization is held", error);
+  }
+}
+
+/**
+ * What follows a COROS sign-in, before the renderer hears of it. Sync waits for
+ * an account, and re-checking here is what starts it the moment there is one,
+ * instead of on the next launch.
+ */
+async function settleCorosSignIn(): Promise<void> {
+  await keepHealthDataToAccount();
+  await resumeSyncForAccount();
+}
+
 /** What the change loop is doing, or null when none is running. */
 function syncLoopStatus(): SyncLoopStatus | null {
   const loop = syncLoopInstance;
@@ -2127,6 +2160,9 @@ function registerIpcHandlers(): void {
   ipcMain.handle("mcp:connect", (_event, id: string) =>
     connectMcpServerWithCorosAccount(id, true, mainWindow)
   );
+  ipcMain.handle("mcp:connectAfterSignIn", () =>
+    connectCorosMcpAfterSignIn(mainWindow ?? null)
+  );
   ipcMain.handle("mcp:corosAccount", () => getCorosMcpAccount());
 
   ipcMain.handle("diagnostics:get", (event) => getDiagnostics(event));
@@ -2135,6 +2171,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle("mcp:disconnect", async (_event, id: string) => {
     const server = getMcpServer(id);
     await disconnectMcpServer(id);
+    if (id === "coros") skipCorosMcpAfterSignIn();
     if (server?.authType === "none") {
       updateMcpServer(id, { enabled: false });
     }
@@ -2208,18 +2245,20 @@ function registerIpcHandlers(): void {
   ipcMain.handle(
     "trainingHub:login",
     async (_event, email: string, password: string, remember?: boolean) => {
+      dropCorosSignIn();
       const result = await loginTrainingHub(email, password, remember);
-      // Sync waits for an account. Re-checking here is what starts it the
-      // moment there is one, instead of on the next launch. A login awaiting a
-      // 2FA code is not signed in yet, so `verify2fa` carries the same call.
-      if (result.status.authenticated) await resumeSyncForAccount();
+      // For `mcp:connectAfterSignIn`, which follows this login or its 2FA code.
+      holdCorosSignIn(email, password);
+      // A login awaiting a 2FA code is not signed in yet, so `verify2fa`
+      // carries the same call.
+      if (result.status.authenticated) await settleCorosSignIn();
       return result;
     }
   );
 
   ipcMain.handle("trainingHub:verify2fa", async (_event, code: string) => {
     const status = await verifyTrainingHubTwoFactor(code);
-    if (status.authenticated) await resumeSyncForAccount();
+    if (status.authenticated) await settleCorosSignIn();
     return status;
   });
 
@@ -2227,18 +2266,18 @@ function registerIpcHandlers(): void {
     resendTrainingHubTwoFactorCode()
   );
 
-  ipcMain.handle("trainingHub:cancel2fa", () =>
-    cancelTrainingHubTwoFactor()
-  );
+  ipcMain.handle("trainingHub:cancel2fa", () => {
+    dropCorosSignIn();
+    cancelTrainingHubTwoFactor();
+  });
 
   ipcMain.handle("trainingHub:logout", async () => {
+    dropCorosSignIn();
     const status = logoutTrainingHub();
-    // The cached nights belong to the account that just left.
-    clearSleepHistoryCache();
-    clearSleepSeriesCache();
-    clearSleepStagesCache();
-    clearStressHeartCache();
-    clearRecoveryHistory();
+    // The cached nights belong to the account that just left, and so does the
+    // authorization that would read them again.
+    await releaseCorosMcp();
+    clearCorosHealthData();
     // Sync belongs to an account, so signing out has to stop it. Without this
     // the loop keeps publishing into the vault of the account that just left —
     // and anything done on this machine afterwards would land in their data.
@@ -2248,7 +2287,12 @@ function registerIpcHandlers(): void {
     return status;
   });
 
-  ipcMain.handle("trainingHub:reconnect", () => reconnectTrainingHub());
+  ipcMain.handle("trainingHub:reconnect", async () => {
+    dropCorosSignIn();
+    const result = await reconnectTrainingHub();
+    if (result.status.authenticated) await settleCorosSignIn();
+    return result;
+  });
 
   ipcMain.handle(
     "trainingHub:getProfileSnapshot",

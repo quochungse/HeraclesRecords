@@ -29,4 +29,4 @@ The app keeps this to a minimum: it signs in by itself at most once per launch, 
 
 ## Signing out
 
-Press **Disconnect** under **Settings → Connections → COROS account**.
+Press **Disconnect** under **Settings → Connections → COROS account**. It disconnects COROS MCP, which brings your [sleep and health data](/guide/sleep-and-health), as well.

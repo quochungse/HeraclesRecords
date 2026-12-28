@@ -115,6 +115,7 @@ const overview: OverviewMessages = {
   "overview.signin.staySignedIn": "ลงชื่อเข้าใช้ค้างไว้",
   "overview.signin.staySignedInBody": "เก็บค่าแฮชของรหัสผ่านแบบเข้ารหัสไว้ในเครื่องนี้ แอปจึงลงชื่อเข้าใช้ใหม่ได้เองเมื่อ COROS ปิดเซสชัน",
   "overview.signin.sentOnly": "ส่งให้ COROS เท่านั้น ไม่ซิงค์และไม่แชร์",
+  "overview.signin.healthNext": "จากนั้นหน้าของ COROS จะเปิดขึ้นเพื่อเชื่อมต่อข้อมูลการนอนและสุขภาพ",
   "overview.signin.independent": "แอปอิสระ ไม่ใช่แอปของ COROS",
   "overview.weekly.unreadable": "อ่านข้อมูลรายสัปดาห์จาก COROS ไม่ได้",
   "overview.physique.drawnFrom": "วาดจากส่วนสูง {height} ซม. และน้ำหนัก {weight} กก.",

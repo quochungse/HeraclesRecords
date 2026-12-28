@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  HeartPulse,
   KeyRound,
   Loader2,
   LockKeyhole,
@@ -31,6 +32,8 @@ export type TrainingSignInProps = {
   twoFactorEmail: string | null;
   twoFactorCode: string;
   busy: string | null;
+  /** COROS's page for sleep and health data follows this sign-in. */
+  healthNext?: boolean;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onRememberChange: (value: boolean) => void;
@@ -107,10 +110,10 @@ function SignInHead({ icon, title, lead }: { icon?: ReactNode; title: string; le
   );
 }
 
-function SignInNote({ children }: { children: ReactNode }) {
+function SignInNote({ icon: Icon = ShieldCheck, children }: { icon?: typeof ShieldCheck; children: ReactNode }) {
   return (
     <p className="signin-note">
-      <ShieldCheck size={14} aria-hidden="true" />
+      <Icon size={14} aria-hidden="true" />
       <span>{children}</span>
     </p>
   );
@@ -124,6 +127,7 @@ function SignInSheet({
   twoFactorEmail,
   twoFactorCode,
   busy,
+  healthNext,
   onEmailChange,
   onPasswordChange,
   onRememberChange,
@@ -337,6 +341,7 @@ function SignInSheet({
         {t("overview.signin.submit")}
         {signingIn ? null : <ArrowRight size={16} aria-hidden="true" />}
       </button>
+      {healthNext ? <SignInNote icon={HeartPulse}>{t("overview.signin.healthNext")}</SignInNote> : null}
       <SignInNote>{t("overview.signin.sentOnly")}</SignInNote>
     </form>
   );

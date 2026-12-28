@@ -124,6 +124,7 @@ const main: ScreenMessages = {
   "main.mcp.authNotStarted": "Авторизация {name} не началась.",
   "main.mcp.cancelled": "Подключение к {name} отменено.",
   "main.mcp.windowClosed": "Окно входа в {name} закрыто.",
+  "main.mcp.pageFailed": "Страница входа в {name} не загрузилась. Проверьте подключение и попробуйте ещё раз.",
   "main.hevy.keyRejected": "Hevy отклонил ключ API. Подключите Hevy снова с действующим ключом Pro.",
   "main.hevy.invalidResponse": "Hevy прислал ответ, который приложение не может прочитать.",
   "main.hevy.noIdentity": "Hevy не сообщил, какому аккаунту принадлежит ключ.",

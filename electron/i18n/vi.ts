@@ -122,6 +122,7 @@ const main: ScreenMessages = {
   "main.mcp.authNotStarted": "Không mở được bước cấp quyền cho {name}.",
   "main.mcp.cancelled": "Đã huỷ kết nối {name}.",
   "main.mcp.windowClosed": "Cửa sổ đăng nhập {name} đã đóng.",
+  "main.mcp.pageFailed": "Trang đăng nhập {name} không tải được. Kiểm tra kết nối mạng rồi thử lại.",
   "main.hevy.keyRejected": "Hevy từ chối khoá API. Hãy kết nối lại Hevy bằng khoá API Pro còn hiệu lực.",
   "main.hevy.invalidResponse": "Hevy trả về dữ liệu mà ứng dụng không đọc được.",
   "main.hevy.noIdentity": "Hevy không cho biết khoá thuộc tài khoản nào.",

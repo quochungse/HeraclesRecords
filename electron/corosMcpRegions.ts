@@ -46,16 +46,28 @@ export function isCorosSignInPage(url: string): boolean {
 }
 
 /**
- * Fills the sign-in form's email unless it already holds one, then focuses the
- * password. The input event lets the page re-check its "Authorize" button.
+ * Fills the sign-in form. With the email alone it leaves a form that already
+ * holds one and focuses the password. With the password too — the athlete has
+ * just signed in with both — it replaces whatever account the page remembered.
+ * The input events let the page re-check its "Authorize" button; the terms and
+ * the button itself are the athlete's to press, so a short window scrolls to them.
  */
-export function corosSignInEmailScript(email: string): string {
+export function corosSignInScript(email: string, password?: string): string {
   return `(() => {
+  const known = ${password ? JSON.stringify(password) : "null"};
   const email = document.getElementById("txt_userName");
-  if (!(email instanceof HTMLInputElement) || email.value.trim()) return;
-  email.value = ${JSON.stringify(email)};
-  email.dispatchEvent(new Event("input", { bubbles: true }));
-  document.getElementById("psw_password")?.focus();
+  const password = document.getElementById("psw_password");
+  const fill = (field, value) => {
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  if (!(email instanceof HTMLInputElement)) return;
+  if (known === null && email.value.trim()) return;
+  fill(email, ${JSON.stringify(email)});
+  if (!(password instanceof HTMLInputElement)) return;
+  if (known === null) return password.focus();
+  fill(password, known);
+  document.getElementById("loginSubmit")?.scrollIntoView({ block: "nearest" });
 })();`;
 }
 

@@ -122,6 +122,7 @@ const main: ScreenMessages = {
   "main.mcp.authNotStarted": "{name} 授权未能开始。",
   "main.mcp.cancelled": "已取消连接 {name}。",
   "main.mcp.windowClosed": "{name} 登录窗口已关闭。",
+  "main.mcp.pageFailed": "{name} 登录页面未能加载。请检查网络连接后重试。",
   "main.hevy.keyRejected": "Hevy 拒绝了 API 密钥。请用有效的 Pro API 密钥重新连接 Hevy。",
   "main.hevy.invalidResponse": "Hevy 返回的内容无法读取。",
   "main.hevy.noIdentity": "Hevy 未说明此密钥所属的账号。",

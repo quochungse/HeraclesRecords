@@ -122,6 +122,7 @@ const main: ScreenMessages = {
   "main.mcp.authNotStarted": "Otorisasi {name} tidak dimulai.",
   "main.mcp.cancelled": "Koneksi ke {name} dibatalkan.",
   "main.mcp.windowClosed": "Jendela masuk {name} ditutup.",
+  "main.mcp.pageFailed": "Halaman masuk {name} tidak dapat dimuat. Periksa koneksi Anda lalu coba lagi.",
   "main.hevy.keyRejected": "Hevy menolak kunci API. Hubungkan lagi Hevy dengan kunci API Pro yang masih berlaku.",
   "main.hevy.invalidResponse": "Hevy mengirim jawaban yang tidak bisa dibaca aplikasi ini.",
   "main.hevy.noIdentity": "Hevy tidak menyebut akun pemilik kunci itu.",

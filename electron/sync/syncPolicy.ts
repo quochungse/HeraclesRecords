@@ -225,6 +225,9 @@ export const SETTING_POLICY: Readonly<Record<string, SyncTier>> = {
   "hevy.identity": "device",
   "corosMcp.tokens": "device",
   "corosMcp.clientInfo": "device",
+  // Whose authorization this machine holds, and who declined one here.
+  "corosMcp.account": "device",
+  "corosMcp.signInSkipped": "device",
   // Just the server address, and it mirrors mcp_servers.url.
   "corosMcp.resourceUrl": "personal",
 

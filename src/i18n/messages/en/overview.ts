@@ -116,6 +116,7 @@ const overview = {
   "overview.signin.staySignedIn": "Stay signed in",
   "overview.signin.staySignedInBody": "Keeps an encrypted password digest on this computer, so the app signs back in when COROS ends the session.",
   "overview.signin.sentOnly": "Sent to COROS only. Never synced or shared.",
+  "overview.signin.healthNext": "Next, a COROS page opens to connect your sleep and health data.",
   "overview.signin.independent": "An independent app, not made by COROS.",
   "overview.weekly.unreadable": "Your weeks could not be read from COROS.",
   "overview.physique.drawnFrom": "Drawn from {height} cm and {weight} kg",

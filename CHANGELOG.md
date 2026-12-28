@@ -9,7 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### What's new
 - **Compare two runs** - a run's page has a Compare button. Pick another run, with the ones most like it suggested first, and read the two side by side: their figures and the difference, one reading of both through the run, and time in heart rate zones. When both are repeat sessions of the same rep, each rep is set against its counterpart and the chart lines the two up rep by rep. Mentor can be asked about both at once.
+- **One sign-in for COROS and its sleep data** - after you sign in to COROS, the page that connects COROS MCP (sleep, HRV, stress and heart rate) opens by itself with your email and password filled in. Accept COROS's terms, press its button and both are connected. Close the page to skip it; the password is never saved.
 - The buttons at the top of a session's page are small round icons now, so more of the map shows. Point at one and it opens out into its name.
+
+### Changed
+- Signing out of COROS disconnects COROS MCP too, so nothing of the account stays connected.
+
+### Fixed
+- Signing in with another COROS account no longer shows the previous account's sleep, stress and heart rate beside the new one's sessions.
+- COROS's authorization page opens once it has loaded, tall enough to show its button, and says so when it cannot load.
+- A failed sign-in, refresh or export gives its reason without the technical text in front of it.
 
 ## [1.6.6] - 2026-12-18
 

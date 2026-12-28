@@ -190,6 +190,10 @@ async function main() {
   assert.equal(await harness("attr", ".signin-submit", "disabled"), "", "nothing to send yet");
   assert.equal(await harness("attr", ".signin-browser", "href"), "https://t.coros.com/");
   assert.match(await harness("text", ".signin-foot"), /not made by COROS/);
+  assert.equal(await harness("count", ".signin-note"), 1, "no COROS page follows: nothing announced");
+  await mountSignIn("form-health", { healthNext: true });
+  assert.equal(await harness("count", ".signin-note"), 2);
+  assert.match(await harness("text", ".signin-note"), /a COROS page opens to connect your sleep and health data/);
 
   // 7. A saved account: one Sign in, the form one press away and back.
   await mountSignIn("saved", { status: { authenticated: false, email: "alex@example.com", rememberCredentials: true } });

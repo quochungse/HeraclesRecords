@@ -8,11 +8,15 @@ COROS serves sleep, HRV, stress and daily health through a second door: its MCP 
 
 ## Connect it
 
+When you sign in to COROS, the page that connects it opens by itself, with your email and password filled in. Accept COROS's terms, authorize it, and that is all.
+
+If that page did not open, or you closed it or disconnected since:
+
 1. Open **Settings → Connections → MCP Servers → Manage**.
 2. Find **COROS** in the list and press **Connect**.
-3. Your browser opens COROS's own sign-in page, on your account's region, with your email filled in. Type your password there once and allow access.
+3. A window opens COROS's own sign-in page, on your account's region, with your email filled in. Type your password there once and allow access.
 
-That is all. The app reads your nights from then on, and Mentor can read them too.
+The app reads your nights from then on, and Mentor can read them too.
 
 ## What you get
 

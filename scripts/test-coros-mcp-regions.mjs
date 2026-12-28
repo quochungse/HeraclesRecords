@@ -10,7 +10,7 @@ const modUrl = pathToFileURL(path.join(repoRoot, "electron", "corosMcpRegions.ts
 const {
   corosMcpRegion,
   corosMcpUrl,
-  corosSignInEmailScript,
+  corosSignInScript,
   isCorosMcpUrl,
   isCorosSignInPage
 } = await import(`${modUrl.href}?c=${Date.now()}`);
@@ -73,7 +73,8 @@ function runSignIn(script, existingEmail = "") {
   }
   const fields = {
     txt_userName: new HTMLInputElement(existingEmail),
-    psw_password: new HTMLInputElement("")
+    psw_password: new HTMLInputElement(""),
+    loginSubmit: { scrollIntoView() { this.inView = true; } }
   };
   vm.runInNewContext(script, {
     document: { getElementById: (id) => fields[id] ?? null },
@@ -83,21 +84,30 @@ function runSignIn(script, existingEmail = "") {
   return fields;
 }
 
-const filled = runSignIn(corosSignInEmailScript("runner@example.com"));
+const filled = runSignIn(corosSignInScript("runner@example.com"));
 assert.equal(filled.txt_userName.value, "runner@example.com");
 assert.deepEqual(filled.txt_userName.events, ["input:bubbles"]);
 assert.equal(filled.psw_password.focused, true);
 
-const typed = runSignIn(corosSignInEmailScript("runner@example.com"), "other@example.com");
+const typed = runSignIn(corosSignInScript("runner@example.com"), "other@example.com");
 assert.equal(typed.txt_userName.value, "other@example.com", "A typed email wins");
 assert.deepEqual(typed.txt_userName.events, []);
 assert.equal(typed.psw_password.focused, false);
 
 const hostile = `a"b\\c</script> @example.com`;
-assert.equal(runSignIn(corosSignInEmailScript(hostile)).txt_userName.value, hostile);
+assert.equal(runSignIn(corosSignInScript(hostile)).txt_userName.value, hostile);
+
+// With the password of a login that just went through, both are filled, over
+// whatever account the page remembered, and the page hears about each.
+const both = runSignIn(corosSignInScript("runner@example.com", hostile), "old@example.com");
+assert.equal(both.txt_userName.value, "runner@example.com");
+assert.equal(both.psw_password.value, hostile);
+assert.deepEqual(both.txt_userName.events, ["input:bubbles"]);
+assert.deepEqual(both.psw_password.events, ["input:bubbles"]);
+assert.equal(both.loginSubmit.inView, true, "a short window scrolls to what is left to press");
 
 // A changed page without the field is left alone.
-vm.runInNewContext(corosSignInEmailScript("runner@example.com"), {
+vm.runInNewContext(corosSignInScript("runner@example.com"), {
   document: { getElementById: () => null },
   HTMLInputElement: class {},
   Event

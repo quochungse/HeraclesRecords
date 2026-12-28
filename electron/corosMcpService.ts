@@ -1,5 +1,6 @@
 import type { BrowserWindow } from "electron";
 import { corosMcpUrl, isCorosMcpUrl } from "./corosMcpRegions";
+import { takeCorosSignIn, type CorosSignIn } from "./corosSignInHandoff";
 import {
   callMcpTool,
   connectMcpServer,
@@ -9,6 +10,7 @@ import {
   getMcpServerStatus,
   getMcpServerTools
 } from "./mcpClientManager";
+import { deleteSettings, getSetting, setSetting } from "./database";
 import { getMcpServer } from "./mcpServersStore";
 import { prefixToolName } from "./mcpToolNames";
 import type {
@@ -18,7 +20,7 @@ import type {
   McpAvailability,
   McpServerStatus
 } from "./types";
-import { ScreenError } from "./screenText";
+import { ScreenError, screenKeyOf } from "./screenText";
 
 // Back-compat shim: COROS is now the built-in "coros" entry of the generic MCP
 // registry (electron/mcpClientManager.ts). These wrappers keep the original
@@ -26,6 +28,13 @@ import { ScreenError } from "./screenText";
 // IPC handlers keep working unchanged.
 
 const COROS = "coros";
+
+// COROS user ids. The owner is whose health data this machine reads and has
+// cached; it outlives the authorization, since the cached days do too.
+const OWNER_SETTING = "corosMcp.account";
+// Who closed COROS's page, or disconnected the server: signing in again must
+// not ask them each time. Signing out or connecting forgets it.
+const SKIPPED_SETTING = "corosMcp.signInSkipped";
 
 // main.ts hands in the Training Hub account, so this module (which the sleep
 // and health services import) stays free of trainingHubService.
@@ -41,24 +50,97 @@ export function setCorosMcpAccountSource(source: () => CorosMcpAccount): void {
  * the app already knows: its email is filled in on COROS's sign-in page, and
  * the built-in server moves to the account's regional endpoint before it is
  * first authorized — an EU account used to need an mcpeu server added by hand.
- * COROS's sign-in form takes the plaintext password, which is never stored
- * here, so it is still asked for there, once.
+ * COROS's sign-in form takes the plaintext password, which is never stored, so
+ * it is asked for there unless `signIn` carries the one just typed in the app.
  */
 export async function connectMcpServerWithCorosAccount(
   id: string,
   interactive = true,
-  parentWindow: BrowserWindow | null = null
+  parentWindow: BrowserWindow | null = null,
+  signIn?: CorosSignIn
 ): Promise<McpServerStatus> {
   const server = getMcpServer(id);
   if (!interactive || !server || !isCorosMcpUrl(server.url)) {
     return connectMcpServer(id, interactive, parentWindow);
   }
   const account = readCorosAccount();
-  return connectMcpServer(id, interactive, parentWindow, {
-    loginHint: account.email,
+  const status = await connectMcpServer(id, interactive, parentWindow, {
+    loginHint: signIn?.email ?? account.email,
+    loginPassword: signIn?.password,
     preferredUrl:
       server.builtin && account.region ? corosMcpUrl(account.region) : undefined
   });
+  if (id === COROS) {
+    deleteSettings([SKIPPED_SETTING]);
+    if (account.userId) setSetting(OWNER_SETTING, account.userId);
+    else deleteSettings([OWNER_SETTING]);
+  }
+  return status;
+}
+
+/**
+ * Lets go of an authorization that belongs to another COROS account than the
+ * one now signed in, or one athlete's nights are drawn beside another's
+ * sessions. True when it did: what is cached from it has to go too. Runs at
+ * start-up and after every sign-in, before anything reads health data.
+ */
+export async function matchCorosMcpToAccount(): Promise<boolean> {
+  const { userId } = readCorosAccount();
+  if (!userId) return false;
+  const owner = getSetting(OWNER_SETTING);
+  if (owner === userId) return false;
+  if (!owner) {
+    // Authorized before owners were recorded: this account's, as far as anyone knows.
+    if (getMcpServerStatus(COROS)?.authenticated) setSetting(OWNER_SETTING, userId);
+    return false;
+  }
+  await releaseCorosMcp();
+  return true;
+}
+
+/** Signing out of COROS ends both halves of the sign-in. */
+export async function releaseCorosMcp(): Promise<void> {
+  deleteSettings([OWNER_SETTING, SKIPPED_SETTING]);
+  await disconnectMcpServer(COROS);
+}
+
+/** The athlete does not want the server now; see SKIPPED_SETTING. */
+export function skipCorosMcpAfterSignIn(): void {
+  const { userId } = readCorosAccount();
+  if (userId) setSetting(SKIPPED_SETTING, userId);
+}
+
+/**
+ * The second half of signing in to COROS: opens COROS's authorization page for
+ * the built-in MCP server, filled in with the login that just went through.
+ * True only when this connected it. A server the athlete turned off or skipped,
+ * or one already authorized (even if it does not answer now), opens nothing, and
+ * closing the page is a way to skip it, not a failure.
+ */
+export async function connectCorosMcpAfterSignIn(
+  parentWindow: BrowserWindow | null
+): Promise<boolean> {
+  // Taken first, so that no way out of here leaves the password held.
+  const signIn = takeCorosSignIn();
+  // Reconnecting a saved account promises that no password is needed, and only
+  // its digest is kept: a page asking for one is not opened then.
+  if (!signIn) return false;
+  const server = getMcpServer(COROS);
+  if (!server?.enabled || server.authType !== "oauth") return false;
+  const skippedBy = getSetting(SKIPPED_SETTING);
+  if (skippedBy && skippedBy === readCorosAccount().userId) return false;
+  // The silent try is what finds out that stored tokens are no longer accepted.
+  if (await ensureMcpServerConnected(COROS)) return false;
+  if (getMcpServerStatus(COROS)?.authenticated) return false;
+  try {
+    await connectMcpServerWithCorosAccount(COROS, true, parentWindow, signIn);
+    return true;
+  } catch (error) {
+    const key = screenKeyOf(error)?.key;
+    if (key === "main.mcp.windowClosed") skipCorosMcpAfterSignIn();
+    else if (key !== "main.mcp.cancelled") throw error;
+    return false;
+  }
 }
 
 function readCorosAccount(): CorosMcpAccount {
@@ -120,7 +202,10 @@ export function getCorosMcpStatus(): CorosMcpStatus {
   return {
     connected: status?.connected ?? false,
     authorized: status?.authenticated ?? false,
-    tools: getMcpServerCachedTools(COROS)
+    tools: getMcpServerCachedTools(COROS),
+    asksAfterSignIn: Boolean(
+      status?.enabled && !status.authenticated && !getSetting(SKIPPED_SETTING)
+    )
   };
 }
 

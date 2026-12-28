@@ -122,6 +122,7 @@ const main: ScreenMessages = {
   "main.mcp.authNotStarted": "เริ่มขอสิทธิ์ {name} ไม่ได้",
   "main.mcp.cancelled": "ยกเลิกการเชื่อมต่อ {name} แล้ว",
   "main.mcp.windowClosed": "ปิดหน้าต่างลงชื่อเข้าใช้ {name} ไปแล้ว",
+  "main.mcp.pageFailed": "หน้าลงชื่อเข้าใช้ {name} โหลดไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
   "main.hevy.keyRejected": "Hevy ปฏิเสธคีย์ API เชื่อมต่อ Hevy ใหม่ด้วยคีย์ API Pro ที่ยังใช้ได้",
   "main.hevy.invalidResponse": "Hevy ส่งคำตอบที่แอปนี้อ่านไม่ได้",
   "main.hevy.noIdentity": "Hevy ไม่ได้บอกว่าคีย์เป็นของบัญชีใด",

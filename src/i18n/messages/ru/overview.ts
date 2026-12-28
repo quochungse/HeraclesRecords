@@ -119,6 +119,7 @@ const overview: OverviewMessages = {
   "overview.signin.staySignedIn": "Не выходить",
   "overview.signin.staySignedInBody": "Хранит зашифрованный хеш пароля на этом компьютере, чтобы приложение снова входило, когда COROS завершит сеанс.",
   "overview.signin.sentOnly": "Передаётся только в COROS. Не синхронизируется и никуда не отправляется.",
+  "overview.signin.healthNext": "Затем откроется страница COROS, чтобы подключить данные о сне и здоровье.",
   "overview.signin.independent": "Независимое приложение, не связанное с COROS.",
   "overview.weekly.unreadable": "Не удалось загрузить недели из COROS.",
   "overview.physique.drawnFrom": "По росту {height} см и весу {weight} кг",

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, safeStorage, shell } from "electron";
+import { app, BrowserWindow, safeStorage, screen, shell } from "electron";
 import crypto from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -14,7 +14,7 @@ import type {
   OAuthTokens
 } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { deleteSettings, getSetting, setSetting } from "./database";
-import { corosSignInEmailScript, isCorosSignInPage } from "./corosMcpRegions";
+import { corosSignInScript, isCorosSignInPage } from "./corosMcpRegions";
 import {
   getMcpBearer,
   getMcpServer,
@@ -160,7 +160,26 @@ interface ProviderConfig {
   redirectPath: string;
   /** Account email filled in on COROS's sign-in page. */
   loginHint?: string;
+  /** Password filled in there with it, once, then dropped from here. */
+  loginPassword?: string;
 }
+
+// COROS's page is this tall down to its button, below its terms.
+const AUTH_WINDOW_HEIGHT = 900;
+/** How long a page may take to arrive before it is given up. */
+const AUTH_PAGE_TIMEOUT_MS = 30_000;
+
+/** As tall as the page asks for, within the screen below the app's own top edge. */
+function authWindowHeight(parent?: BrowserWindow | null): number {
+  if (!parent) return Math.min(AUTH_WINDOW_HEIGHT, screen.getPrimaryDisplay().workAreaSize.height);
+  const bounds = parent.getBounds();
+  const { workArea } = screen.getDisplayMatching(bounds);
+  const below = workArea.y + workArea.height - Math.max(bounds.y, workArea.y) - 40;
+  return Math.max(600, Math.min(AUTH_WINDOW_HEIGHT, below));
+}
+
+/** Chromium's code for a load another one replaced: a redirect, not a failure. */
+const ERR_ABORTED = -3;
 
 class McpOAuthProvider implements OAuthClientProvider {
   private verifier = "";
@@ -176,7 +195,9 @@ class McpOAuthProvider implements OAuthClientProvider {
   constructor(
     private readonly config: ProviderConfig,
     private readonly parentWindow?: BrowserWindow | null,
-    private readonly interactive = true
+    private readonly interactive = true,
+    /** Disconnected, or signed out, since this connection began. */
+    private readonly abandoned: () => boolean = () => false
   ) {}
 
   private get redirectUri(): string {
@@ -244,6 +265,9 @@ class McpOAuthProvider implements OAuthClientProvider {
 
   redirectToAuthorization(authorizationUrl: URL): void {
     if (!this.interactive) return;
+    if (this.abandoned()) {
+      throw new ScreenError("main.mcp.cancelled", { name: this.config.serverName });
+    }
     if (!isWebUrl(authorizationUrl.toString())) {
       throw new Error(
         `${this.config.serverName} returned an unsafe authorization URL.`
@@ -264,6 +288,8 @@ class McpOAuthProvider implements OAuthClientProvider {
   }
 
   async cleanup(): Promise<void> {
+    // The transport keeps this provider for as long as the server is connected.
+    this.config.loginPassword = undefined;
     this.finishCode({
       ok: false,
       error: new ScreenError("main.mcp.cancelled", { name: this.config.serverName })
@@ -306,7 +332,10 @@ class McpOAuthProvider implements OAuthClientProvider {
     if (this.authWindow && !this.authWindow.isDestroyed()) return;
     this.authWindow = new BrowserWindow({
       width: 520,
-      height: 760,
+      height: authWindowHeight(this.parentWindow),
+      // Shown with its page, which takes a second or two: an empty window over
+      // the app has nothing to say, and as a macOS sheet nothing to close it by.
+      show: false,
       title: `Connect ${this.config.serverName}`,
       parent: this.parentWindow ?? undefined,
       modal: Boolean(this.parentWindow),
@@ -316,7 +345,14 @@ class McpOAuthProvider implements OAuthClientProvider {
       autoHideMenuBar: true,
       webPreferences: { nodeIntegration: false, contextIsolation: true }
     });
+    const pageFailed = () =>
+      this.finishCode({
+        ok: false,
+        error: new ScreenError("main.mcp.pageFailed", { name: this.config.serverName })
+      });
+    const arrival = setTimeout(pageFailed, AUTH_PAGE_TIMEOUT_MS);
     this.authWindow.on("closed", () => {
+      clearTimeout(arrival);
       this.authWindow = undefined;
       if (this.closingWindow) return;
       this.finishCode({
@@ -331,24 +367,35 @@ class McpOAuthProvider implements OAuthClientProvider {
       return { action: "deny" };
     });
     this.authWindow.webContents.on("dom-ready", () => {
+      clearTimeout(arrival);
+      // Not a page that arrived after the connection was over.
+      if (this.settleCode) this.authWindow?.show();
       void this.injectCloseButton();
       void this.fillLoginHint();
     });
-    void this.authWindow.loadURL(authorizationUrl.toString());
+    this.authWindow.webContents.on(
+      "did-fail-load",
+      (_event, code, _description, _url, isMainFrame) => {
+        if (isMainFrame && code !== ERR_ABORTED) pageFailed();
+      }
+    );
+    this.authWindow.loadURL(authorizationUrl.toString()).catch(() => undefined);
   }
 
   private async fillLoginHint(): Promise<void> {
-    const { loginHint } = this.config;
+    const { loginHint, loginPassword } = this.config;
     const window = this.authWindow;
     if (!loginHint || !window || window.isDestroyed()) return;
     if (!isCorosSignInPage(window.webContents.getURL())) return;
+    // Once: a form COROS shows again is one it refused, for the athlete to correct.
+    this.config.loginPassword = undefined;
     try {
       await window.webContents.executeJavaScript(
-        corosSignInEmailScript(loginHint),
+        corosSignInScript(loginHint, loginPassword),
         true
       );
     } catch {
-      // The page may refuse the script; the email field stays editable.
+      // The page may refuse the script; the fields stay editable.
     }
   }
 
@@ -514,7 +561,7 @@ function runtime(id: string): ServerRuntime {
 
 function providerConfig(
   server: McpServerConfig,
-  loginHint?: string
+  login: McpLoginPrefill
 ): ProviderConfig {
   return {
     serverId: server.id,
@@ -523,7 +570,8 @@ function providerConfig(
     scope: server.scope ?? "openid offline_access",
     loopbackPort: loopbackPortFor(server.id),
     redirectPath: redirectPathFor(server.id),
-    loginHint
+    loginHint: login.loginHint,
+    loginPassword: login.loginPassword
   };
 }
 
@@ -646,7 +694,7 @@ async function connectOnce(
   parentWindow: BrowserWindow | null,
   interactive: boolean,
   generation: number,
-  loginHint?: string
+  login: McpLoginPrefill
 ): Promise<void> {
   const rt = runtime(server.id);
   if (rt.client) return;
@@ -665,9 +713,10 @@ async function connectOnce(
   let clearedStaleAuth = false;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const authProvider = new McpOAuthProvider(
-      providerConfig(server, loginHint),
+      providerConfig(server, login),
       parentWindow,
-      interactive
+      interactive,
+      () => rt.generation !== generation
     );
     const transport = buildTransport(server, authProvider);
     const mcpClient = new Client(
@@ -711,9 +760,13 @@ async function connectOnce(
   throw new ScreenError("main.mcp.authExpired", { name: server.name });
 }
 
-export interface McpConnectOptions {
-  /** Account email filled in on COROS's sign-in page. */
+/** What is filled in on COROS's sign-in page; no other server's page is touched. */
+export interface McpLoginPrefill {
   loginHint?: string;
+  loginPassword?: string;
+}
+
+export interface McpConnectOptions extends McpLoginPrefill {
   /** Endpoint to switch to while the server holds no authorization yet. */
   preferredUrl?: string;
 }
@@ -763,7 +816,7 @@ export async function connectMcpServer(
       parentWindow,
       interactive,
       generation,
-      options.loginHint
+      options
     )
       .then(() => {
         rt.silentRetryAfter = 0;

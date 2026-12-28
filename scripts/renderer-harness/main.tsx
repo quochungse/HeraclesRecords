@@ -801,6 +801,7 @@ const MOUNTS: Record<string, (options: Record<string, unknown>) => ReactElement>
           twoFactorEmail={(options.twoFactorEmail as string | undefined) ?? null}
           twoFactorCode=""
           busy={(options.busy as string | undefined) ?? null}
+          healthNext={options.healthNext as boolean | undefined}
           onEmailChange={spy("onEmailChange")}
           onPasswordChange={spy("onPasswordChange")}
           onRememberChange={spy("onRememberChange")}

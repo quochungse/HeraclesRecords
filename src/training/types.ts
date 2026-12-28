@@ -139,6 +139,8 @@ export interface TrainingHubViewProps {
   // Two-factor: non-null email means a verification code is being awaited.
   twoFactorEmail: string | null;
   twoFactorCode: string;
+  /** COROS's page for sleep and health data follows this sign-in. */
+  healthNext?: boolean;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onRememberChange: (value: boolean) => void;

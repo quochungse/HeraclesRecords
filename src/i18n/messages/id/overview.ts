@@ -115,6 +115,7 @@ const overview: OverviewMessages = {
   "overview.signin.staySignedIn": "Tetap masuk",
   "overview.signin.staySignedInBody": "Menyimpan hash kata sandi terenkripsi di komputer ini, agar aplikasi bisa masuk kembali saat COROS mengakhiri sesi.",
   "overview.signin.sentOnly": "Hanya dikirim ke COROS. Tidak pernah disinkronkan atau dibagikan.",
+  "overview.signin.healthNext": "Berikutnya, halaman COROS terbuka untuk menghubungkan data tidur dan kesehatan Anda.",
   "overview.signin.independent": "Aplikasi independen, bukan buatan COROS.",
   "overview.weekly.unreadable": "Data mingguan Anda tidak dapat dibaca dari COROS.",
   "overview.physique.drawnFrom": "Berdasarkan {height} cm dan {weight} kg",

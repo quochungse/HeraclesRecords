@@ -115,6 +115,7 @@ const overview: OverviewMessages = {
   "overview.signin.staySignedIn": "保持登录",
   "overview.signin.staySignedInBody": "在本机保存加密的密码摘要，COROS 结束会话时应用会自动重新登录。",
   "overview.signin.sentOnly": "仅发送给 COROS，不会同步或共享。",
+  "overview.signin.healthNext": "接下来会打开一个 COROS 页面，用于连接你的睡眠和健康数据。",
   "overview.signin.independent": "独立应用，并非 COROS 出品。",
   "overview.weekly.unreadable": "无法从 COROS 读取每周数据。",
   "overview.physique.drawnFrom": "按 {height} cm、{weight} kg 绘制",

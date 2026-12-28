@@ -115,6 +115,7 @@ const overview: OverviewMessages = {
   "overview.signin.staySignedIn": "로그인 유지",
   "overview.signin.staySignedInBody": "암호화된 비밀번호 다이제스트를 이 컴퓨터에 저장해, COROS가 세션을 끝내도 앱이 다시 로그인합니다.",
   "overview.signin.sentOnly": "COROS로만 전송됩니다. 동기화되거나 공유되지 않습니다.",
+  "overview.signin.healthNext": "이어서 수면 및 건강 데이터를 연결하는 COROS 페이지가 열립니다.",
   "overview.signin.independent": "COROS가 만들지 않은 독립 앱입니다.",
   "overview.weekly.unreadable": "COROS에서 주간 데이터를 읽지 못했습니다.",
   "overview.physique.drawnFrom": "{height} cm, {weight} kg 기준으로 그림",

@@ -812,6 +812,8 @@ const api = {
     ipcRenderer.invoke("mcp:removeServer", id),
   connectMcpServer: (id: string): Promise<McpServerStatus> =>
     ipcRenderer.invoke("mcp:connect", id),
+  connectCorosMcpAfterSignIn: (): Promise<boolean> =>
+    ipcRenderer.invoke("mcp:connectAfterSignIn"),
   getCorosMcpAccount: (): Promise<CorosMcpAccount> =>
     ipcRenderer.invoke("mcp:corosAccount"),
   getDiagnostics: (): Promise<DiagnosticsSnapshot> =>

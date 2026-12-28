@@ -34,6 +34,7 @@ export function TrainingOverview({
   snapshotStatus = "ready",
   activitiesStatus = "ready",
   busy,
+  healthNext,
   sleepConnecting,
   onOpenSleepDetails,
   onEmailChange,
@@ -89,6 +90,7 @@ export function TrainingOverview({
           twoFactorEmail={twoFactorEmail}
           twoFactorCode={twoFactorCode}
           busy={busy}
+          healthNext={healthNext}
           onEmailChange={onEmailChange}
           onPasswordChange={onPasswordChange}
           onRememberChange={onRememberChange}

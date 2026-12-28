@@ -2815,6 +2815,8 @@ export interface CorosMcpAccount {
   email?: string;
   /** The session's region, which picks the built-in server's endpoint. */
   region?: CorosMcpRegion;
+  /** The account signed in, which the authorization must belong to. */
+  userId?: string;
 }
 
 export interface CorosMcpStatus {
@@ -2824,6 +2826,8 @@ export interface CorosMcpStatus {
   authorized: boolean;
   /** Tools discovered from the server. */
   tools: CorosMcpTool[];
+  /** Signing in to COROS goes on to COROS's page for this server. */
+  asksAfterSignIn?: boolean;
 }
 
 // ----- Configurable MCP server registry -----

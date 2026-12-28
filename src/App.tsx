@@ -52,6 +52,7 @@ import { startLocalStoragePublisher } from "./settings/localStoragePublisher";
 import { showToast } from "./toast";
 import { Toaster, useToaster } from "./components/Toaster";
 import { MacWidgetPublisher } from "./widget/MacWidgetPublisher";
+import { remoteErrorMessage } from "./chat/remoteError";
 import { isMcpFailure } from "./mcp/mcpNotice";
 import {
   UpdateAvailablePrompt,
@@ -485,6 +486,10 @@ export default function App() {
   }, []);
   const [calendarRefreshToken, setCalendarRefreshToken] = useState(0);
   const mcpAutoConnectAttemptedRef = useRef(false);
+  // COROS's page for its MCP server follows the next sign-in, which the form says.
+  const [corosHealthNext, setCorosHealthNext] = useState(false);
+  // Counts the times it connected: a health screen opened meanwhile reads again.
+  const [corosHealthConnections, setCorosHealthConnections] = useState(0);
   const trainingCoreLoadSequenceRef = useRef(0);
   const trainingWellnessLoadSequenceRef = useRef(0);
   // Read by the core load when it starts, which is not a reason to start it.
@@ -1250,6 +1255,21 @@ export default function App() {
     reportTrainingHubError,
   ]);
 
+  const corosSignedOut = trainingHubStatus?.authenticated === false;
+  useEffect(() => {
+    if (!api || !corosSignedOut) return;
+    let cancelled = false;
+    void api.getCorosMcpStatus().then(
+      (status) => {
+        if (!cancelled) setCorosHealthNext(Boolean(status.asksAfterSignIn));
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [api, corosSignedOut]);
+
   const handleTrainingHubActivityDetail = useCallback(
     async (activity: TrainingHubActivity) => {
       if (!api) {
@@ -1536,7 +1556,25 @@ export default function App() {
     setTrainingHub2faCode("");
     setMessage(successMessage);
     void loadTrainingHubWellnessData();
+    void connectCorosMcpAfterSignIn();
     await loadTrainingHubData();
+  }
+
+  // Not awaited by the sign-in: COROS's page stays open until the athlete
+  // answers it, and the Training Hub data loads behind it.
+  async function connectCorosMcpAfterSignIn() {
+    if (!api) {
+      return;
+    }
+
+    try {
+      if (await api.connectCorosMcpAfterSignIn()) {
+        setCorosHealthConnections((count) => count + 1);
+        await loadTrainingHubWellnessData();
+      }
+    } catch (caught) {
+      setError(toErrorMessage(caught));
+    }
   }
 
   async function handleTrainingHubLogin(event: FormEvent<HTMLFormElement>) {
@@ -2129,6 +2167,7 @@ export default function App() {
                         remember={trainingHubRemember}
                         twoFactorEmail={trainingHub2faEmail}
                         twoFactorCode={trainingHub2faCode}
+                        healthNext={corosHealthNext}
                         onTwoFactorCodeChange={setTrainingHub2faCode}
                         onVerifyTwoFactor={handleTrainingHubVerify2fa}
                         onResendTwoFactor={handleTrainingHubResend2fa}
@@ -2377,6 +2416,7 @@ export default function App() {
             {activeView === "sleep" ? (
               <Suspense fallback={<DeferredSurfaceFallback label={t("nav.sleep")} />}>
                 <LazySleepDetailsView
+                  key={corosHealthConnections}
                   api={api}
                   connected={healthScreensConnected}
                   trendPoints={trainingHubSnapshot?.trendPoints ?? []}
@@ -2390,6 +2430,7 @@ export default function App() {
             {activeView === "stress" ? (
               <Suspense fallback={<DeferredSurfaceFallback label={t("nav.stress")} />}>
                 <LazyStressLevelView
+                  key={corosHealthConnections}
                   api={api}
                   connected={healthScreensConnected}
                   activities={trainingHubActivities}
@@ -2400,6 +2441,7 @@ export default function App() {
             {activeView === "heartRate" ? (
               <Suspense fallback={<DeferredSurfaceFallback label={t("nav.heartRate")} />}>
                 <LazyHeartRateView
+                  key={corosHealthConnections}
                   api={api}
                   connected={healthScreensConnected}
                   activities={trainingHubActivities}
@@ -2482,6 +2524,7 @@ export default function App() {
             ) : null}
             {activeView === "settings" ? (
               <SettingsView
+                corosHealthConnections={corosHealthConnections}
                 api={api}
                 updateSnapshot={effectiveUpdateSnapshot}
                 updateBusy={busy === "update-check"}
@@ -2732,5 +2775,5 @@ function updateErrorText(snapshot: AppUpdateSnapshot, fallback: string): string 
 }
 
 function toErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return remoteErrorMessage(error, String(error));
 }

@@ -67,6 +67,19 @@ Nights from the COROS MCP server (`electron/sleepDataService.ts`, `sleepHistoryS
   `corosMcpRegions.ts`): the remembered email is filled in on COROS's page and the built-in
   server moves to the account's regional endpoint while it holds no tokens; once authorised it
   stays put. `test:coros-mcp-account`, `test:coros-mcp-regions`.
+- **A login with a typed password goes straight on to that page** (`mcp:connectAfterSignIn`,
+  `connectCorosMcpAfterSignIn`) unless the server is authorized, turned off or was skipped
+  (`corosMcp.signInSkipped`: closing the page or disconnecting the server, until sign-out);
+  `asksAfterSignIn` is what the sign-in form's note reads. The password
+  just typed is filled in too: held in memory by `corosSignInHandoff.ts` across the 2FA code,
+  taken once, never written or logged, and filled only on
+  `isCorosSignInPage`, once. Reconnecting a saved account opens no page: only a digest is
+  kept, and the screen says no password is needed. Never tick COROS's terms or press its
+  button for the athlete.
+- **The authorization is one COROS account's** (`corosMcp.account`): `matchCorosMcpToAccount`
+  runs at start-up and after every sign-in, before anything reads health data, and drops
+  another account's authorization with what was cached from it. Signing out of COROS drops
+  both (`releaseCorosMcp`).
 - The tool list is read on connect and again only when a caller's tool is missing
   (`corosMcpToolsHaving`) — a `tools/list` is ~185 KB.
 - `connected` means the client is open, not that the server answered; a payload served from

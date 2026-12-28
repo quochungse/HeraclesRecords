@@ -160,6 +160,7 @@ export const SCREEN_TEXT_EN = {
   "main.mcp.authNotStarted": "{name} authorization did not start.",
   "main.mcp.cancelled": "Connecting {name} was cancelled.",
   "main.mcp.windowClosed": "The {name} sign-in window was closed.",
+  "main.mcp.pageFailed": "{name}'s sign-in page did not load. Check your connection and try again.",
   // Hevy
   "main.hevy.keyRejected": "Hevy rejected the API key. Reconnect Hevy with a current Pro API key.",
   "main.hevy.invalidResponse": "Hevy sent an answer this app can't read.",

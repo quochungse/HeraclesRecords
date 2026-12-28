@@ -115,6 +115,7 @@ const overview: OverviewMessages = {
   "overview.signin.staySignedIn": "Giữ đăng nhập",
   "overview.signin.staySignedInBody": "Lưu bản băm mật khẩu đã mã hoá trên máy này để ứng dụng tự đăng nhập lại khi COROS kết thúc phiên.",
   "overview.signin.sentOnly": "Chỉ gửi tới COROS. Không đồng bộ, không chia sẻ.",
+  "overview.signin.healthNext": "Tiếp theo, một trang của COROS sẽ mở để kết nối dữ liệu giấc ngủ và sức khoẻ.",
   "overview.signin.independent": "Ứng dụng độc lập, không phải của COROS.",
   "overview.weekly.unreadable": "Không đọc được dữ liệu các tuần từ COROS.",
   "overview.physique.drawnFrom": "Dựng theo {height} cm và {weight} kg",

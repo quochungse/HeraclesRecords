@@ -122,6 +122,7 @@ const main: ScreenMessages = {
   "main.mcp.authNotStarted": "{name} 인증이 시작되지 않았습니다.",
   "main.mcp.cancelled": "{name} 연결을 취소했습니다.",
   "main.mcp.windowClosed": "{name} 로그인 창이 닫혔습니다.",
+  "main.mcp.pageFailed": "{name} 로그인 페이지를 불러오지 못했습니다. 연결을 확인한 후 다시 시도하세요.",
   "main.hevy.keyRejected": "Hevy가 API 키를 거부했습니다. 유효한 Pro API 키로 Hevy에 다시 연결하세요.",
   "main.hevy.invalidResponse": "Hevy가 이 앱에서 읽을 수 없는 응답을 보냈습니다.",
   "main.hevy.noIdentity": "Hevy가 이 키의 계정을 알려 주지 않았습니다.",
