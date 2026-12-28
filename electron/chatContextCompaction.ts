@@ -468,9 +468,11 @@ export function scheduleRefsNote(refs: readonly ScheduleRef[]): string {
     ].filter(Boolean);
     return `the session ${ref.label}${ids.length ? ` (${ids.join(", ")})` : ""}`;
   });
+  const several = refs.filter((ref) => ref.activityId).length > 1;
   return (
     `[The athlete is asking about ${lines.join("; and ")}. ` +
-    "Read what you need with list_scheduled_workouts, get_training_plan or get_activity_detail.]"
+    "Read what you need with list_scheduled_workouts, get_training_plan or get_activity_detail" +
+    `${several ? ", whose compare_with sets one run against others in one read" : ""}.]`
   );
 }
 

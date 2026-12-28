@@ -19,6 +19,9 @@ const {
   parseActivityLengthFilter,
   formatActivityWindowForChat,
   activitySportFamily,
+  formatRunComparisonForChat,
+  parseComparedIds,
+  repeatInWords,
   DEFAULT_ACTIVITY_DETAIL_SECTIONS
 } = await import(`${distUrl("chatActivityTools.js")}?cacheBust=${Date.now()}`);
 const {
@@ -1471,4 +1474,87 @@ assert.equal(activitySportFamily(701, "Indoor Rowing"), "other");
   assert.match(detailText, /Heracles Training Load: 203 \(cardio 65 from COROS, muscular 138\)/);
   assert.doesNotMatch(formatActivityDetailForChat(strengthDetail, false, "metric"), /Heracles/);
 }
+
+// --- compare_with: a run set against another ---------------------------------
+{
+  const lapsOf = ({ reps, meters = 1000, pace = 240, hr = 170 }) => {
+    const laps = [];
+    const lap = (phase, distance, duration, avgHr) =>
+      laps.push({ index: laps.length + 1, phase, distance, duration, avgHr });
+    lap("warmup", 1500, 600, 130);
+    for (let at = 0; at < reps; at += 1) {
+      // A second either side, as reps are run: their distance is what holds.
+      lap("work", meters, ((pace + (at % 2 ? -1 : 1)) * meters) / 1000, hr);
+      if (at < reps - 1) lap("recovery", 300, 120, 140);
+    }
+    lap("cooldown", 1500, 600, 135);
+    return laps;
+  };
+  const zones = (floors, seconds) =>
+    seconds.map((value, index) => ({ index, seconds: value, ...(index > 0 ? { low: floors[index - 1] } : {}) }));
+  const run = (id, { laps = [], sportType = 100, ...detail } = {}) => ({
+    activity: { activityId: id, sportType },
+    detail: {
+      activityId: id,
+      name: id,
+      sportType,
+      startTime: at(9, 4, 18),
+      distance: 12_000,
+      duration: 3_600,
+      avgHr: 150,
+      laps,
+      hrZones: [],
+      ...detail
+    }
+  });
+  const a = run("a", { laps: lapsOf({ reps: 6, pace: 235, hr: 168 }), hrZones: zones([120, 150], [60, 600, 900]) });
+  const b = run("b", {
+    laps: lapsOf({ reps: 5, pace: 242, hr: 172 }),
+    distance: 11_800,
+    avgHr: 155,
+    hrZones: zones([120, 150], [0, 700, 800])
+  });
+
+  const paired = formatRunComparisonForChat(a, b);
+  assert.match(paired, /^Compared with \d{4}-09-04 18:00 \(\w{3}\) "b" \(id b\)\. This run \| that run \| this minus that:\n/);
+  assert.match(paired, /\nDistance: 12\.0 km \| 11\.8 km \| \+0\.2 km\n/);
+  assert.match(paired, /\nAvg HR: 150 bpm \| 155 bpm \| -5 bpm\n/);
+  assert.match(paired, /\nReps in order, 6 × 1000 m \| 5 × 1000 m:\n1: 3:56 at 3:56\/km 168 bpm \| 4:03 at 4:03\/km 172 bpm\n/);
+  assert.match(paired, /\n6: 3:54 at 3:54\/km 168 bpm \| —\n/, "a rep with no partner is stated");
+  assert.match(paired, /\nMean pace of the first 5: 3:55\/km \| 4:02\/km \| -7 s\/km\n/);
+  assert.match(paired, /\nMean HR of the first 5: 168 bpm \| 172 bpm \| -4 bpm\n/);
+  assert.match(paired, /\nHR zone time:\nZ1 <120 bpm: 1:00 \| 0:00\nZ2 ≥120 bpm: 10:00 \| 11:40\nZ3 ≥150 bpm: 15:00 \| 13:20$/);
+  assert.match(formatRunComparisonForChat(a, b, "imperial"), /Mean pace of the first 5: 6:19\/mi \| 6:30\/mi \| -11 s\/mi/);
+
+  // Reps are always set side by side with their own time: what they are worth is Coach's to say.
+  const sizes = formatRunComparisonForChat(a, run("short", { laps: lapsOf({ reps: 10, meters: 400, pace: 220 }) }));
+  assert.match(sizes, /\nReps in order, 6 × 1000 m \| 10 × 400 m:\n1: 3:56 at 3:56\/km 168 bpm \| 1:28 at 3:41\/km 170 bpm\n/);
+  assert.match(sizes, /\n10: — \| 1:28 at 3:39\/km 170 bpm\nMean pace of the first 6: 3:55\/km \| 3:40\/km \| \+15 s\/km\n/);
+  const strides = run("strides", { laps: lapsOf({ reps: 6, meters: 60, pace: 200 }) });
+  assert.match(formatRunComparisonForChat(strides, strides), /\nReps in order, 6 × 0:12 \| 6 × 0:12:\n1: 0:12 at 3:21\/km/);
+  assert.match(formatRunComparisonForChat(run("easy"), a), /\nReps in order, none \| 6 × 1000 m:\n1: — \| 3:56 at 3:56\/km/);
+  assert.doesNotMatch(formatRunComparisonForChat(run("easy"), run("easy2")), /Reps/);
+  const trail = (id, elevationGain) => run(id, { sportType: 102, elevationGain, laps: lapsOf({ reps: 6 }) });
+  const hills = formatRunComparisonForChat(trail("t1", 600), trail("t2", 200));
+  assert.match(hills, /\nAvg pace: 5:00\/km \| 5:00\/km \| 0 s\/km\n/);
+  assert.match(hills, /\nReps in order, 6 × 1000 m \| 6 × 1000 m:\n/, "on a trail too");
+  for (const text of [sizes, hills]) assert.doesNotMatch(text, /not compar|Note:/i);
+
+  const warm = run("warm", { weather: { temperatureC: 31 } });
+  assert.match(
+    formatRunComparisonForChat(warm, run("cool", { weather: { temperatureC: 22 } })),
+    /Temperature: 31 °C \| 22 °C \| \+9 °C$/
+  );
+
+  assert.deepEqual(parseComparedIds(["b", " b ", "a", null, "c"], "a"), ["b", "c"], "each once, never itself");
+  assert.deepEqual(parseComparedIds("b, c", "a"), ["b", "c"]);
+  assert.deepEqual(parseComparedIds(undefined, "a"), []);
+  const timed = [1, 2, 3, 4, 5].map((step) => ({ seconds: 180, meters: 700 + step * 20 }));
+  assert.equal(repeatInWords(timed), "5 × 3:00");
+
+  // The whole point: one call says less than two detail reads, and more.
+  const read = (one) => formatActivityDetailForChat(one.detail, false).length;
+  assert.ok(paired.length < read(b), "a comparison is shorter than reading the other run");
+}
+
 console.log("test-chat-activity-tools: ok");

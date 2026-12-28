@@ -1753,8 +1753,61 @@ const analysedIds = (world) =>
   assert.equal(formatSimilarSessions([]), undefined, "none like it adds no line");
   assert.match(
     formatSimilarSessions([{ ...row("r7", 1, 10_500), heracles_load: 120 }]),
-    /last 42 days, oldest first:\n- \d{4}-\d{2}-\d{2} "r7" \(id r7\): 10\.50 km, 50 min, avg HR 150, load 90, Heracles load 120\.$/
+    /last 42 days, oldest first:\n- \d{4}-\d{2}-\d{2} "r7" \(id r7\): 10\.50 km, 50 min, avg HR 150, load 90, Heracles load 120\.\nTo set this run against one of them, pass its id as compare_with/
   );
+
+  // A repeat run is set beside runs on the same rep, whatever their length.
+  {
+    const set = (count, meters) => Array.from({ length: count }, (_, at) => ({ seconds: meters * 0.24 + at, meters }));
+    const strides = Array.from({ length: 6 }, () => ({ seconds: 20, meters: 100 }));
+    const reps = new Map([
+      ["run", set(6, 1_000)],
+      ["same", set(6, 1_000)],
+      ["fewer", set(5, 1_000)],
+      ["track", set(6, 1_000)],
+      ["short", set(10, 400)],
+      ["trail", set(6, 1_000)],
+      ["easy", []],
+      ["strides", strides]
+    ]);
+    const candidates = [
+      row("same", 28, 14_000),
+      row("track", 21, 9_000, { sport_type: 103 }),
+      row("fewer", 14, 10_000),
+      row("short", 10, 10_000),
+      row("trail", 9, 10_000, { sport_type: 102 }),
+      row("strides", 6, 10_000),
+      row("easy", 5, 10_000)
+    ];
+    const pick = (activity, from = candidates, repsOf = (id) => reps.get(id)) =>
+      similarSessions(activity, from, repsOf).map((similar) => similar.activity_id);
+    assert.deepEqual(pick(run), ["same", "track", "fewer"], "the same rep, on the track too, and no trail or easy run");
+    const many = [1, 2, 3, 4, 5].map((before) => row(`five${before}`, before, 10_000));
+    assert.deepEqual(
+      pick(run, [candidates[0], ...many], (id) => (id.startsWith("five") ? set(5, 1_000) : reps.get(id))),
+      ["same", "five4", "five3", "five2", "five1"],
+      "the same count is kept ahead of newer runs on another, and the list stays oldest first"
+    );
+    assert.deepEqual(
+      pick({ ...run, activity_id: "easy" }, [...candidates.slice(0, 6), row("plain", 2, 10_000)]),
+      ["strides", "plain"],
+      "a steady run leaves the repeat sessions out; strides are still a steady run"
+    );
+    assert.deepEqual(
+      pick({ ...run, activity_id: "easy" }, [candidates[3]]),
+      ["short"],
+      "unless there is nothing else"
+    );
+    assert.deepEqual(
+      pick(run, [candidates[3], candidates[6]]),
+      ["short", "easy"],
+      "no run on the same rep: by length, as before"
+    );
+    const text = formatSimilarSessions(similarSessions(run, candidates, (id) => reps.get(id)));
+    assert.match(text, /^Earlier runs on the same rep as this one, last 42 days, oldest first:\n/);
+    assert.match(text, /"fewer" \(id fewer\): 5 × 1000 m, 10\.00 km/);
+    assert.doesNotMatch(formatSimilarSessions([row("g", 1, null, { sport_type: 402 })]), /compare_with/, "runs only");
+  }
 
   assert.equal(formatScheduledForActivity(run, []), "Nothing was on the calendar that day.");
   assert.equal(

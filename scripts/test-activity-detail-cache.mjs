@@ -555,6 +555,36 @@ await service.getTrainingHubActivityDetail(
 );
 assert.equal(fetches, 0, "nor does a ride on the trainer");
 
+// Coach's compare_with reads the other runs off the same path, and one it
+// cannot set beside the first says so without taking the answer down.
+{
+  const { handleChatActivityTool } = await import(distUrl("chatActivityTools.js"));
+  const earlier = { ...run, activityId: "run-indoor-2", name: "Treadmill 7 km", sportType: 101 };
+  database.upsertTrainingActivities([earlier]);
+  cache.writeCachedActivityDetail(
+    earlier.activityId,
+    cache.activityDetailFingerprint(earlier),
+    { summary: { totalTime: 336000, distance: 700000 }, frequencyList: drifting }
+  );
+  const ask = (compare_with, activity_id = indoor.activityId) =>
+    handleChatActivityTool("get_activity_detail", { activity_id, chart: false, sections: ["zones"], compare_with });
+
+  const both = await ask([earlier.activityId]);
+  assert.match(both, /^Activity detail\n/, "the activity's own detail comes first");
+  assert.match(both, /\n\nCompared with [^\n]*\(id run-indoor-2\)\. This run \| that run \| this minus that:\n/);
+  assert.match(both, /\nDistance: 8\.00 km \| 7\.00 km \| \+1\.00 km\n/);
+  assert.equal(fetches, 0, "two runs on disk are compared without asking COROS");
+  assert.doesNotMatch(await ask(null), /[Cc]ompared/, "a model that fills the field with null asked for nothing");
+
+  const mixed = await ask([indoorRide.activityId, "gone", earlier.activityId, "fourth"]);
+  assert.match(mixed, /\nNot compared with ride-indoor: it is not a run\.\n/);
+  assert.match(mixed, /\nNot compared with gone: /);
+  assert.match(mixed, /\nCompared with [^\n]*\(id run-indoor-2\)/, "the rest are still compared");
+  assert.match(mixed, /\nOnly the first 3 were compared; not read: fourth\.$/);
+  assert.match(await ask([earlier.activityId], indoorRide.activityId), /\n\nNot compared: compare_with sets runs against runs/);
+  fetches = 0;
+}
+
 // An outdoor run whose payload happens to carry no GPS still asks, once.
 const noGps = {
   ...run,

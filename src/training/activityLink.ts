@@ -1,7 +1,6 @@
-import type {
-  TrainingHubActivityLap,
-  TrainingHubActivitySeriesPoint
-} from "../../electron/types";
+import type { TrainingHubActivitySeriesPoint } from "../../electron/types";
+import { heartRateBandSeconds } from "../../electron/activityMetrics";
+import { lapSpans, type LapSpan } from "../../electron/lapSpans";
 
 /*
  * What a session's chart, route map and lap table share: one cursor (a moment)
@@ -18,10 +17,7 @@ export interface LinkSpan {
   to: number;
 }
 
-/** A lap as a stretch; `index` is COROS's own, counted from one. */
-export interface LapSpan extends LinkSpan {
-  index: number;
-}
+export { lapSpans, type LapSpan };
 
 /** Who moved the cursor: the one who did draws nothing for it, it has its own. */
 export type CursorSource = "chart" | "map";
@@ -130,27 +126,6 @@ export function createActivityLink(): ActivityLink {
       }
     }
   };
-}
-
-/**
- * Laps as stretches of the clock.
- *
- * COROS states a lap's own duration, never a running total, so the bounds are
- * accumulated here. A lap missing its duration would shift every bound after
- * it, so an incomplete lap ends the sequence instead.
- */
-export function lapSpans(laps: readonly TrainingHubActivityLap[]): LapSpan[] {
-  const spans: LapSpan[] = [];
-  let at = 0;
-  for (const lap of laps) {
-    const span = lap.duration;
-    if (span === undefined || !Number.isFinite(span) || span <= 0) {
-      break;
-    }
-    spans.push({ index: lap.index, from: at, to: at + span });
-    at += span;
-  }
-  return spans;
 }
 
 /** The lap a moment falls in; the last one takes its own end. */
@@ -312,9 +287,6 @@ export function stretchGain(points: readonly StretchPoint[]): number | undefined
   return anchor === undefined ? undefined : gain;
 }
 
-/** The longest a sample is taken to stand for: past it the watch was not recording. */
-const LONGEST_SAMPLE_SECONDS = 10;
-
 /**
  * A stretch's figures, off the recorded samples inside it — never off a
  * chart's downsampled rows, where a row is a bucket's mean: one holding ten
@@ -387,29 +359,7 @@ export function stretchFigures(
     }
   }
 
-  let zoneSeconds: number[] | undefined;
-  if (bands && bands.length > 1) {
-    zoneSeconds = bands.map(() => 0);
-    for (let index = 1; index < inside.length; index += 1) {
-      const point = inside[index]!;
-      const before = inside[index - 1]!;
-      if (
-        typeof point.hr !== "number" ||
-        typeof point.elapsed !== "number" ||
-        typeof before.elapsed !== "number"
-      ) {
-        continue;
-      }
-      const seconds = Math.min(LONGEST_SAMPLE_SECONDS, Math.max(0, point.elapsed - before.elapsed));
-      let band = 0;
-      for (let at = 1; at < bands.length; at += 1) {
-        if (point.hr >= bands[at]!) {
-          band = at;
-        }
-      }
-      zoneSeconds[band]! += seconds;
-    }
-  }
+  const zoneSeconds = bands && bands.length > 1 ? heartRateBandSeconds(inside, bands) : undefined;
 
   return {
     distance,

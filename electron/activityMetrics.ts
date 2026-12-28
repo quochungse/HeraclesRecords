@@ -261,6 +261,37 @@ export function withPausesRemoved(
   );
 }
 
+/** The longest a sample is taken to stand for: past it the watch was not recording. */
+const LONGEST_SAMPLE_SECONDS = 10;
+
+/**
+ * Seconds at each heart-rate band, off the samples. `bands` are the floors in
+ * bpm, easiest first; anything under the second falls in the first.
+ */
+export function heartRateBandSeconds(
+  series: readonly TrainingHubActivitySeriesPoint[],
+  bands: readonly number[]
+): number[] {
+  const seconds = bands.map(() => 0);
+  for (let index = 1; index < series.length; index += 1) {
+    const point = series[index]!;
+    const before = series[index - 1]!;
+    if (
+      typeof point.hr !== "number" ||
+      typeof point.elapsed !== "number" ||
+      typeof before.elapsed !== "number"
+    ) {
+      continue;
+    }
+    let band = 0;
+    for (let at = 1; at < bands.length; at += 1) {
+      if (point.hr >= bands[at]!) band = at;
+    }
+    seconds[band]! += Math.min(LONGEST_SAMPLE_SECONDS, Math.max(0, point.elapsed - before.elapsed));
+  }
+  return seconds;
+}
+
 /**
  * The six HR buckets as plain seconds, or nothing when COROS scored none.
  *

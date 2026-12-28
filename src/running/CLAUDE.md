@@ -68,7 +68,8 @@ Swain's share of HR reserve. Road and track runs only (100, 103).
   (`performanceRollingMedian`). `npm run test:run-performance`.
 
 **Two runs side by side** (`RunCompareView`, opened by Compare on a run's page; the arithmetic
-is `runCompareModel.ts`, node-free). `a` is the run that was open, `b` the one beside it, a
+is `electron/runCompare.ts`, shared with Mentor's `compare_with`; `runCompareModel.ts` words and
+places it for the screen, both node-free). `a` is the run that was open, `b` the one beside it, a
 difference is a − b. `test:run-compare`, and the end of `test:running-renderer`.
 - **Reps come from `sessionBouts` alone**, the reader the "Intervals 6 × 1000 m" label is made
   from: a page finding its own would disagree with the chip above it. None on a trail run,

@@ -4,7 +4,7 @@ import { plural, t } from "../i18n/core";
 import { useI18n } from "../i18n/useI18n";
 import { formatRepSize } from "../training/components/TrainingBenefitChip";
 import { formatPaceSecondsPerKm } from "../training/formatters";
-import { repeatFormat } from "../training/trainingBenefit";
+import { repeatFormat } from "../../electron/sessionIntensity";
 import { repAxis, repLines, type RepMeasure } from "./repLines";
 import {
   paceDifference,

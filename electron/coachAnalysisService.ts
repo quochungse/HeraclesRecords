@@ -53,6 +53,7 @@ import {
   updateCoachAnalysisRun
 } from "./coachAnalysisStore";
 import {
+  getStoredTrainingActivity,
   listCoachActivityRowsAfter,
   listCoachActivityRowsBetween,
   sumCoachAnalysisTokensSince
@@ -64,10 +65,18 @@ import type {
 import { dayKey, isoDay } from "./chatDayKeys";
 import { corosText, loadCorosLocale } from "./corosLocale";
 import { EXERCISE_SEARCH_MUSCLES, classifyWorkoutExerciseName } from "./exerciseCatalogSearch";
-import { getTrainingHubStatus, listScheduledWorkoutEntries, reconnectTrainingHub } from "./trainingHubService";
+import {
+  getTrainingHubActivityDetail,
+  getTrainingHubStatus,
+  listScheduledWorkoutEntries,
+  readActivityDetailSummaries,
+  reconnectTrainingHub
+} from "./trainingHubService";
 import { corosSportName } from "./corosSportTypes";
 import { heraclesLoadFor } from "./heraclesLoadService";
-import { coachHeraclesLoadValue, coachReadsHeracles } from "./chatActivityTools";
+import { coachHeraclesLoadValue, coachReadsHeracles, repeatInWords } from "./chatActivityTools";
+import { isRun, isTrailRun, sameRepSize } from "./runCompare";
+import { INTENSITY_SUMMARY_VERSION, repeatFormat, type RepLength } from "./sessionIntensity";
 import { runExclusively } from "./sync/automationLease";
 import { listPlanBriefs } from "./chatPlanBriefs";
 import { readScheduleChanges } from "./chatScheduleChanges";
@@ -818,7 +827,7 @@ function createDefaultDeps(): CoachAnalysisRunnerDeps {
     listSimilarSessions: async (activity) =>
       activity.start_time
         ? withPrecedingHeraclesLoads(
-            similarSessions(
+            await similarSessionsFromStore(
               activity,
               listCoachActivityRowsBetween(activity.start_time - SIMILAR_SESSION_DAYS * 86_400, activity.start_time)
             )
@@ -1507,42 +1516,124 @@ const SIMILAR_SESSION_LIMIT = 5;
 /** A session counts as similar within this share of the activity's length. */
 const SIMILAR_LENGTH_SHARE = 0.3;
 
+/** A session's reps as its summary holds them: none for a steady one, undefined where it was never read. */
+export type SessionRepsOf = (activityId: string) => readonly RepLength[] | undefined;
+
+/** What `similarSessions` found out about a row, for the focus line. */
+export interface SimilarSessionMarks {
+  /** "6 × 1000 m", for a repeat session. */
+  repeats?: string;
+  /** Chosen for its reps rather than its length. */
+  same_reps?: true;
+}
+
+function isRepeatSession(reps: readonly RepLength[] | undefined): reps is readonly RepLength[] {
+  return reps !== undefined && reps.length > 0 && repeatFormat(reps).kind === "intervals";
+}
+
 /**
- * The newest earlier sessions of the same sport and about the same length —
- * by distance where the activity has one, else by time — oldest first.
+ * The earlier sessions most like an activity, oldest first.
+ *
+ * A repeat run is set beside runs on the same rep, whatever their length, the
+ * same count first: that is what the compare page pairs, and by length alone
+ * 6 × 1000 m came with easy 10 km runs. Off the trail only, where a rep's pace
+ * is the runner's. Everything else, and a repeat run with none like it, goes by
+ * sport and length — distance where the activity has one, else time — and a
+ * steady run leaves the repeat sessions out while there is another.
  */
-export function similarSessions<Row extends CoachActivityRow>(activity: CoachActivityRow, rows: Row[]): Row[] {
+export function similarSessions<Row extends CoachActivityRow>(
+  activity: CoachActivityRow,
+  rows: Row[],
+  repsOf: SessionRepsOf = () => undefined
+): (Row & SimilarSessionMarks)[] {
+  const earlier = rows
+    .filter(
+      (row) =>
+        row.activity_id !== activity.activity_id &&
+        row.start_time !== null &&
+        (activity.start_time === null || row.start_time < activity.start_time)
+    )
+    .sort((left, right) => (left.start_time ?? 0) - (right.start_time ?? 0))
+    .map((row): Row & SimilarSessionMarks => {
+      const reps = isRun(row.sport_type) ? repsOf(row.activity_id) : undefined;
+      return isRepeatSession(reps) ? { ...row, repeats: repeatInWords(reps) } : row;
+    });
+
+  const paced = (row: CoachActivityRow) => isRun(row.sport_type) && !isTrailRun(row.sport_type);
+  const own = isRun(activity.sport_type) ? repsOf(activity.activity_id) : undefined;
+  if (paced(activity) && isRepeatSession(own)) {
+    const alike = earlier.filter((row) => paced(row) && row.repeats && sameRepSize(own, repsOf(row.activity_id)!));
+    if (alike.length > 0) {
+      const otherCount = (row: Row) => Number(repsOf(row.activity_id)!.length !== own.length);
+      const chosen = [...alike]
+        .reverse()
+        .sort((left, right) => otherCount(left) - otherCount(right))
+        .slice(0, SIMILAR_SESSION_LIMIT);
+      return alike.filter((row) => chosen.includes(row)).map((row) => ({ ...row, same_reps: true }));
+    }
+  }
+
   const length = (row: CoachActivityRow): number | null =>
     activity.distance ? row.distance : row.duration;
-  const own = length(activity);
-  if (!own) return [];
-  return rows
-    .filter((row) => {
-      const other = length(row);
-      return (
-        row.activity_id !== activity.activity_id &&
-        row.sport_type === activity.sport_type &&
-        row.start_time !== null &&
-        (activity.start_time === null || row.start_time < activity.start_time) &&
-        Boolean(other) &&
-        Math.abs((other ?? 0) - own) <= own * SIMILAR_LENGTH_SHARE
+  const ownLength = length(activity);
+  if (!ownLength) return [];
+  const alike = earlier.filter((row) => {
+    const other = length(row);
+    return (
+      row.sport_type === activity.sport_type &&
+      Boolean(other) &&
+      Math.abs((other ?? 0) - ownLength) <= ownLength * SIMILAR_LENGTH_SHARE
+    );
+  });
+  const steady = own && !isRepeatSession(own) ? alike.filter((row) => !row.repeats) : [];
+  return (steady.length > 0 ? steady : alike).slice(-SIMILAR_SESSION_LIMIT);
+}
+
+/**
+ * `similarSessions` on the reps the summaries hold. Only the activity's own
+ * detail is ever asked of COROS, when it has no summary yet: it is the run's
+ * first read anyway, which then finds it cached.
+ */
+export async function similarSessionsFromStore<Row extends CoachActivityRow>(
+  activity: CoachActivityRow,
+  rows: Row[]
+): Promise<(Row & SimilarSessionMarks)[]> {
+  if (!isRun(activity.sport_type)) return similarSessions(activity, rows);
+  const reps = new Map<string, readonly RepLength[]>();
+  const read = (ids: string[]) => {
+    for (const { activityId, intensity } of readActivityDetailSummaries(ids)) {
+      if (intensity?.version === INTENSITY_SUMMARY_VERSION) reps.set(activityId, intensity.reps ?? []);
+    }
+  };
+  try {
+    read([activity.activity_id, ...rows.filter((row) => isRun(row.sport_type)).map((row) => row.activity_id)]);
+    if (!reps.has(activity.activity_id)) {
+      await getTrainingHubActivityDetail(
+        activity.activity_id,
+        activity.sport_type,
+        getStoredTrainingActivity(activity.activity_id)
       );
-    })
-    .sort((left, right) => (left.start_time ?? 0) - (right.start_time ?? 0))
-    .slice(-SIMILAR_SESSION_LIMIT);
+      read([activity.activity_id]);
+    }
+  } catch {
+    // Without its reps a session is matched by length, as any other is.
+  }
+  return similarSessions(activity, rows, (id) => reps.get(id));
 }
 
 /**
  * Those sessions for the focus line. Handed over because "how it compares with
  * similar recent sessions" is the debrief's first question and no single read
- * answers it; each carries its id, so the run opens one only where it matters.
+ * answers it; each carries its id, so the run compares only where it matters.
  */
-export function formatSimilarSessions(rows: CoachPrecedingTraining[]): string | undefined {
+export function formatSimilarSessions(rows: (CoachPrecedingTraining & SimilarSessionMarks)[]): string | undefined {
   if (rows.length === 0) return undefined;
   return [
-    `Earlier sessions of the same sport and about the same length, last ${SIMILAR_SESSION_DAYS} days, oldest first:`,
+    `Earlier ${rows[0]!.same_reps ? "runs on the same rep as this one" : "sessions of the same sport and about the same length"}` +
+      `, last ${SIMILAR_SESSION_DAYS} days, oldest first:`,
     ...rows.map((row) => {
       const figures = [
+        row.repeats,
         row.distance ? `${(row.distance / 1000).toFixed(2)} km` : undefined,
         row.duration ? `${Math.round(row.duration / 60)} min` : undefined,
         row.avg_hr ? `avg HR ${row.avg_hr}` : undefined,
@@ -1551,7 +1642,10 @@ export function formatSimilarSessions(rows: CoachPrecedingTraining[]): string | 
       ].filter(Boolean);
       const name = asText(row.name);
       return `- ${isoDate(new Date((row.start_time ?? 0) * 1000))}${name ? ` "${name}"` : ""} (id ${row.activity_id}): ${figures.join(", ")}.`;
-    })
+    }),
+    ...(isRun(rows[0]!.sport_type)
+      ? ["To set this run against one of them, pass its id as compare_with when you read this activity."]
+      : [])
   ].join("\n");
 }
 

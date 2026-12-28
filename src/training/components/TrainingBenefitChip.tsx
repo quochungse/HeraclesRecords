@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import type { RepSize } from "../../../electron/sessionIntensity";
 import type { SessionIntensity } from "../../../electron/types";
 import { formatDecimal, t, type MessageKey } from "../../i18n/core";
 import { useI18n } from "../../i18n/useI18n";
@@ -8,7 +9,6 @@ import {
   TRAINING_BENEFITS,
   trainingBenefit,
   type BenefitZoneFamily,
-  type RepSize,
   type SessionFormat,
   type TrainingBenefit,
   type TrainingBenefitReading

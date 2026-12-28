@@ -319,6 +319,50 @@ export function sessionBouts(
   return bouts.length > 0 ? { bouts, source } : undefined;
 }
 
+/** Strides: a handful of short accelerations added to an easy run. */
+const STRIDE_MAX_SECONDS = 45;
+const STRIDES_MAX_WORK_SECONDS = 5 * 60;
+
+/** What a rep was set as: whichever of time and distance the reps hold to more closely. */
+export type RepSize = { unit: "seconds" | "meters"; value: number };
+
+export interface RepeatFormat {
+  kind: "intervals" | "strides";
+  count: number;
+  size: RepSize;
+}
+
+export type RepLength = Pick<SessionRep, "seconds" | "meters">;
+
+/** Coefficient of variation; Infinity where there is nothing to divide by. */
+function spread(values: readonly number[]): number {
+  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+  if (!(mean > 0)) return Infinity;
+  const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
+  return Math.sqrt(variance) / mean;
+}
+
+/** Strides are said in seconds whatever was set: GPS measures a 100 m stride as 40 to 80. */
+function repSize(reps: readonly RepLength[], strides: boolean): RepSize {
+  const seconds = reps.map((rep) => rep.seconds);
+  const meters = reps.map((rep) => rep.meters);
+  return !strides && spread(meters) < spread(seconds)
+    ? { unit: "meters", value: lowerMedian(meters) }
+    : { unit: "seconds", value: lowerMedian(seconds) };
+}
+
+/** What a repeat session was: how many reps of what size, or strides. */
+export function repeatFormat(reps: readonly RepLength[]): RepeatFormat {
+  const work = reps.reduce((sum, rep) => sum + rep.seconds, 0);
+  const strides =
+    lowerMedian(reps.map((rep) => rep.seconds)) < STRIDE_MAX_SECONDS && work < STRIDES_MAX_WORK_SECONDS;
+  return {
+    kind: strides ? "strides" : "intervals",
+    count: reps.length,
+    size: repSize(reps, strides)
+  };
+}
+
 /**
  * The reps of a session, if it is a repeat session, each banded by heart rate
  * (its lap's average) and — on a paced run off the trail — by its own pace. A

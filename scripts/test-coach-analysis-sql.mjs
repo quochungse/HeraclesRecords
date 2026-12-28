@@ -612,6 +612,58 @@ corruptAnalysis(corruptAnalysisId, {});
   assert.equal("cacheReadTokens" in free, false);
 }
 
+// --- a debrief's similar runs are chosen on the reps the summaries hold ------
+{
+  const { similarSessionsFromStore } = await import(distUrl("coachAnalysisService.js"));
+  const { activityDetailFingerprint } = await import(distUrl("activityDetailCache.js"));
+  const { ACTIVITY_SUMMARY_VERSION } = await import(distUrl("activityMetrics.js"));
+  const { INTENSITY_SUMMARY_VERSION } = await import(distUrl("sessionIntensity.js"));
+  const start = 1_790_000_000;
+  const reps = (count, meters) =>
+    Array.from({ length: count }, (_, at) => ({ seconds: Math.round(meters * 0.24) + at, meters }));
+  const session = (activityId, daysBefore, distance) => ({
+    activityId,
+    name: activityId,
+    sportType: 100,
+    startTime: start - daysBefore * 86_400,
+    duration: 3_000,
+    distance
+  });
+  const summary = (activityId, own, extra = {}) => ({
+    activityId,
+    fingerprint: activityDetailFingerprint(database.getStoredTrainingActivity(activityId)),
+    summaryVersion: ACTIVITY_SUMMARY_VERSION,
+    intensityVersion: INTENSITY_SUMMARY_VERSION,
+    intensity: {
+      version: INTENSITY_SUMMARY_VERSION,
+      seconds: 3_000,
+      hr: [0, 0, 0, 0, 0, 0],
+      ...(own.length > 0 ? { reps: own, repSource: "workout" } : {})
+    },
+    computedAt: 1,
+    ...extra
+  });
+  database.upsertTrainingActivities([
+    session("today", 0, 10_000),
+    session("easy", 3, 10_000),
+    session("stale", 5, 10_000),
+    session("set", 20, 15_000)
+  ]);
+  database.upsertActivityDetailSummary(summary("today", reps(6, 1_000)));
+  database.upsertActivityDetailSummary(summary("easy", []));
+  database.upsertActivityDetailSummary(summary("stale", reps(6, 1_000), { fingerprint: "before a correction" }));
+  database.upsertActivityDetailSummary(summary("set", reps(6, 1_000)));
+
+  const rows = database.listCoachActivityRowsBetween(start - 42 * 86_400, start + 1);
+  const today = rows.find((row) => row.activity_id === "today");
+  const similar = await similarSessionsFromStore(today, rows);
+  assert.deepEqual(
+    similar.map((row) => [row.activity_id, row.repeats, row.same_reps]),
+    [["set", "6 × 1000 m", true]],
+    "the run on the same rep, not the easy one of the same length nor one whose summary is out of date"
+  );
+}
+
 // Windows will not unlink a file that is still open, so the handle has to
 // go before the tree does.
 database.closeDatabase();

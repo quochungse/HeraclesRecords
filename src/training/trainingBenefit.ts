@@ -5,9 +5,11 @@ import type {
 } from "../../electron/types";
 import {
   lowerMedian,
+  repeatFormat,
   sportHasTrainingBenefit,
   summarizeSessionIntensity,
-  type IntensityInput
+  type IntensityInput,
+  type RepeatFormat
 } from "../../electron/sessionIntensity.ts";
 
 /*
@@ -102,18 +104,12 @@ const RECOVERY_MAX_SECONDS = 45 * 60;
 const RECOVERY_SHARE = 0.7;
 /** Daniels' I reps run three to five minutes; a shorter one at I pace or faster is an R rep. */
 const REPETITION_UNDER_SECONDS = 2 * 60;
-/** Strides: a handful of short accelerations added to an easy run. */
-const STRIDE_MAX_SECONDS = 45;
-const STRIDES_MAX_WORK_SECONDS = 5 * 60;
 /** A long run is 90 minutes or more; a long ride three hours. */
 const LONG_RUN_SECONDS = 90 * 60;
 const LONG_RIDE_SECONDS = 3 * 60 * 60;
 
-/** What a rep was set as: whichever of time and distance the reps hold to more closely. */
-export type RepSize = { unit: "seconds" | "meters"; value: number };
-
 export type SessionFormat =
-  | { kind: "intervals" | "strides"; count: number; size: RepSize }
+  | RepeatFormat
   | { kind: "long"; ride: boolean };
 
 export type BenefitBasis =
@@ -133,35 +129,6 @@ export interface TrainingBenefitReading {
 }
 
 type Reading = Omit<TrainingBenefitReading, "format">;
-
-/** Coefficient of variation; Infinity where there is nothing to divide by. */
-function spread(values: readonly number[]): number {
-  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
-  if (!(mean > 0)) return Infinity;
-  const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
-  return Math.sqrt(variance) / mean;
-}
-
-/** Strides are said in seconds whatever was set: GPS measures a 100 m stride as 40 to 80. */
-function repSize(reps: readonly SessionRep[], strides: boolean): RepSize {
-  const seconds = reps.map((rep) => rep.seconds);
-  const meters = reps.map((rep) => rep.meters);
-  return !strides && spread(meters) < spread(seconds)
-    ? { unit: "meters", value: lowerMedian(meters) }
-    : { unit: "seconds", value: lowerMedian(seconds) };
-}
-
-/** What a repeat session was: how many reps of what size, or strides. */
-export function repeatFormat(reps: readonly SessionRep[]): Extract<SessionFormat, { count: number }> {
-  const work = reps.reduce((sum, rep) => sum + rep.seconds, 0);
-  const strides =
-    lowerMedian(reps.map((rep) => rep.seconds)) < STRIDE_MAX_SECONDS && work < STRIDES_MAX_WORK_SECONDS;
-  return {
-    kind: strides ? "strides" : "intervals",
-    count: reps.length,
-    size: repSize(reps, strides)
-  };
-}
 
 /** A rep's rank: on its pace where it has one, else on its heart rate. */
 function repRank(rep: SessionRep, tiers: readonly number[]): number | undefined {

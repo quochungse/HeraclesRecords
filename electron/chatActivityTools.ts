@@ -11,6 +11,19 @@ import {
 import { dayKey, isoDay, isoFromDayKey, padTwo } from "./chatDayKeys";
 import { sessionSetsCardExercises, sessionSetsHeartRate } from "./sessionSets";
 import { isRecoveryLap, lapSections } from "./lapSections";
+import {
+  compareZoneSeconds,
+  comparedFigures,
+  distanceDifference,
+  isRun,
+  paceDifference,
+  pairInOrder,
+  repsOfRun,
+  type CompareFactId,
+  type ComparedRun,
+  type RunRep
+} from "./runCompare";
+import { repeatFormat, type RepLength } from "./sessionIntensity";
 import { getStoredTrainingActivity, readTrainingActivityFeelTypes } from "./database";
 import { getStrengthLoadSource, heraclesLoadFor, withHeraclesLoads, withPlannedHeraclesLoads } from "./heraclesLoadService";
 import {
@@ -62,6 +75,8 @@ export const CHAT_ACTIVITY_TOOL_NAMES = [
 export type ChatActivityToolName = (typeof CHAT_ACTIVITY_TOOL_NAMES)[number];
 
 const MAX_LAPS = 50;
+/** Runs one call sets the activity against. */
+const MAX_COMPARED = 3;
 
 /**
  * Points the card's elevation profile keeps. The chart is 140px tall and at
@@ -242,6 +257,14 @@ export function getChatActivityTools(): CorosMcpTool[] {
             },
             required: ["unit", "from"],
             description: "A stretch on activity time (pauses out) or distance, e.g. the last 5 km."
+          },
+          compare_with: {
+            type: "array",
+            items: { type: "string" },
+            maxItems: MAX_COMPARED,
+            description:
+              "Runs only: activity_ids of other runs to set this one against, read here instead of one by one. " +
+              "Adds each one's figures with the difference, reps side by side and zone times."
           }
         },
         // `chart` is asked of every call: left optional, a review of one
@@ -678,6 +701,213 @@ function storedActivity(activityId: string): TrainingHubActivity | undefined {
   }
 }
 
+/** One activity's detail, with the list's row for it. `sportType` is COROS's code where the call named it. */
+async function readActivity(
+  activityId: string,
+  namedSportType?: number
+): Promise<{ sportType: number; listActivity?: TrainingHubActivity; detail: TrainingHubActivityDetail }> {
+  // Only an activity no list has ever returned costs the page fetch it used
+  // to cost on every call.
+  const listActivity =
+    storedActivity(activityId) ??
+    (await listTrainingHubActivities(1, 50)).find((activity) => activity.activityId === activityId);
+  const sportType = namedSportType ?? listActivity?.sportType;
+  if (sportType === undefined || !Number.isFinite(sportType)) {
+    throw new Error(
+      "sport_type is required for an activity not listed yet. Copy it from " +
+        "list_recent_activities or the training snapshot."
+    );
+  }
+  return { sportType, listActivity, detail: await getTrainingHubActivityDetail(activityId, sportType, listActivity) };
+}
+
+/** The runs to set an activity against: an array or "id, id", each once, never itself. */
+export function parseComparedIds(value: unknown, activityId: string): string[] {
+  const raw = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
+  const ids = raw.map((id) => String(id ?? "").trim()).filter((id) => id && id !== activityId);
+  return [...new Set(ids)];
+}
+
+/**
+ * The comparisons after an activity's own detail. One that cannot be made says
+ * so in its place: the detail in front of it is still the answer.
+ */
+async function compareRuns(run: ComparedRun, others: string[], unitSystem: UnitSystem): Promise<string> {
+  if (!isRun(run.activity.sportType)) {
+    return "Not compared: compare_with sets runs against runs, and this activity is not one.";
+  }
+  const parts: string[] = [];
+  for (const id of others.slice(0, MAX_COMPARED)) {
+    try {
+      const { sportType, listActivity, detail } = await readActivity(id);
+      parts.push(
+        !isRun(sportType)
+          ? `Not compared with ${id}: it is not a run.`
+          : !detail.laps.length && !detail.duration && !detail.distance
+            ? `Not compared with ${id}: COROS returned no detail for it.`
+            : formatRunComparisonForChat(
+                run,
+                { activity: { ...listActivity, activityId: id, sportType }, detail },
+                unitSystem
+              )
+      );
+    } catch (caught) {
+      parts.push(`Not compared with ${id}: ${caught instanceof Error ? caught.message : String(caught)}`);
+    }
+  }
+  if (others.length > MAX_COMPARED) {
+    parts.push(`Only the first ${MAX_COMPARED} were compared; not read: ${others.slice(MAX_COMPARED).join(", ")}.`);
+  }
+  return parts.join("\n\n");
+}
+
+/** "6 × 1000 m", "5 × 3:00": a repeat session in a few characters. */
+export function repeatInWords(reps: readonly RepLength[]): string {
+  const { count, size } = repeatFormat(reps);
+  const each =
+    size.unit === "meters"
+      ? `${Math.max(50, Math.round(size.value / 50) * 50)} m`
+      : formatDurationSeconds(size.value < 60 ? size.value : Math.round(size.value / 5) * 5);
+  return `${count} × ${each}`;
+}
+
+const COMPARED_LABELS: Readonly<Record<CompareFactId, string>> = {
+  distance: "Distance",
+  time: "Duration",
+  pace: "Avg pace",
+  effortPace: "Grade-adjusted pace",
+  avgHr: "Avg HR",
+  maxHr: "Max HR",
+  climb: "Ascent",
+  load: "Training load",
+  cadence: "Cadence",
+  temperature: "Temperature"
+};
+
+function signedText(value: number, text: string): string {
+  return `${value > 0 ? "+" : value < 0 ? "-" : ""}${text}`;
+}
+
+/** A figure as Coach reads it, and a difference taken from the two as they are written. */
+function comparedText(
+  id: CompareFactId,
+  unitSystem: UnitSystem
+): { text: (value: number) => string; difference: (a: number, b: number) => string } {
+  const whole = (unit: string, shown: (value: number) => number = (value) => value) => ({
+    text: (value: number) => `${Math.round(shown(value))}${unit}`,
+    difference: (a: number, b: number) => {
+      const apart = Math.round(shown(a)) - Math.round(shown(b));
+      return signedText(apart, `${Math.abs(apart)}${unit}`);
+    }
+  });
+  switch (id) {
+    case "distance":
+      return {
+        text: (value) => formatDistanceValue(value, unitSystem),
+        difference: (a, b) => {
+          const { value, digits } = distanceDifference(a, b, unitSystem);
+          return signedText(value, `${Math.abs(value).toFixed(digits)} ${distanceUnit(unitSystem)}`);
+        }
+      };
+    case "time":
+      return {
+        text: formatDurationSeconds,
+        difference: (a, b) => {
+          const apart = Math.round(a) - Math.round(b);
+          return signedText(apart, formatDurationSeconds(Math.abs(apart)));
+        }
+      };
+    case "pace":
+    case "effortPace":
+      return {
+        text: (value) => formatPaceSeconds(value, unitSystem),
+        difference: (a, b) => {
+          const apart = paceDifference(a, b, unitSystem);
+          return signedText(apart, `${Math.abs(apart)} s/${distanceUnit(unitSystem)}`);
+        }
+      };
+    case "climb":
+      return whole(` ${elevationUnit(unitSystem)}`, (value) => metersToElevation(value, unitSystem));
+    case "temperature":
+      return whole(" °C");
+    case "load":
+      return whole("");
+    case "cadence":
+      return whole(" spm");
+    default:
+      return whole(" bpm");
+  }
+}
+
+/**
+ * A run set against another as Coach reads it, on the compare page's own
+ * figures and reps (`runCompare.ts`). It states and never judges: every rep of
+ * either run is set beside its counterpart with its own time, whatever the
+ * sizes or the surface, and what that is worth is the coach's to say.
+ */
+export function formatRunComparisonForChat(a: ComparedRun, b: ComparedRun, unitSystem: UnitSystem = "metric"): string {
+  const start = b.detail.startTime ?? b.activity.startTime;
+  const name = b.detail.name ?? b.activity.name;
+  const lines = [
+    `Compared with ${[start ? formatActivityStart(start) : undefined, name ? `"${name}"` : undefined].filter(Boolean).join(" ")}` +
+      ` (id ${b.activity.activityId ?? b.detail.activityId}). This run | that run | this minus that:`
+  ];
+
+  for (const { id, a: left, b: right } of comparedFigures(a, b)) {
+    const { text, difference } = comparedText(id, unitSystem);
+    const cells = [left !== undefined ? text(left) : "—", right !== undefined ? text(right) : "—"];
+    if (left !== undefined && right !== undefined) cells.push(difference(left, right));
+    lines.push(`${COMPARED_LABELS[id]}: ${cells.join(" | ")}`);
+  }
+  const feels = [a, b].map((run) => (run.activity.activityId ? coachFeelPart(run.activity.activityId) : undefined));
+  if (feels.some(Boolean)) lines.push(`Athlete's rating: ${feels.map((feel) => feel ?? "—").join(" | ")}`);
+
+  const own = repsOfRun(a.detail, a.activity.sportType ?? 100);
+  const others = repsOfRun(b.detail, b.activity.sportType ?? 100);
+  if (own.length > 0 || others.length > 0) {
+    const pace = comparedText("pace", unitSystem);
+    const hr = comparedText("avgHr", unitSystem);
+    const set = (reps: RunRep[]) => (reps.length > 0 ? repeatInWords(reps) : "none");
+    const side = (rep: RunRep | undefined) =>
+      rep
+        ? [
+            formatDurationSeconds(rep.seconds),
+            rep.pace !== undefined ? `at ${pace.text(rep.pace)}` : undefined,
+            rep.avgHr !== undefined ? hr.text(rep.avgHr) : undefined
+          ]
+            .filter(Boolean)
+            .join(" ")
+        : "—";
+    const { pairs, pairedCount, means } = pairInOrder(own, others);
+    lines.push(
+      `Reps in order, ${set(own)} | ${set(others)}:`,
+      ...pairs.map((pair) => `${pair.number}: ${side(pair.a)} | ${side(pair.b)}`),
+      ...(means.pace
+        ? [`Mean pace of the first ${pairedCount}: ${pace.text(means.pace.a)} | ${pace.text(means.pace.b)} | ${pace.difference(means.pace.a, means.pace.b)}`]
+        : []),
+      ...(means.hr
+        ? [`Mean HR of the first ${pairedCount}: ${hr.text(means.hr.a)} | ${hr.text(means.hr.b)} | ${hr.difference(means.hr.a, means.hr.b)}`]
+        : [])
+    );
+  }
+
+  const zones = compareZoneSeconds(a.detail, b.detail);
+  if (zones) {
+    lines.push(
+      zones.recounted ? "HR zone time, both counted on this run's zone bounds:" : "HR zone time:",
+      ...zones.floors.flatMap((floor, at) =>
+        zones.a[at]! > 0 || zones.b[at]! > 0
+          ? [
+              `Z${at + 1} ${at === 0 ? `<${zones.floors[1]}` : `≥${floor}`} bpm: ` +
+                `${formatDurationSeconds(zones.a[at]!)} | ${formatDurationSeconds(zones.b[at]!)}`
+            ]
+          : []
+      )
+    );
+  }
+  return lines.join("\n");
+}
+
 async function handleGetActivityDetail(
   args: Record<string, unknown>,
   callbacks?: ChatActivityToolCallbacks
@@ -691,7 +921,6 @@ async function handleGetActivityDetail(
   }
 
   const sections = parseActivityDetailSections(args);
-  let listActivity = storedActivity(activityId);
   // An explicit null or blank is no answer, not sport 0 — `Number(null)` is 0,
   // and a model that fills every optional field with null would otherwise ask
   // COROS for the activity under a sport it never was.
@@ -702,25 +931,9 @@ async function handleGetActivityDetail(
       : Number(sportRaw);
 
   try {
-    // Only an activity no list has ever returned costs the page fetch it used
-    // to cost on every call.
-    if (!listActivity) {
-      listActivity = (await listTrainingHubActivities(1, 50)).find(
-        (activity) => activity.activityId === activityId
-      );
-    }
-    const sportType = Number.isFinite(sportArg) ? sportArg : listActivity?.sportType;
-    if (sportType === undefined || !Number.isFinite(sportType)) {
-      throw new Error(
-        "sport_type is required for an activity not listed yet. Copy it from " +
-          "list_recent_activities or the training snapshot."
-      );
-    }
-
-    const detail = await getTrainingHubActivityDetail(
+    const { sportType, listActivity, detail } = await readActivity(
       activityId,
-      sportType,
-      listActivity
+      Number.isFinite(sportArg) ? sportArg : undefined
     );
 
     if (!detail.laps.length && !detail.duration && !detail.distance) {
@@ -751,7 +964,11 @@ async function handleGetActivityDetail(
     const feel = coachFeelPart(activityId);
     const rated = feel ? `${text}\n\nThe athlete's own rating on the watch: ${feel}.` : text;
     const window = parseActivityWindow(args.window);
-    return window ? `${formatActivityWindowForChat(detail, window, unitSystem)}\n\n${rated}` : rated;
+    const read = window ? `${formatActivityWindowForChat(detail, window, unitSystem)}\n\n${rated}` : rated;
+    const others = parseComparedIds(args.compare_with ?? args.compareWith, activityId);
+    return others.length > 0
+      ? `${read}\n\n${await compareRuns({ activity: { ...listActivity, activityId, sportType }, detail }, others, unitSystem)}`
+      : read;
   } catch (caught) {
     throw formatActivityToolError("get_activity_detail", caught);
   }

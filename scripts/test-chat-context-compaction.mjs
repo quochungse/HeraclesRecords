@@ -36,7 +36,8 @@ const {
   summaryContextMessage,
   toWireMessages,
   withCreationIndex,
-  withCreationNote
+  withCreationNote,
+  scheduleRefsNote
 } = await import(
   `${distUrl("chatContextCompaction.js")}?cacheBust=${Date.now()}`
 );
@@ -1323,6 +1324,13 @@ assert.deepEqual(
       "and the session Tempo · Week 2 · Thu · Base block (plan_id T1, id_in_plan 4). " +
       "Read what you need with list_scheduled_workouts, get_training_plan or get_activity_detail.]\n\nToo much?"
   );
+
+  // Two activities at once is a comparison, and one call reads it.
+  const compared = scheduleRefsNote([
+    { scope: "session", activityId: "act-9", label: "Sun 20 Sep · Long run" },
+    { scope: "session", activityId: "act-2", label: "Sun 6 Sep · Long run" }
+  ]);
+  assert.match(compared, /or get_activity_detail, whose compare_with sets one run against others in one read\.\]$/);
 }
 
 console.log("chat context compaction tests passed");

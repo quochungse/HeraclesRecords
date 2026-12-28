@@ -56,7 +56,17 @@ still read it, and the Canvas still hides the old placeholder overview.
 - `get_training_zones` answers with the account's own tables; the snapshot carries
   thresholds, body metrics and all-time records. An activity analysis is handed the 72 hours
   before its activity (`formatPrecedingTraining`), strength sessions with their muscles, the
-  earlier sessions like it (`similarSessions`) and what the calendar held that day.
+  earlier sessions like it (`similarSessions`) and what the calendar held that day. A repeat run
+  off the trail is handed runs on the same rep, whatever their length; everything else goes by
+  sport and length, and a steady run leaves repeat sessions out while there is another. The reps
+  are the summaries' own (`intensity.reps`); only the analysed run's detail is ever fetched for it.
+- **Runs are compared by `compare_with` on `get_activity_detail`** (≤ 3 other runs), an argument
+  and not a tool of its own because schemas are re-sent every round. Its figures and reps are the
+  compare page's (`electron/runCompare.ts`); `formatRunComparisonForChat` words them. **It states
+  and never judges**: reps of any size, strides and trail reps included, are set side by side in
+  order with each one's time (`pairInOrder`, not the page's `pairReps`), and what they are worth is
+  Mentor's to say. A run that cannot be read says so in its place and never fails the call.
+  `test:chat-activity-tools`; the read itself, `test:activity-detail-cache`.
 - Coach reads the athlete's COROS plans (`list_training_plans` from the Library's cache,
   `get_training_plan` from `detail`); a plan on the calendar is read as its running copy
   (`calendar_plan_id`). Progress comes from activities, so a conversation withholding them
